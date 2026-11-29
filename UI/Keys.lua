@@ -154,7 +154,7 @@ end
 --- A mouse button pressed anywhere (GLOBAL_MOUSE_DOWN): on Terminal, in focus; elsewhere (.zen off), out of it.
 function UI:MouseDownAnywhere()
 	if not self:IsShown() then return end
-	if ns.Zen and ns.Zen.active then return end -- (.zen: its dimming takes the click and closes the terminal)
+	if ns.Zen and ns.Zen.active then return end -- (.zen: its dimming takes the click and closes the terminal; the right button goes to the camera)
 	if UI.PointerOnTerminal() then self:Focus() else self:Blur() end
 end
 

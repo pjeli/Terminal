@@ -14,6 +14,12 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.9.1", when = "in testing",
+		items = {
+			".zen: hold the right mouse button outside Terminal to turn the camera; Terminal stays open (a left-click still closes it).",
+		},
+	},
+	{
 		v = "1.9.0", when = "released November 2026",
 		items = {
 			"Find gear by its bonus: where it grows (\"haunted bonus\", bonus:swamp) or what it's against (\"against undead\", bonus:troll), read from its tooltip; with the rest of a search too (\"reputation rewards that deal 2x damage to trolls\"); | group by bonus.",
@@ -47,16 +53,6 @@ CL.LOG = {
 			"!t answers ignore your own Filter and Sort picks, and \"my level\" is the asker's.",
 			"\"<faction> > rewards\" lists AtlasLoot's rewards too; factions not in WoW Forever yet have none listed, and a reward's vendor is one of yours, the nearest.",
 			"Smaller fixes: is:upgrade over @loot, no boss's drop chance on a trash row, \"skinner\" finds trainers of your side, a quest's giver of your side, pet food vendors, places in Simple mode.",
-		},
-	},
-	{
-		v = "1.6.0", when = "released November 2026",
-		items = {
-			"TradeSkillMaster's auction house prices: with TSM installed, its prices come first and Auctionator's fill in the rest; either one alone does it all (\"what should i auction\", \"am i undercut\", sort:ahvalue).",
-			"DungeonJournal: right-click an item, a quest or a dungeon for \"Show in Dungeon Journal\"; \"my favorites\" (@favorite) lists the items you starred in it, and is:favorite finds them in any list of items.",
-			"New setting \"Thank players who buff you\" (off unless turned on): a /thank to a player outside your group who buffs you; with OneForAll's own option on, Terminal leaves it to OneForAll.",
-			"\"library book rewards\" without OneForAll: just the Library's three reward tiers, each with how many books it takes.",
-			"No more short freeze half a minute after logging in: the recipes you haven't learned are read a little at a time.",
 		},
 	},
 }

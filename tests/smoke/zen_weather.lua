@@ -113,3 +113,35 @@ do
 	Th.Set("zenDim", save.dim)
 	ns.db.zen, _G.InCombatLockdown, Th.Animation = save.zen, save.combat, save.anim
 end
+
+io.write("[zen: 1.9.1: a right-click outside turns the camera, Terminal stays up]\n")
+do -- (the player: "if I right click it should allow me to rotate the camera around just as if Terminal was not open")
+	local Z, Th, FlushAll = ns.Zen, ns.Theme, T.FlushAll
+	local was = { zen = ns.db.zen, combat = _G.InCombatLockdown, anim = Th.Animation }
+	_G.InCombatLockdown = function() return false end
+	Th.Animation = function() return nil end -- (at once)
+	ns.db.zen = true
+	UI:Open(""); FlushAll()
+	local d = Z.dim
+	local passed
+	d.rightPasses = nil
+	d.SetPassThroughButtons = function(_, ...) passed = table.concat({ ... }, ",") end
+	UI:Hide(); FlushAll(); Z.Leave(true)
+	UI:Open(""); FlushAll()
+	check(Z.active and passed == "RightButton", "the dimming lets the right button through to the world: " .. tostring(passed))
+	d.scripts.OnMouseDown(d, "RightButton")
+	UI.focusWatch.scripts.OnEvent(UI.focusWatch, "GLOBAL_MOUSE_DOWN", "RightButton")
+	check(UI:IsShown() and not UI.blurred, "a right-click on it: Terminal stays up, the keyboard still its")
+	d.scripts.OnMouseDown(d, "LeftButton"); FlushAll()
+	check(not UI:IsShown(), "a left-click on it closes Terminal, as before")
+	-- in combat it isn't set (the game blocks it there); it's set the next time, out of combat
+	Z.Leave(true)
+	d.rightPasses, passed = nil, nil
+	_G.InCombatLockdown = function() return true end
+	check(Z.RightPasses(d) == false and passed == nil, "in combat: not set")
+	_G.InCombatLockdown = function() return false end
+	check(Z.RightPasses(d) == true and passed == "RightButton", "out of combat: set")
+	d.SetPassThroughButtons = nil
+	UI:HideNow(); FlushAll()
+	ns.db.zen, _G.InCombatLockdown, Th.Animation = was.zen, was.combat, was.anim
+end

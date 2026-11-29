@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.1 (in testing)
+
+**`.zen`: the right mouse button turns the camera** (the player: "if I right click it should allow me to rotate the
+camera around just as if Terminal was not open")
+- With `.zen` on, the dimmed screen took every click and any of them closed Terminal, so holding the right button to
+  turn the camera closed it instead. The right button now goes through the dimming to the world, as it would with
+  Terminal closed: hold it and the camera turns, Terminal stays open and keeps the keyboard. A left-click outside
+  still closes it.
+- Set once out of combat (the game blocks it in combat; `.zen` doesn't dim in combat anyway).
+
 ## 1.9.0
 
 Terminal 1.9: gear is found and grouped by its bonus, by area type ("biome") or against a creature type, alone or with
