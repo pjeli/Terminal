@@ -10,8 +10,8 @@ local L = ns.L
 --                against Beasts.", Forever's species ("against Trolls", "against the Naga")
 -- bonus:haunted, bonus:undead, bonus:troll, bonus:area (any area type), bonus:creature (any creature), is:bonus (either);
 -- "| group by bonus" (an item with two goes in both groups: Aggregate.lua's texts). The wording read is English: on other
--- clients nothing is found. Which area types you stand in isn't asked here: the game doesn't say, and Blizzard hasn't
--- published which zones are which.
+-- clients nothing is found. bonus:here (1.9.3): an area type where you stand, from the game's own lists of areas
+-- (Search/Questions/Biome.lua: "what biome am i in").
 
 local F = ns.Filters
 local P = F._
@@ -484,6 +484,10 @@ local function Test(v)
 	if v == "any" or v == "all" or v == "bonus" then return function() return true end end
 	if ANY_AREA[v] then return function(b) return b.area end end
 	if ANY_FOE[v] then return function(b) return not b.area end end
+	if v == "here" then
+		local set = ns.Biome and ns.Biome.HereSet() or {}
+		return function(b) return b.area and set[b.key] or false end
+	end
 	local area = AreaOf(v)
 	if area then return function(b) return b.area and b.key == area end end
 	local want = Stem(v)
@@ -495,6 +499,7 @@ function BN.Say(v)
 	if ANY_AREA[v] then return L["with an area bonus"] end
 	if ANY_FOE[v] then return L["with a bonus against creatures"] end
 	if v == "any" or v == "all" or v == "bonus" then return L["with a bonus"] end
+	if v == "here" then return L["with a bonus where you are"] end
 	local area = AreaOf(v)
 	if area then return L["with a %s bonus"]:format(AREA_BY_KEY[area].label) end -- ("in Strongholds and Cities areas" read oddly)
 	return L["with a bonus against %s"]:format(v)
@@ -535,6 +540,7 @@ for w in ([[deal deals dealing do does double doubled triple tripled quadrupled 
 local ALONE = { haunted = true, snowy = true, mountainous = true, volcanic = true, cavernous = true, wasteland = true, wastelands = true }
 local FOE_WORD = { against = true, vs = true, versus = true, to = true, fighting = true }
 local AREA_AFTER = { bonus = true, bonuses = true, area = true, areas = true }
+local HERE_BEFORE = { my = true, this = true, current = true }
 --- The bonus: filters a list of (lowercase) words says, and the other words (none of FILLER when one was said).
 function BN.Take(words)
 	local specs, seen, rest = {}, {}, {}
@@ -551,6 +557,10 @@ function BN.Take(words)
 			Add(Stem(nxs)); i = i + 2
 		elseif AREA_OF[w] and ((nx and AREA_AFTER[nx]) or words[i - 1] == "in" or ALONE[w]) then
 			Add(AREA_OF[w]); i = i + 1
+		elseif w == "here" and AREA_AFTER[words[i - 1] or ""] then -- ("gear with a bonus here": where you stand)
+			Add("here"); i = i + 1
+		elseif (w == "biome" or w == "biomes") and HERE_BEFORE[words[i - 1] or ""] then -- ("gear for my biome")
+			Add("here"); i = i + 1
 		elseif w == "biome" or w == "biomes" then
 			Add("area"); i = i + 1
 		else
@@ -566,7 +576,7 @@ end
 -- the values Tab offers, the lists they judge, .filters' line
 do
 	local V = F.VALUES
-	V.bonus = { "area", "creature" }
+	V.bonus = { "area", "creature", "here" }
 	for _, a in ipairs(BN.AREAS) do V.bonus[#V.bonus + 1] = a.key end
 	for _, k in ipairs({ "undead", "beast", "demon", "dragonkin", "elemental", "giant", "humanoid", "troll", "ogre", "naga" }) do
 		V.bonus[#V.bonus + 1] = k
@@ -583,4 +593,5 @@ do
 	local at = #F.HELP + 1
 	for i, h in ipairs(F.HELP) do if h[1] == "stat:stamina" then at = i + 1 break end end
 	table.insert(F.HELP, at, { "bonus:haunted", L["gear whose bonus grows in an area type (forest swamp wasteland haunted mountainous snowy desert stronghold cavern volcanic; bonus:area: any) or against a creature (bonus:undead, bonus:beast, bonus:troll; bonus:creature: any); is:bonus: either. Read from the game's own tooltip text (English); | group by bonus"] })
+	table.insert(F.HELP, at + 1, { "bonus:here", L["gear with a bonus for an area type where you are (\"what biome am i in\" says which)"] })
 end

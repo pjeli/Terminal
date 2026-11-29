@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.9.3 (in testing)
+
+**What biome a place is** (the player: "What biome am I in?", then "I should also be able to ask 'what biome is X' and
+get results, where X is a zone / sub-zone name")
+- "what biome am i in", "my biome", "biome here": the area types where you stand (Forest and Grassland, Swamp,
+  Haunted...), each with how to find your gear for it. "what biome is duskwood", "goldshire biome", "what area type is
+  sfk": any zone, subzone or dungeon by name; a subzone takes its zone's (Goldshire is in Elwynn Forest); part of a
+  name lists each place it's in.
+- `bonus:here` (Simple mode: "gear with a bonus here", "gear for my biome"): gear whose bonus grows where you stand.
+- Where it comes from: a bonus "in Haunted areas" is a spell the game lets work only inside a list of areas. Those
+  lists are the client's own tables (SpellCastingRequirements, AreaGroupMember, AreaTable at build 1.60.1.70532),
+  written by `tests/gen_data.py biomes`; which area type each list is comes from the text of the spells that need it.
+  Nine lists: the eight area types, and Strongholds and Cities. The game has no list of Volcanic areas. Only ids are
+  carried: the names are the game's, in your client's language. Some areas in the lists have no name in the client,
+  so they can't be told by name.
+
 ## 1.9.2 (in testing)
 
 **`.zen`: every mouse button but the left one goes to the world** (the player: "My auto run is one of my other mouse

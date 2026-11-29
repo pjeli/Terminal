@@ -1,4 +1,4 @@
-"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|all] [--check]
+"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|all] [--check]
 
 Each table the addon carries about the world is written here from where it comes from (docs/DATA_SOURCES.md says which
 and why), never typed in by hand:
@@ -17,6 +17,10 @@ and why), never typed in by hand:
   legacy     Providers/Legacy.lua                LG.CHALLENGES, LG.REWARDS and the Legacy / PvP rank ids
                                                                    Blizzard's TraitCurrencySource, Achievement, TraitTree,
                                                                    RenownRewards, CurrencyTypes (DB2) and its interface code
+  biomes     Search/Questions/Biome.lua          BI.GROUPS, BI.PARENTS
+                                                                   Blizzard's SpellCastingRequirements, Spell, SpellName,
+                                                                   AreaGroupMember, AreaTable (DB2): the areas each area
+                                                                   type's bonuses work in
 
 Blizzard's tables come from wago.tools' DB2 exports of the client build below (WoW Forever: product "wowf"). What the
 addon decides itself stays in the Lua files and is read from there: which instances WoW Forever has (I.INSTANCES), the
@@ -534,8 +538,81 @@ def legacy(check):
     write(rel, old, block(old, "legacy", "".join(lines)), check)
     print(f"  {len(challenges)} challenges, {len(rewards)} rewards")
 
+# ----------------------------------------------------------------------------------------------------------------------
+# biomes: BI.GROUPS, BI.PARENTS (which areas count as which area type)
+# ----------------------------------------------------------------------------------------------------------------------
+
+# The area types as Terminal keys them (Search/Filters/Bonus.lua's BN.AREAS), each with the words the game's spell
+# texts name it by ("This effect is doubled in Marsh and Swamp areas.", "In a Stronghold or City, ...")
+AREA_WORDS = [("forest", r"forests?|grasslands?"), ("swamp", r"marsh(?:es)?|swamps?"), ("wasteland", r"wastelands?"),
+    ("haunted", r"haunted"), ("mountainous", r"mountainous"), ("snowy", r"snowy"), ("desert", r"deserts?"),
+    ("stronghold", r"strongholds?|cit(?:y|ies)"), ("cavern", r"cavern(?:ous|s)?|underground"), ("volcanic", r"volcanic")]
+# "in <area words> areas", "in a Stronghold or City": only a list of area words after "in" (not "in Stormwind City")
+AREA_CLAUSE = re.compile(r"\bin (?:an? |all )?((?:(?:%s)(?: (?:and|or) (?:an? )?)?)+)(?: areas?\b|[ ,.])"
+    % "|".join(w for _, w in AREA_WORDS), re.I)
+
+def area_types(text):
+    out = set()
+    for m in AREA_CLAUSE.finditer(text):
+        for k, w in AREA_WORDS:
+            if re.search(r"\b(?:%s)\b" % w, m.group(1), re.I):
+                out.add(k)
+    return out
+
+def wrapped(nums, indent="\t\t", width=110):
+    lines, line = [], indent
+    for n in nums:
+        s = f"{n}, "
+        if len(line) + len(s) > width:
+            lines.append(line.rstrip() + "\n")
+            line = indent
+        line += s
+    if line.strip():
+        lines.append(line.rstrip() + "\n")
+    return "".join(lines)
+
+def biomes(check):
+    # A bonus "in Haunted areas" is a spell the game lets work only inside a list of areas: the spell's
+    # SpellCastingRequirements.RequiredAreasID is an area group, AreaGroupMember its areas. Which area type a group is
+    # comes from the text of the spells needing it (its description or its aura's); a group two types name is an error.
+    spell = {r["ID"]: r for r in db2("Spell")}
+    names = {r["ID"]: r["Name_lang"] for r in db2("SpellName")}
+    members = {}
+    for r in db2("AreaGroupMember"):
+        members.setdefault(r["AreaGroupID"], set()).add(int(r["AreaID"]))
+    by_type, type_of = {}, {}
+    for r in db2("SpellCastingRequirements"):
+        gid = r["RequiredAreasID"]
+        if gid == "0" or gid not in members:
+            continue
+        s = spell.get(r["SpellID"], {})
+        for k in area_types(s.get("Description_lang", "") + " " + s.get("AuraDescription_lang", "")):
+            if type_of.setdefault(gid, k) != k:
+                raise SystemExit(f"AreaGroup {gid} is named both {type_of[gid]} and {k} by its spells")
+            by_type.setdefault(k, {}).setdefault(gid, []).append(int(r["SpellID"]))
+    areas = {int(a["ID"]): a for a in db2("AreaTable") if a["AreaName_lang"]}
+    lines = ["BI.GROUPS = {\n"]
+    for k, _ in AREA_WORDS:
+        if k not in by_type:
+            lines.append(f"\t-- {k}: no spell of this area type needs a list of areas\n")
+            continue
+        ids = sorted(set().union(*(members[g] for g in by_type[k])))
+        spells = sorted(s for g in by_type[k] for s in by_type[k][g])
+        unnamed = sum(1 for i in ids if i not in areas)
+        groups = ", ".join(sorted(by_type[k]))
+        lines.append(f'\t-- AreaGroup {groups}: needed by {len(spells)} spell{"s" if len(spells) > 1 else ""} ({spells[0]} "{names.get(str(spells[0]), "?")}"); '
+            f"{len(ids)} areas, {unnamed} without a name in AreaTable\n")
+        lines.append(f"\t{k} = {{\n" + wrapped(ids) + "\t},\n")
+    lines.append("}\n")
+    lines.append("-- every named area (AreaTable) and the area it's in (0: none), in pairs\n")
+    lines.append("BI.PARENTS = {\n" + wrapped([n for i in sorted(areas) for n in (i, int(areas[i]["ParentAreaID"]))], "\t") + "}\n")
+    rel = "Search/Questions/Biome.lua"
+    old = read(rel)
+    write(rel, old, block(old, "biomes", "".join(lines)), check)
+    print(f"  {len(by_type)} area types, {len(areas)} named areas")
+
 STEPS = {"flights": flights, "instances": instances, "fishing": fishing, "cookingfires": cookingfires, "music": music, "cvars": cvars,
-    "shorthand": shorthand, "legacy": legacy}
+    "shorthand": shorthand, "legacy": legacy, "biomes": biomes}
 
 def main(args):
     check = "--check" in args

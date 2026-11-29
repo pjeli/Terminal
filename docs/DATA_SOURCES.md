@@ -165,6 +165,24 @@ them: `C_MajorFactions.GetCurrentRenownLevel(2802)`, `C_MajorFactions.GetRenownR
 tree, tree nodes, entries, definitions); the PvP rank as the character window's PvP pane does
 (`C_MajorFactions.GetMajorFactionProgressionInfo(2800)`).
 
+## Area types (biomes)
+
+`BI.GROUPS` and `BI.PARENTS` in `Search/Questions/Biome.lua`, from `gen_data.py biomes` (1.9.3), for "what biome am i
+in", "what biome is <zone or subzone>" and `bonus:here`. Only ids are carried: every name is the game's, read in the
+client's language with `C_Map.GetAreaInfo`.
+
+| What | Source |
+|---|---|
+| Which spells work only inside a list of areas | DB2 `SpellCastingRequirements` (1.60.1.70532): `RequiredAreasID`, an area group |
+| The areas of each list | DB2 `AreaGroupMember`: `AreaID` by `AreaGroupID` |
+| Which area type a list is | The text of the spells needing it, DB2 `Spell` (`Description_lang`, `AuraDescription_lang`): "This effect is doubled in Marsh and Swamp areas.", "In a Stronghold or City, ..."; only area words right after "in" count (not "in Stormwind City"). A list two area types name stops the script. Nine lists are named: Forest and Grassland (9161), Swamp (9162), Wasteland (9163), Haunted (9202), Mountainous (9165), Snowy (9164), Desert (9097), Strongholds and Cities (9326), Cavernous or Underground (9324). No spell of the Volcanic type needs a list. |
+| The area each area is in (Goldshire in Elwynn Forest) | DB2 `AreaTable`: `ParentAreaID` of every named area |
+
+A place counts as an area type when it, or an area it's in, is on that type's list. Some areas on the lists have no
+row in `AreaTable` at this build (the script's comments count them): the game has no name for them, so Terminal can't
+tell when you're in one. Forever Codex's biome page (forever-codex.com/gear/biomes, from build 1.60.1.70245) lists the
+same zones: its counts of named and unnamed areas per type were compared and agree; nothing was taken from it.
+
 ## Not used
 
 - Wowhead: its robots.txt doesn't allow automated reading, and it has no public interface.

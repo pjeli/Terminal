@@ -73,6 +73,10 @@ Scan.ANSWERS = {
 	Asks("AlmostDone", { examples = { "achievements almost done", "quests almost done" } }),
 	-- "where is my hearth": where your hearthstone takes you, and its cooldown (Suggest.lua)
 	Asks("HearthBind", { examples = { "where is my hearth", "where am i bound" }, custom = "a game value, not a list" }),
+	-- "what biome am i in", "what biome is duskwood", "goldshire biome": the area types of where you are or of a zone or
+	-- subzone by name, from the game's own lists (Search/Questions/Biome.lua, 1.9.3)
+	Asks("Biome", { examples = { "what biome am i in", "what biome is duskwood", "goldshire biome", "my biome" },
+		custom = "a place's area types: the game's lists of areas, no list of rows holds them" }),
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)
 	Asks("XpRate", { examples = { "xp per hour", "how long to level" }, custom = "this session's experience" }),
 	-- "quests for stormwind rep", "how do i get exalted with timbermaw": Rewards.lua's ns.RepQuests
