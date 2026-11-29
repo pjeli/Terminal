@@ -14,9 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.9.1", when = "in testing",
+		v = "1.9.2", when = "in testing",
 		items = {
-			".zen: hold the right mouse button outside Terminal to turn the camera; Terminal stays open (a left-click still closes it).",
+			".zen: your right, middle and side mouse buttons work outside Terminal (turn the camera, auto run); only a left-click closes it.",
 		},
 	},
 	{

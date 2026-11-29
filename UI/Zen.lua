@@ -10,8 +10,8 @@ local L = ns.L
 -- ignore their parent's alpha (SetIgnoreParentAlpha), so they stay as they are; a black frame over the world and under
 -- Terminal (HIGH strata, the terminal is DIALOG) dims the screen. Alpha only: nothing is hidden or moved, so key
 -- bindings and secure buttons work as before. Alpha isn't protected, and nothing of Blizzard's Lua is called. The mouse
--- doesn't reach the faded interface: the dimming frame takes it (a click on it closes the terminal; the right button
--- goes through, to turn the camera, 1.9.1). A client without SetIgnoreParentAlpha only gets the dimming.
+-- doesn't reach the faded interface: the dimming frame takes it (a left-click on it closes the terminal; the other
+-- buttons go through, to turn the camera or do what they're bound to, 1.9.1-1.9.2). A client without SetIgnoreParentAlpha only gets the dimming.
 --
 -- The dimming takes the weather's colour: bluer in rain, paler in snow, warmer in a sandstorm, as strong as the weather
 -- is (C_Weather.GetCurrentWeather: its type and intensity, 12.1.5); clear skies, other weather, under a roof
@@ -155,12 +155,13 @@ local function Dim()
 	-- while faded, the dimming takes the mouse: nothing under it is clicked or hovered, and a click on it closes the
 	-- terminal, as clicking away from it would; the wheel still turns the camera. Back to clicks going through as soon
 	-- as the interface comes back (MoveTo).
-	-- The right button goes through it to the world (1.9.1, the player: "if I right click it should allow me to rotate
-	-- the camera around just as if Terminal was not open"): held, it turns the camera, Terminal staying up with the
-	-- keyboard; only another button closes it (Z.RightPasses).
+	-- Every button but the left goes through it to the world (1.9.1, the player: "if I right click it should allow me to
+	-- rotate the camera around just as if Terminal was not open"; 1.9.2: "my auto run is one of my other mouse
+	-- buttons"): the right one held turns the camera, the middle one and buttons 4 and 5 do what they're bound to,
+	-- Terminal staying up with the keyboard. Only the left button closes it (Z.ButtonsPass).
 	dim:EnableMouse(false)
 	dim:SetScript("OnMouseDown", function(_, button)
-		if button == "RightButton" then return end -- (a client where it didn't pass through: at least it doesn't close)
+		if button ~= "LeftButton" then return end -- (a client where they didn't pass through: at least they don't close)
 		if ns.UI and ns.UI:IsShown() then ns.UI:Hide() end
 	end)
 	if dim.SetIgnoreParentAlpha then pcall(dim.SetIgnoreParentAlpha, dim, true) end
@@ -304,13 +305,17 @@ local function Tick(_, elapsed)
 	end
 end
 
---- The dimming lets the right button through to the world (the camera: Dim). Set once, out of combat only: the game
---- blocks SetPassThroughButtons in combat (addons set it on their own frames out of combat). False: not set (yet).
-function Z.RightPasses(d)
-	if d.rightPasses then return true end
+-- the mouse buttons the dimming lets through to the world: all but the left one (Dim)
+Z.PASS = { "RightButton", "MiddleButton", "Button4", "Button5" }
+
+--- The dimming lets Z.PASS through to the world (the camera, auto run on a mouse button: Dim). Set once, out of combat
+--- only: the game blocks SetPassThroughButtons in combat (addons set it on their own frames out of combat). False: not
+--- set (yet).
+function Z.ButtonsPass(d)
+	if d.buttonsPass then return true end
 	if (InCombatLockdown and InCombatLockdown()) or type(d.SetPassThroughButtons) ~= "function" then return false end
-	d.rightPasses = pcall(d.SetPassThroughButtons, d, "RightButton") and true or nil
-	return d.rightPasses == true
+	d.buttonsPass = pcall(d.SetPassThroughButtons, d, unpack(Z.PASS)) and true or nil
+	return d.buttonsPass == true
 end
 
 local function MoveTo(t, instant)
@@ -318,7 +323,7 @@ local function MoveTo(t, instant)
 	Z.driver = driver
 	target = t
 	if t == 0 then ShowRest() else HideRest() end -- (at once both ways: their drawing can't fade)
-	if t > 0 then Z.RightPasses(Dim()) end
+	if t > 0 then Z.ButtonsPass(Dim()) end
 	pcall(Dim().EnableMouse, Dim(), t > 0) -- (the faded interface takes no clicks: Dim)
 	if instant or not (ns.Theme and ns.Theme.Animation()) then
 		level = t

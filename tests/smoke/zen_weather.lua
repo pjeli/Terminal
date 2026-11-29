@@ -114,8 +114,9 @@ do
 	ns.db.zen, _G.InCombatLockdown, Th.Animation = save.zen, save.combat, save.anim
 end
 
-io.write("[zen: 1.9.1: a right-click outside turns the camera, Terminal stays up]\n")
-do -- (the player: "if I right click it should allow me to rotate the camera around just as if Terminal was not open")
+io.write("[zen: 1.9.1-1.9.2: only a left-click outside closes it; other buttons go to the world]\n")
+do -- (the player: "if I right click it should allow me to rotate the camera around just as if Terminal was not open";
+	-- 1.9.2: "my auto run is one of my other mouse buttons; can you let those pass through too")
 	local Z, Th, FlushAll = ns.Zen, ns.Theme, T.FlushAll
 	local was = { zen = ns.db.zen, combat = _G.InCombatLockdown, anim = Th.Animation }
 	_G.InCombatLockdown = function() return false end
@@ -124,23 +125,26 @@ do -- (the player: "if I right click it should allow me to rotate the camera aro
 	UI:Open(""); FlushAll()
 	local d = Z.dim
 	local passed
-	d.rightPasses = nil
+	d.buttonsPass = nil
 	d.SetPassThroughButtons = function(_, ...) passed = table.concat({ ... }, ",") end
 	UI:Hide(); FlushAll(); Z.Leave(true)
 	UI:Open(""); FlushAll()
-	check(Z.active and passed == "RightButton", "the dimming lets the right button through to the world: " .. tostring(passed))
-	d.scripts.OnMouseDown(d, "RightButton")
-	UI.focusWatch.scripts.OnEvent(UI.focusWatch, "GLOBAL_MOUSE_DOWN", "RightButton")
-	check(UI:IsShown() and not UI.blurred, "a right-click on it: Terminal stays up, the keyboard still its")
+	local ALL = "RightButton,MiddleButton,Button4,Button5"
+	check(Z.active and passed == ALL, "the dimming lets every button but the left through to the world: " .. tostring(passed))
+	for _, b in ipairs({ "RightButton", "MiddleButton", "Button4", "Button5" }) do
+		d.scripts.OnMouseDown(d, b)
+		UI.focusWatch.scripts.OnEvent(UI.focusWatch, "GLOBAL_MOUSE_DOWN", b)
+		check(UI:IsShown() and not UI.blurred, b .. " on it: Terminal stays up, the keyboard still its")
+	end
 	d.scripts.OnMouseDown(d, "LeftButton"); FlushAll()
 	check(not UI:IsShown(), "a left-click on it closes Terminal, as before")
 	-- in combat it isn't set (the game blocks it there); it's set the next time, out of combat
 	Z.Leave(true)
-	d.rightPasses, passed = nil, nil
+	d.buttonsPass, passed = nil, nil
 	_G.InCombatLockdown = function() return true end
-	check(Z.RightPasses(d) == false and passed == nil, "in combat: not set")
+	check(Z.ButtonsPass(d) == false and passed == nil, "in combat: not set")
 	_G.InCombatLockdown = function() return false end
-	check(Z.RightPasses(d) == true and passed == "RightButton", "out of combat: set")
+	check(Z.ButtonsPass(d) == true and passed == ALL, "out of combat: set")
 	d.SetPassThroughButtons = nil
 	UI:HideNow(); FlushAll()
 	ns.db.zen, _G.InCombatLockdown, Th.Animation = was.zen, was.combat, was.anim

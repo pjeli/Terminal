@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.2 (in testing)
+
+**`.zen`: every mouse button but the left one goes to the world** (the player: "My auto run is one of my other mouse
+buttons; can you let those pass through too please. Make it break only on left mouse click")
+- 1.9.1 let only the right button through the dimmed screen; the middle button and the side buttons (4 and 5) still
+  closed Terminal, so auto run bound to one of them did nothing. They go through to the world now, doing what they're
+  bound to, Terminal staying open. Only a left-click outside closes it.
+
 ## 1.9.1 (in testing)
 
 **`.zen`: the right mouse button turns the camera** (the player: "if I right click it should allow me to rotate the
