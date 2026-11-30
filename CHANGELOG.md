@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.6 (in testing)
+
+**`bonus:here` says which area types it took**
+- The line under a `bonus:here` search said only "with a bonus where you are". It names them now ("with a bonus where
+  you are (Forest and Grassland, Swamp, Haunted)"), and where no list of the game's has you, it says so: an empty
+  result there no longer looks like a bug.
+
 ## 1.9.5 (in testing)
 
 **"forest biome" finds gear with a Forest bonus**

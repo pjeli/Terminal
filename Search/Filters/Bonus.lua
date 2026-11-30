@@ -499,7 +499,11 @@ function BN.Say(v)
 	if ANY_AREA[v] then return L["with an area bonus"] end
 	if ANY_FOE[v] then return L["with a bonus against creatures"] end
 	if v == "any" or v == "all" or v == "bonus" then return L["with a bonus"] end
-	if v == "here" then return L["with a bonus where you are"] end
+	if v == "here" then -- (which ones: where none is, finding nothing says why, 1.9.6)
+		local keys = ns.Biome and ns.Biome.Here()
+		if keys and #keys > 0 then return L["with a bonus where you are (%s)"]:format(ns.Biome.Labels(keys)) end
+		return L["with a bonus where you are (no area type here)"]
+	end
 	local area = AreaOf(v)
 	if area then return L["with a %s bonus"]:format(AREA_BY_KEY[area].label) end -- ("in Strongholds and Cities areas" read oddly)
 	return L["with a bonus against %s"]:format(v)

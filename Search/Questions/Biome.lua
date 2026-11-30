@@ -385,11 +385,13 @@ local function AreaWord(w)
 	end
 	return WORD[w]
 end
-local function Labels(keys)
+--- Area types' names, said in a line ("Forest and Grassland, Haunted").
+function BI.Labels(keys)
 	local out = {}
 	for _, k in ipairs(keys) do out[#out + 1] = Area(k) and Area(k).label or k end
 	return table.concat(out, ", ")
 end
+local Labels = BI.Labels
 
 ----------------------------------------------------------------------
 -- The question: "what biome am i in", "what biome is duskwood", "goldshire biome", "area type of the barrens"

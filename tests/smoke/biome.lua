@@ -111,6 +111,10 @@ do -- bonus:here: gear with a bonus where you stand
 	check(Pass("bonus:here") == "1", "in Elwynn Forest: its forest bonus: " .. Pass("bonus:here"))
 	zone, sub = "Duskwood", ""
 	check(Pass("bonus:here") == "1,2", "in Duskwood: forest and haunted: " .. Pass("bonus:here"))
+	-- (1.9.6) the filter's line says which area types it took, or that there's none where you stand
+	check(BN.Say("here"):find("(Forest and Grassland, Swamp, Haunted)", 1, true), "bonus:here says Duskwood's: " .. BN.Say("here"))
+	zone, sub = "Xyzzy", ""
+	check(BN.Say("here"):find("no area type", 1, true), "bonus:here where no list has you: says so: " .. BN.Say("here"))
 	zone, sub = "Elwynn Forest", "Goldshire"
 	BN.OfRow = ofRow
 	local specs = BN.Take({ "gear", "with", "a", "bonus", "here" })

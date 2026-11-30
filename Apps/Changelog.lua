@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.9.5", when = "in testing",
+		v = "1.9.6", when = "in testing",
 		items = {
 			".zen: your right, middle and side mouse buttons work outside Terminal (turn the camera, auto run); only a left-click closes it.",
 			"Ask \"what biome am i in\" or \"what biome is duskwood\" (any zone or subzone): its area types, from the game's own lists; \"gear with a bonus here\" (bonus:here) finds yours that grow where you stand.",
