@@ -118,6 +118,15 @@ ns:GetEntries(ns.providers.perfitem)
 for i = 1, N do ns.Bonus.Of(300000 + i) end
 Case("bonus: filter", function() UI:Open("@perfitem bonus:troll") end)
 Case("group by bonus", function() UI:Open("@perfitem | group by bonus") end)
+-- (1.9.4) the area-type question and bonus:here: the client's names for every listed area ("Area <id>": no C_Map here),
+-- read once at the first one (Biome.lua's Build), then a question typed on
+_G.C_Map = _G.C_Map or {}
+C_Map.GetAreaInfo = function(id) return "Area " .. id end
+_G.GetRealZoneText, _G.GetSubZoneText = function() return "Area 10" end, function() return "" end
+ns.Biome.Reset()
+Case("biome: first question", function() UI:Open("what biome is area 12") end)
+Case("biome: part of a name", function() UI:Open("what biome is area 1") end)
+Case("bonus:here", function() UI:Open("@perfitem bonus:here") end)
 return out
 """
 

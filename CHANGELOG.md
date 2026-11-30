@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.4 (in testing)
+
+**Area types: a dungeon apart from the building outside it**
+- The game names some dungeons and the building outside them alike, in different places with different area types:
+  Shadowfang Keep the dungeon is a Stronghold, the building in Silverpine Forest is Wasteland (also Stratholme, Dire
+  Maul, Alterac Valley, the Ruins of Ahn'Qiraj). "what biome is shadowfang keep" mixed both into one answer; it now
+  shows each place apart ("Shadowfang Keep, Silverpine Forest"), and "what biome am i in" inside the dungeon takes the
+  dungeon's alone.
+- A name in many places lists 20 and says how many more.
+- The speed check (`tests/perf.py`) measures the biome question and `bonus:here`.
+
 ## 1.9.3 (in testing)
 
 **What biome a place is** (the player: "What biome am I in?", then "I should also be able to ask 'what biome is X' and

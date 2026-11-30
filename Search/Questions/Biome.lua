@@ -204,10 +204,11 @@ BI.PARENTS = {
 }
 -- end of generated: biomes
 
-local parent, typesOf, byName, names -- id -> the area it's in; id -> { area type = true }; Norm(name) -> place; places
+-- id -> the area it's in; id -> { area type = true }; Norm(name) -> place; places; id -> the game's name for it
+local parent, typesOf, byName, names, nameOf
 local function Build()
 	if byName then return end
-	parent, typesOf, byName, names = {}, {}, {}, {}
+	parent, typesOf, byName, names, nameOf = {}, {}, {}, {}, {}
 	local P = BI.PARENTS or {}
 	for i = 1, #P - 1, 2 do parent[P[i]] = P[i + 1] end
 	for key, ids in pairs(BI.GROUPS or {}) do
@@ -222,6 +223,7 @@ local function Build()
 	local function Name(id)
 		local name = Str(Safe(info, id))
 		if not name or name == "" then return end
+		nameOf[id] = name
 		local k = Norm(name)
 		if k == "" then return end
 		local place = byName[k]
@@ -238,7 +240,7 @@ local function Build()
 	for id in pairs(typesOf) do if parent[id] == nil then Name(id) end end -- (the live client may name one the data didn't)
 	table.sort(names, function(a, b) return a.name < b.name end)
 end
-function BI.Reset() parent, typesOf, byName, names = nil, nil, nil, nil end -- (tests)
+function BI.Reset() parent, typesOf, byName, names, nameOf = nil, nil, nil, nil, nil end -- (tests)
 
 --- Is `id` the area `top` or inside it?
 local function Inside(id, top)
@@ -266,6 +268,49 @@ function BI.TypesOf(ids)
 		if got[a.key] then out[#out + 1] = a.key end
 	end
 	return out
+end
+
+--- Areas of a name that are on top, in no other area (a zone, a dungeon, a city); all of them when none is.
+local function Tops(ids)
+	local out = {}
+	for _, id in ipairs(ids or {}) do
+		if not parent[id] or parent[id] == 0 then out[#out + 1] = id end
+	end
+	return #out > 0 and out or ids
+end
+
+--- A name's places apart, when they differ (1.9.4): the game names a dungeon and the building outside it alike, and
+--- the dungeon isn't a Wasteland as Silverpine Forest is (Shadowfang Keep; Stratholme, Dire Maul, Alterac Valley).
+--- Each: { where = the name of the area it's in (nil: on top), keys = its area types }. Areas in the same place are
+--- one (the client has two Forest Song in Ashenvale); a place on no list is left out when another one is on one.
+function BI.Spots(place)
+	Build()
+	local by, spots = {}, {}
+	for _, id in ipairs(place and place.ids or {}) do
+		local up = parent[id]
+		local where = up and up ~= 0 and nameOf[up] or nil
+		local s = by[where or ""]
+		if not s then
+			s = { where = where, ids = {} }
+			by[where or ""] = s
+			spots[#spots + 1] = s
+		end
+		s.ids[#s.ids + 1] = id
+	end
+	local typed, kept, same = false, {}, true
+	for _, s in ipairs(spots) do
+		s.keys = BI.TypesOf(s.ids)
+		if #s.keys > 0 then typed = true end
+	end
+	for _, s in ipairs(spots) do
+		if #s.keys > 0 or not typed then
+			if kept[1] and table.concat(kept[1].keys, ",") ~= table.concat(s.keys, ",") then same = false end
+			kept[#kept + 1] = s
+		end
+	end
+	if same then return { { keys = BI.TypesOf(place and place.ids) } } end
+	table.sort(kept, function(a, b) return (a.where or "") < (b.where or "") end) -- (the one on top first)
+	return kept
 end
 
 --- The places a name says: the one named so (or its shorthand: "sfk"); else each whose name has it; nil: none.
@@ -298,20 +343,22 @@ function BI.Here()
 	if not zone or zone == "" then return nil end
 	local sub = Str(Safe(_G.GetSubZoneText))
 	local z = byName[Norm(zone)]
+	-- (the zone's own areas: a dungeon is named as the building outside it, which is in another zone: Shadowfang Keep)
+	local zids = z and Tops(z.ids)
 	local s = sub and sub ~= "" and sub ~= zone and byName[Norm(sub)] or nil
 	local ids
 	if s then
 		-- (a subzone's name can be another area's too: the one inside your zone)
 		ids = {}
 		for _, id in ipairs(s.ids) do
-			for _, top in ipairs(z and z.ids or {}) do
+			for _, top in ipairs(zids or {}) do
 				if Inside(id, top) then ids[#ids + 1] = id break end
 			end
 		end
 		if #ids == 0 then ids = not z and s.ids or nil end
 	end
 	if ids then return BI.TypesOf(ids), sub .. ", " .. zone end
-	return BI.TypesOf(z and z.ids), zone
+	return BI.TypesOf(zids), zone
 end
 
 --- The area types where you stand, as a set (bonus:here).
@@ -423,15 +470,21 @@ function BI.Answer(q)
 	end
 	local found = q.found
 	if not found then return { ns.NoteRow(L["Terminal knows no place named %s"]:format(q.place)) } end
+	local function Spot(p, s) -- (one row a place: "Shadowfang Keep, Silverpine Forest" and its types)
+		return ns.NoteRow(s.where and (p.name .. ", " .. s.where) or p.name, #s.keys > 0 and Labels(s.keys) or L["no area type"])
+	end
 	if #found == 1 then
 		local p = found[1]
-		return TypeRows(BI.TypesOf(p.ids), p.name), L["Area types of %s"]:format(p.name)
+		local spots = BI.Spots(p)
+		if #spots == 1 then return TypeRows(spots[1].keys, p.name), L["Area types of %s"]:format(p.name) end
+		local rows = {}
+		for _, s in ipairs(spots) do rows[#rows + 1] = Spot(p, s) end
+		return rows, L["Area types of %s"]:format(p.name)
 	end
 	local rows = {}
 	for i, p in ipairs(found) do
-		if i > 20 then break end
-		local keys = BI.TypesOf(p.ids)
-		rows[#rows + 1] = ns.NoteRow(p.name, #keys > 0 and Labels(keys) or L["no area type"])
+		if #rows >= 20 then rows[#rows + 1] = ns.NoteRow(L["and %d more"]:format(#found - i + 1)) break end
+		for _, s in ipairs(BI.Spots(p)) do rows[#rows + 1] = Spot(p, s) end
 	end
 	return rows, L["Area types of the places named like %s"]:format(q.place)
 end

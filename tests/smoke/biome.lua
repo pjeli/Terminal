@@ -8,7 +8,8 @@ io.write("[biome: a place's area types from the game's lists]\n")
 
 -- the game's names for some areas (the ids are the client's AreaTable ones the generated lists carry)
 local NAMES = { [12] = "Elwynn Forest", [87] = "Goldshire", [10] = "Duskwood", [17] = "The Barrens", [209] = "Shadowfang Keep",
-	[1519] = "Stormwind City", [130] = "Silverpine Forest", [85] = "Tirisfal Glades", [1497] = "Undercity" }
+	[1519] = "Stormwind City", [130] = "Silverpine Forest", [85] = "Tirisfal Glades", [1497] = "Undercity",
+	[236] = "Shadowfang Keep" } -- (236: the building in Silverpine Forest; 209 the dungeon)
 local hadMap = _G.C_Map
 _G.C_Map = hadMap or {}
 local C_Map = _G.C_Map
@@ -22,7 +23,9 @@ BI.Reset()
 local function Types(name)
 	local found = BI.Find(name)
 	if not found or #found ~= 1 then return found and ("(" .. #found .. " places)") or "(none)" end
-	return table.concat(BI.TypesOf(found[1].ids), ",")
+	local out = {}
+	for _, s in ipairs(BI.Spots(found[1])) do out[#out + 1] = (s.where and s.where .. ": " or "") .. table.concat(s.keys, ",") end
+	return table.concat(out, " / ")
 end
 
 do -- the lists, from the client's tables (tests/gen_data.py biomes)
@@ -33,7 +36,9 @@ do -- the lists, from the client's tables (tests/gen_data.py biomes)
 	check(Types("duskwood") == "forest,swamp,haunted", "Duskwood: " .. Types("duskwood"))
 	check(Types("Goldshire") == "forest", "a subzone: its zone's (Goldshire is in Elwynn Forest): " .. Types("Goldshire"))
 	check(Types("barrens") == "wasteland,mountainous,desert", "The Barrens without its \"The\": " .. Types("barrens"))
-	check(Types("sfk") == "forest,haunted,stronghold", "a dungeon by its shorthand: " .. Types("sfk"))
+	-- (1.9.4) the dungeon and the building outside it share a name; the dungeon is no Wasteland
+	check(Types("sfk") == "forest,haunted,stronghold / Silverpine Forest: forest,wasteland,haunted",
+		"a dungeon by its shorthand, apart from the building outside named alike: " .. Types("sfk"))
 	check(Types("Stormwind City") == "forest,stronghold", "a capital: " .. Types("Stormwind City"))
 	check(Types("forest") == "(2 places)", "part of a name: each place it's in: " .. Types("forest"))
 	check(Types("xyzzy") == "(none)", "a name no area has")
@@ -45,6 +50,9 @@ do -- where you stand
 	zone, sub = "Duskwood", "Goldshire" -- (a subzone named like another zone's: not this zone's, the zone's own)
 	keys, place = BI.Here()
 	check(place == "Duskwood" and table.concat(keys, ",") == "forest,swamp,haunted", "a subzone not inside the zone: the zone's: " .. tostring(place))
+	zone, sub = "Shadowfang Keep", "" -- (1.9.4: inside the dungeon, not the building in Silverpine Forest)
+	keys, place = BI.Here()
+	check(table.concat(keys, ",") == "forest,haunted,stronghold", "in a dungeon named as a building outside: the dungeon's: " .. table.concat(keys, ","))
 	zone, sub = "", ""
 	check(BI.Here() == nil, "the game doesn't say where you are: nil")
 	zone, sub = "Elwynn Forest", "Goldshire"
@@ -70,6 +78,8 @@ do -- the question
 	check(rows == "Wasteland; Mountainous; Desert", "what biome is the barrens in: " .. rows)
 	rows = Ask("what area type is tirisfal glades")
 	check(rows == "Forest and Grassland; Wasteland; Haunted", "what area type is tirisfal glades: " .. rows)
+	rows = Ask("what biome is shadowfang keep")
+	check(rows == "Shadowfang Keep; Shadowfang Keep, Silverpine Forest", "one name, two places: each apart: " .. rows)
 	rows = Ask("what biome is xyzzy")
 	check(rows:find("xyzzy", 1, true), "an unknown place, asked: says so: " .. rows)
 	rows = Ask("what biome is forest")
