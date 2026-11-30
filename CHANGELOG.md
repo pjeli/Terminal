@@ -1,63 +1,43 @@
 # Changelog
 
-## 1.9.6 (in testing)
+## 1.10.0
 
-**`bonus:here` says which area types it took**
-- The line under a `bonus:here` search said only "with a bonus where you are". It names them now ("with a bonus where
-  you are (Forest and Grassland, Swamp, Haunted)"), and where no list of the game's has you, it says so: an empty
-  result there no longer looks like a bug.
-
-## 1.9.5 (in testing)
-
-**"forest biome" finds gear with a Forest bonus**
-- An area type followed by "biome" ("forest biome", "swamp biomes gear") found the places named like it ("Elwynn
-  Forest", "Silverpine Forest") or gear with any area bonus. It finds gear with that area type's bonus now
-  (`bonus:forest`), as "forest bonus" and "forest areas" do. Asked, "what biome is forest" still lists the places.
-
-## 1.9.4 (in testing)
-
-**Area types: a dungeon apart from the building outside it**
-- The game names some dungeons and the building outside them alike, in different places with different area types:
-  Shadowfang Keep the dungeon is a Stronghold, the building in Silverpine Forest is Wasteland (also Stratholme, Dire
-  Maul, Alterac Valley, the Ruins of Ahn'Qiraj). "what biome is shadowfang keep" mixed both into one answer; it now
-  shows each place apart ("Shadowfang Keep, Silverpine Forest"), and "what biome am i in" inside the dungeon takes the
-  dungeon's alone.
-- A name in many places lists 20 and says how many more.
-- The speed check (`tests/perf.py`) measures the biome question and `bonus:here`.
-
-## 1.9.3 (in testing)
+Terminal 1.10: ask what biome you're in, or what biome any zone, subzone or dungeon is, from the game's own lists of
+areas, and find your gear with a bonus where you stand (`bonus:here`); `.zen` lets every mouse button but the left one
+through to the world. With the fixes of a bug, quality, consistency and speed pass.
 
 **What biome a place is** (the player: "What biome am I in?", then "I should also be able to ask 'what biome is X' and
 get results, where X is a zone / sub-zone name")
 - "what biome am i in", "my biome", "biome here": the area types where you stand (Forest and Grassland, Swamp,
   Haunted...), each with how to find your gear for it. "what biome is duskwood", "goldshire biome", "what area type is
   sfk": any zone, subzone or dungeon by name; a subzone takes its zone's (Goldshire is in Elwynn Forest); part of a
-  name lists each place it's in.
+  name lists each place it's in (20, and how many more).
+- A dungeon and the building outside it the game names alike are told apart: Shadowfang Keep the dungeon is a
+  Stronghold, the building in Silverpine Forest is Wasteland (also Stratholme, Dire Maul, Alterac Valley, the Ruins
+  of Ahn'Qiraj). Inside the dungeon, "what biome am i in" takes the dungeon's.
 - `bonus:here` (Simple mode: "gear with a bonus here", "gear for my biome"): gear whose bonus grows where you stand.
+  The line under the search names the area types it took, or says there's none where you are.
+- "forest biome", "swamp biomes gear": gear with that area type's bonus (`bonus:forest`), as "forest bonus" was.
 - Where it comes from: a bonus "in Haunted areas" is a spell the game lets work only inside a list of areas. Those
   lists are the client's own tables (SpellCastingRequirements, AreaGroupMember, AreaTable at build 1.60.1.70532),
   written by `tests/gen_data.py biomes`; which area type each list is comes from the text of the spells that need it.
   Nine lists: the eight area types, and Strongholds and Cities. The game has no list of Volcanic areas. Only ids are
   carried: the names are the game's, in your client's language. Some areas in the lists have no name in the client,
-  so they can't be told by name.
+  so they can't be told by name. New file `Search/Questions/Biome.lua`: a game restart after updating.
 
-## 1.9.2 (in testing)
-
-**`.zen`: every mouse button but the left one goes to the world** (the player: "My auto run is one of my other mouse
-buttons; can you let those pass through too please. Make it break only on left mouse click")
-- 1.9.1 let only the right button through the dimmed screen; the middle button and the side buttons (4 and 5) still
-  closed Terminal, so auto run bound to one of them did nothing. They go through to the world now, doing what they're
-  bound to, Terminal staying open. Only a left-click outside closes it.
-
-## 1.9.1 (in testing)
-
-**`.zen`: the right mouse button turns the camera** (the player: "if I right click it should allow me to rotate the
-camera around just as if Terminal was not open")
-- With `.zen` on, the dimmed screen took every click and any of them closed Terminal, so holding the right button to
-  turn the camera closed it instead. The right button now goes through the dimming to the world, as it would with
-  Terminal closed: hold it and the camera turns, Terminal stays open and keeps the keyboard. A left-click outside
-  still closes it.
+**`.zen`: every mouse button but the left one goes to the world** (the player: "if I right click it should allow me
+to rotate the camera around just as if Terminal was not open", then "My auto run is one of my other mouse buttons")
+- With `.zen` on, the dimmed screen took every click and any of them closed Terminal. The right, middle and side
+  buttons (4 and 5) now go through it to the world, as with Terminal closed: hold the right one and the camera turns,
+  auto run on a side button runs. Terminal stays open and keeps the keyboard; a left-click outside still closes it.
 - Set once out of combat (the game blocks it in combat; `.zen` doesn't dim in combat anyway).
+
+**Fixed in the pass**
+- A dungeon and the building outside it were mixed into one answer (above); "forest biome" listed the places named
+  like "forest"; an empty `bonus:here` search didn't say why.
+- The speed check (`tests/perf.py`) measures the biome question (the first one reads the client's area names, once)
+  and `bonus:here`.
+- Translations: German, French, Spanish, Russian and Chinese for every new text (95.8%).
 
 ## 1.9.0
 
