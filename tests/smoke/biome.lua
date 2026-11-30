@@ -117,6 +117,13 @@ do -- bonus:here: gear with a bonus where you stand
 	check(specs[1] == "bonus:here", "\"gear with a bonus here\": bonus:here: " .. tostring(specs[1]))
 	specs = BN.Take({ "gear", "for", "my", "biome" })
 	check(specs[1] == "bonus:here", "\"gear for my biome\": bonus:here: " .. tostring(specs[1]))
+	-- (1.9.5) "forest biome": an area type said, gear with its bonus; not the places named like "forest"
+	specs = BN.Take({ "forest", "biome" })
+	check(#specs == 1 and specs[1] == "bonus:forest", "\"forest biome\": bonus:forest alone: " .. table.concat(specs, " "))
+	specs = BN.Take({ "swamps", "biomes", "gear" })
+	check(#specs == 1 and specs[1] == "bonus:swamp", "\"swamps biomes gear\": bonus:swamp: " .. table.concat(specs, " "))
+	check(BI.Question("forest biome") == nil and BI.Question("swamp biome") == nil and BI.Question("what biome is forest") ~= nil,
+		"an area type and \"biome\": a search; asked \"what biome is forest\": the places")
 	specs = BN.Take({ "biome", "gear" })
 	check(specs[1] == "bonus:area", "\"biome gear\" still any area bonus: " .. tostring(specs[1]))
 end

@@ -539,7 +539,7 @@ for w in ([[deal deals dealing do does double doubled triple tripled quadrupled 
 -- (an area type's word alone that no zone's name has: "mountainous rewards"; "swamp", "forest" want "bonus" or "areas")
 local ALONE = { haunted = true, snowy = true, mountainous = true, volcanic = true, cavernous = true, wasteland = true, wastelands = true }
 local FOE_WORD = { against = true, vs = true, versus = true, to = true, fighting = true }
-local AREA_AFTER = { bonus = true, bonuses = true, area = true, areas = true }
+local AREA_AFTER = { bonus = true, bonuses = true, area = true, areas = true, biome = true, biomes = true }
 local HERE_BEFORE = { my = true, this = true, current = true }
 --- The bonus: filters a list of (lowercase) words says, and the other words (none of FILLER when one was said).
 function BN.Take(words)
@@ -561,6 +561,8 @@ function BN.Take(words)
 			Add("here"); i = i + 1
 		elseif (w == "biome" or w == "biomes") and HERE_BEFORE[words[i - 1] or ""] then -- ("gear for my biome")
 			Add("here"); i = i + 1
+		elseif (w == "biome" or w == "biomes") and AREA_OF[words[i - 1] or ""] then -- ("forest biome": the forest one, said)
+			i = i + 1
 		elseif w == "biome" or w == "biomes" then
 			Add("area"); i = i + 1
 		else

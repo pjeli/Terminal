@@ -375,6 +375,16 @@ local function Area(key)
 	end
 	return AREA[key]
 end
+local WORD = {}
+--- The area type a word of one names ("swamps": swamp), nil: none.
+local function AreaWord(w)
+	if not next(WORD) then
+		for _, a in ipairs(ns.Bonus and ns.Bonus.AREAS or {}) do
+			for _, x in ipairs(a.words) do WORD[x] = a.key end
+		end
+	end
+	return WORD[w]
+end
 local function Labels(keys)
 	local out = {}
 	for _, k in ipairs(keys) do out[#out + 1] = Area(k) and Area(k).label or k end
@@ -434,6 +444,8 @@ function BI.Question(text)
 	if #before > 0 and #after > 0 then return nil end
 	local rest = #before > 0 and before or after
 	for _, w in ipairs(rest) do if NOT_PLACE[w] then return nil end end
+	-- ("forest biome", "haunted biomes": an area type, gear with its bonus; asked, "what biome is forest": places)
+	if #rest == 1 and not asked and AreaWord(rest[1]) then return nil end
 	if #rest == 0 then
 		local here = asked
 		for _, w in ipairs(words) do if HERE[w] then here = true end end

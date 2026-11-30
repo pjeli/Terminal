@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.5 (in testing)
+
+**"forest biome" finds gear with a Forest bonus**
+- An area type followed by "biome" ("forest biome", "swamp biomes gear") found the places named like it ("Elwynn
+  Forest", "Silverpine Forest") or gear with any area bonus. It finds gear with that area type's bonus now
+  (`bonus:forest`), as "forest bonus" and "forest areas" do. Asked, "what biome is forest" still lists the places.
+
 ## 1.9.4 (in testing)
 
 **Area types: a dungeon apart from the building outside it**
