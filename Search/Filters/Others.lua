@@ -475,6 +475,11 @@ IS.carried = function(e) return e.kind == "lockbox" and rawget(e, "carried") == 
 IS.pickable, IS.canopen = IS.openable, IS.openable
 -- a Waylaid Crate one of whose bundles is in your bags and bank now (Crates.lua, 1.10.3)
 IS.fillable = function(e) return e.kind == "crate" and rawget(e, "fillable") == true end
+-- your quest items no longer needed (every quest they're for done or shut to you), and those still needed
+-- (Search/Questions/QuestItems.lua, 1.10.4)
+IS.unneeded = function(e) return ns.QuestItems ~= nil and ns.QuestItems.Unneeded(e) end
+IS.needed = function(e) return ns.QuestItems ~= nil and ns.QuestItems.Needed(e) end
+IS.leftover, IS.obsolete = IS.unneeded, IS.unneeded
 -- quests the tracker shows (the game's, or Questie's), and those where you are (QuestTrack.lua)
 IS.tracked = function(e) return e.kind == "quests" and ns.QuestTrack ~= nil and ns.QuestTrack.Tracked(e.questID) end
 IS.untracked = function(e) return e.kind == "quests" and ns.QuestTrack ~= nil and not ns.QuestTrack.Tracked(e.questID) end
@@ -716,7 +721,7 @@ F.VALUES = {
 		"cod", "expiring", "unread", "returned", "auction", "money", "sent", "incoming", "dead", "tank", "healer", "dps", "far", "inrange", "unbuffed",
 		"shareable", "together", "raid", "dungeon", "key", "class", "broken", "damaged", "holiday", "invite", "today", "guild",
 		"sold", "listed", "mine", "death", "taken", "dealt", "ability", "reward", "canbuy", "tameable", "elite", "rare", "rareelite", "boss",
-		"daily", "repeatable", "openable", "carried", "fillable" },
+		"daily", "repeatable", "openable", "carried", "fillable", "unneeded", "needed" },
 	-- (and the consumables Group.lua's missing: takes: 0.49.2, review)
 	missing = { "fortitude", "intellect", "wild", "spirit", "shadow", "blessing", "consumables", "food", "elixir" },
 	when = { "today", "tomorrow", "week", "weekend", "nextweek", "month", "nextmonth" },
@@ -767,7 +772,7 @@ F.APPLIES = {
 		enchanted = HELD, unenchanted = HELD, petfood = ITEMS,
 		online = PEOPLE, offline = PEOPLE,
 		craftable = RECIPES, skillup = { "recipes", "professions", "lockbox" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
-		red = { "quests", "lockbox" }, openable = { "lockbox" }, carried = { "lockbox" }, fillable = { "crate" }, tracked = { "quests" }, untracked = { "quests" }, here = { "quests" },
+		red = { "quests", "lockbox" }, openable = { "lockbox" }, carried = { "lockbox" }, fillable = { "crate" }, unneeded = { "items", "bank" }, needed = { "items", "bank" }, tracked = { "quests" }, untracked = { "quests" }, here = { "quests" },
 		elite = { "npc" }, rare = { "npc" }, rareelite = { "npc" }, boss = { "npc" }, worldboss = { "npc" },
 		daily = { "questie", "quests" }, repeatable = { "questie", "quests" },
 		foryou = { "questie", "quests" }, cantake = { "questie", "quests" }, itemstart = { "questie" }, started = { "achievements", "quests" },
@@ -911,6 +916,7 @@ F.HELP = {
 	{ "sells:linen_cloth", L["@npc: Questie vendors selling an item (its name, part of it, or its id; nothing for an unknown item)"] },
 	{ "reward:outlaw_sabre", L["@questie, @quest: the quests whose reward is that item (its name, part of it, or a close spelling); reward:bag, reward:quiver, reward:ammo_pouch: any one"] },
 	{ "is:drop", L["quests to drop: grey (the quest log shows it grey) or leftbehind (in a zone you've outlevelled), not complete; >>> drop drops every quest listed, Terminal asks first"] },
+	{ "is:unneeded", L["your quest items (@item, @bank) no longer needed: every quest Questie ties them to is done or one you can never take; is:needed: the ones still needed (in your log, a quest still to do)"] },
 	{ "is:fillable", L["Waylaid Crates (@crate, with OneForAll): one of whose bundles is in your bags and bank now; \"> bundles\" lists what fills one"] },
 	{ "is:openable", L["lockboxes (@lockbox): openable (your Lockpicking opens it now), carried (you carry one); skillup, orange yellow green grey red: their colour at your skill; sort:need: the least skill first"] },
 	{ "is:todo", L["quests: done todo complete (ready = complete) grey leftbehind drop; achievements: done todo; items: usable equippable quest soulbound boe enchanted unenchanted; recipes: craftable skillup (orange or yellow) orange yellow green grey; mounts, pets, toys: favorite; items, loot: favorite (starred in DungeonJournal)"] },

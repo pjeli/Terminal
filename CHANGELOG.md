@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.10.4 (in testing)
+
+**Quest items you no longer need** (the player's pick from the addon survey: "would be huge")
+- "quest items i no longer need", "useless quest items", "quest items to delete": the quest items in your bags (and
+  your bank, with a bag addon that keeps it) whose every quest is done or one you can never take. "quest items i still
+  need" lists the others; "my quest items" every one.
+- Each item is judged by every quest Questie ties it to (the quests needing it and the one it starts): done, not for
+  your race, class or side, or shut for good (an exclusive quest done, the chain gone past it, past its level or
+  reputation cap, its breadcrumb's quest done) means no longer needed; in your log, repeatable or daily, or still to
+  do keeps it. Only quest items are judged: Linen Cloth a quest once asked for never is. Without Questie's data
+  (Questie or QuestieDB) nothing is.
+- The tooltip of a quest item you hold says which, with its quests: "No longer needed: Wanted: Hogger (done)".
+- `is:unneeded`, `is:needed` on `@item` and `@bank`. New file `Search/Questions/QuestItems.lua`: a game restart.
+
 ## 1.10.3 (in testing)
 
 **Waylaid Crates for the Merchant's Favor** (`@crate`, with OneForAll; the player's pick from the addon survey)

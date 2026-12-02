@@ -77,6 +77,9 @@ Scan.ANSWERS = {
 	-- subzone by name, from the game's own lists (Search/Questions/Biome.lua, 1.9.3)
 	Asks("Biome", { examples = { "what biome am i in", "what biome is duskwood", "goldshire biome", "my biome" },
 		custom = "a place's area types: the game's lists of areas, no list of rows holds them" }),
+	-- "quest items i no longer need", "useless quest items", "my quest items": your bags' and bank's quest items judged by
+	-- every quest Questie ties them to (Search/Questions/QuestItems.lua, 1.10.4)
+	Asks("QuestItems", { examples = { "quest items i no longer need", "useless quest items", "my quest items" } }),
 	-- "lockboxes i can open", "lockpicking skill ups", "my lockboxes": @lockbox (Providers/Lockboxes.lua, 1.10.1)
 	Asks("Lockboxes", { examples = { "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking" } }),
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)
