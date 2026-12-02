@@ -3818,4 +3818,5 @@ L["Hiding it: kept by its addon's setting"] = "Verbergen: über die Einstellung 
 L["Hiding it: until you reload (its addon's options keep it hidden)"] = "Verbergen: bis zum Neuladen (die Optionen des Addons halten ihn verborgen)"
 L["until you reload"] = "bis zum Neuladen"
 L["OneForAll's planner and its prices"] = "Planer von OneForAll und seine Preise"
+L["%d shown"] = "%d angezeigt"
 --@end-do-not-package@

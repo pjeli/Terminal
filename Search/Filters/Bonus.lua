@@ -460,6 +460,13 @@ function BN.KnownLabels(e)
 	for i, b in ipairs(c) do out[i] = BN.Label(b) end
 	return table.concat(out, ", ")
 end
+--- Does a row's item have an area-type bonus, by what's kept only (nothing read): the prompt's examples (Examples.lua).
+function BN.KnownArea(e)
+	local id = F.ItemOf(e)
+	local c = id and kept[id]
+	for _, b in ipairs(c or {}) do if b.area then return true end end
+	return false
+end
 --- The bonus: value a group's label stands for, or nil.
 function BN.ValueOf(label) return label and valueOf[label] end
 

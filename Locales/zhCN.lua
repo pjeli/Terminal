@@ -3818,4 +3818,5 @@ L["Hiding it: kept by its addon's setting"] = "隐藏：由其插件的设置保
 L["Hiding it: until you reload (its addon's options keep it hidden)"] = "隐藏：只到重载为止（在其插件的选项中可保持隐藏）"
 L["until you reload"] = "直到重载"
 L["OneForAll's planner and its prices"] = "OneForAll的规划器及其价格"
+L["%d shown"] = "显示%d个"
 --@end-do-not-package@

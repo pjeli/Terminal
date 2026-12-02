@@ -122,6 +122,7 @@ L["%d recipes indexed"] = true
 L["%d running out"] = true
 L["%d running out soon"] = true
 L["%d s"] = true
+L["%d shown"] = true
 L["%d shown, %d hidden"] = true
 L["%d slots"] = true
 L["%d spell to learn"] = true

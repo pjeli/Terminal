@@ -26,6 +26,8 @@ E.SIMPLE = {
 	{ "recipes i can learn now", nil, "city" }, { "recipes i'm missing", nil, "city" },
 	{ "mats for thorium belt", nil, "city" }, { "what uses copper bar", nil, "city" }, { "guild blacksmith", "guild", "city" },
 	{ "rested xp", nil, "city" }, { "my lockouts", nil, "city" }, { "group browser", nil, "city" },
+	{ "library books i still need", "OneForAllBooks", "city" }, { "favor recipes i don't know", "OneForAll", "city" },
+	{ "my class sets", "OneForAllSets", "city" }, { "am i undercut", "TradeSkillMaster", "city" },
 	-- out in the world
 	{ "where should i quest", nil, "field" }, { "where should i level", nil, "field" }, { "quest upgrades", "Questie", "field" },
 	{ "upgrades", nil, "field" }, { "nearest dungeon", nil, "field" }, { "what dungeon should i do", nil, "field" },
@@ -34,6 +36,7 @@ E.SIMPLE = {
 	{ "quests to drop", nil, "field" }, { "stamina food", nil, "field" }, { "attack power food", nil, "field" },
 	{ "what should i auction", "TradeSkillMaster", "city" },
 	{ "use hearthstone", nil, "field" }, { "durability", nil, "field" }, { "quests to turn in", nil, "field" },
+	{ "what biome am i in", nil, "field" },
 	{ "quests here", "Questie", "field" }, { "quests per zone", "Questie", "field" }, { "track nearby quests", nil, "field" }, { "track completed quests", nil, "field" }, { "dungeons at my level", nil, "field" },
 	-- in a dungeon
 	{ "who needs fortitude", "group", "instance" }, { "missing buffs", "group", "instance" }, { "who is dead", "group", "instance" },
@@ -44,7 +47,7 @@ E.SIMPLE = {
 	{ "who priest undercity" }, { "online", "guild" }, { "spells not on my bars" }, { "what's on this week" },
 	{ "next darkmoon faire" }, { "my attunements", "Attune" }, { "my keys", "Attune" }, { "attunements to do", "Attune" },
 	{ "what do i learn next level", "WhatsTraining" }, { "upcoming spells", "WhatsTraining" }, { "spellid fireball" }, { "healing talents" },
-	{ "terminal settings" }, { "bigger font" }, { "hide all minimap buttons" }, { "quest items i no longer need", "Questie" },
+	{ "terminal settings" }, { "bigger font" }, { "how do i send to party" },
 	{ L["tip: F1 shows every key"], tip = true }, { L["tip: Ctrl+T opens another tab, Ctrl+Tab switches"], tip = true },
 }
 -- Advanced mode's: its syntax (@kinds, key:value filters, >> chat, .commands); one whose @kind isn't there (no Questie:
@@ -300,6 +303,60 @@ local function Gather()
 	end
 	-- (what's to buy, as it was: a bag change made again only when it changes; E.OnBags)
 	E.buyKey = E.BuyKey(f.ammo, need)
+	-- (1.10.12, the player: the "try:" hints with the new features, "context bound by what is valuable to the current
+	-- player character")
+	-- a rogue's lockboxes: one you carry and can open now (then urgent), else what levels Lockpicking
+	local LB = ns.Lockboxes
+	if LB and LB.KnowsPick and LB.KnowsPick() then
+		local _, total = LB.Skill()
+		local boxes, open = LB.BOXES or {}, 0
+		for i = 1, #boxes - 1, 2 do
+			if total and boxes[i + 1] <= total and (BagCount(boxes[i]) or 0) > 0 then open = open + (BagCount(boxes[i]) or 0) end
+		end
+		f.lockboxes = open > 0 and open or (total and "up") or nil
+	end
+	-- a Skyborne's Ley Lines (Alliance) or Elemental Convergences (Horde): urgent while the blessing is off
+	local SK = ns.Skyborne
+	if SK and ns.providers.leyline and SK.IsSkyborne and SK.IsSkyborne() then
+		local mine = SK.Mine()
+		local kind = (mine.conv and not mine.ley) and "conv" or "ley"
+		f.leyline = { word = kind == "conv" and "convergence" or "leyline", off = SK.Blessing(kind) == nil }
+	end
+	-- Waylaid Crates: one your bags and bank fill now, else the cheapest for Favor (with prices)
+	if ns.providers.crate then
+		local fill = false
+		for _, e in ipairs(Entries("crate")) do if rawget(e, "fillable") then fill = true break end end
+		local AN = ns.Auctionator
+		f.crates = fill and "fill" or ((AN and AN.On and AN.On()) and "cheap") or nil
+	end
+	-- quest items in your bags whose quests are all done or shut to you: how many, urgent when your bags are nearly full
+	local QI = ns.QuestItems
+	if QI and QI.Unneeded then
+		local n = 0
+		for _, e in ipairs(Entries("items")) do if QI.Unneeded(e) then n = n + 1 end end
+		if n > 0 then
+			local free = 0
+			local C = C_Container
+			for bag = 0, (_G.NUM_BAG_SLOTS or 4) do
+				local slots, kind = C and C.GetContainerNumFreeSlots and Safe(C.GetContainerNumFreeSlots, bag)
+				if (Num(kind) or 0) == 0 then free = free + (Num(slots) or 0) end
+			end
+			local SG = ns.Suggest
+			f.questJunk = { n = n, full = free <= ((SG and SG.BAGS_LOW) or 4) }
+		end
+	end
+	-- addons' minimap buttons crowding the minimap (four or more shown)
+	local MB = ns.MinimapButtons
+	if MB and MB.Buttons then
+		local shown = 0
+		for _, b in ipairs(MB.Buttons()) do if b.shown then shown = shown + 1 end end
+		if shown >= 4 then f.minimap = shown end
+	end
+	-- gear of yours with an area-type bonus (as read already): where you stand matters
+	local BN = ns.Bonus
+	if BN and BN.KnownArea then
+		for _, e in ipairs(Entries("items")) do if BN.KnownArea(e) then f.areaGear = true break end end
+	end
 	-- the dungeon you're in (its loot: "the deadmines upgrades")
 	local inside, kind = Safe(IsInInstance)
 	if inside == true and (kind == "party" or kind == "raid") then
@@ -446,6 +503,13 @@ local function AdvancedExamples(f, add)
 	if f.ammo then add("@npc is:vendor sells:" .. f.ammo .. " faction:friendly sort:distance", nil, nil, true) end
 	if f.reagents then add("@npc reagent is:vendor faction:friendly sort:distance", nil, nil, f.reagents == "often") end
 	if f.sells then add("@npc is:vendor sells:" .. f.sells .. " faction:friendly sort:distance", nil, nil, true) end
+	if f.lockboxes == "up" then add("@lockbox is:skillup sort:need")
+	elseif f.lockboxes then add("@lockbox is:carried is:openable", nil, nil, true) end
+	if f.leyline then add("@leyline sort:distance", nil, "field", f.leyline.off) end
+	if f.crates == "fill" then add("@crate is:fillable", nil, "city", true) elseif f.crates then add("@crate", nil, "city") end
+	if f.questJunk then add((ns.providers.bank and "@item @bank" or "@item") .. " is:unneeded", nil, nil, f.questJunk.full) end
+	if f.minimap then add("@minimap") end
+	if f.areaGear then add("@item bonus:here", nil, "field") end
 end
 
 local function SimpleExamples(f, add)
@@ -469,6 +533,18 @@ local function SimpleExamples(f, add)
 	if f.zone then add("vendor " .. f.zone, "Questie", "field") end
 	if f.inGuild then add("online") end
 	add("nearest flight master", nil, "field")
+	-- (1.10.12) the newer features, each only where it's of use to this character
+	if f.lockboxes == "up" then add("lockpicking skill ups")
+	elseif f.lockboxes then add("lockboxes i can open (" .. L["%d in your bags"]:format(f.lockboxes) .. ")", nil, nil, true) end
+	if f.leyline then add("nearest " .. f.leyline.word, "OneForAll", "field", f.leyline.off) end
+	if f.crates == "fill" then add("crates i can fill", "OneForAll", "city", true)
+	elseif f.crates then add("cheapest crate for favor", "OneForAll", "city") end
+	if f.questJunk then
+		local n = f.questJunk.n
+		add("quest items i no longer need (" .. (n == 1 and L["%d item"] or L["%d items"]):format(n) .. ")", "Questie", nil, f.questJunk.full)
+	end
+	if f.minimap then add("hide all minimap buttons (" .. L["%d shown"]:format(f.minimap) .. ")") end
+	if f.areaGear then add("gear with a bonus here", nil, "field") end -- ("what biome am i in" is a fixed one)
 	-- (TSM or Auctionator: what your bags would bring, from the lists as last read; the amount is a note, not typed)
 	local AN = ns.Auctionator
 	if AN and AN.On and AN.On() then

@@ -3818,4 +3818,5 @@ L["Hiding it: kept by its addon's setting"] = "Скрытие: сохраняе�
 L["Hiding it: until you reload (its addon's options keep it hidden)"] = "Скрытие: до перезагрузки (скрыть насовсем можно в настройках аддона)"
 L["until you reload"] = "до перезагрузки"
 L["OneForAll's planner and its prices"] = "планировщик OneForAll и его цены"
+L["%d shown"] = "показано: %d"
 --@end-do-not-package@

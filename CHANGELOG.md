@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.10.12 (in testing)
+
+**The "try:" hints know the new things, for your character** (the player: "context bound (mostly) by what is
+valuable to the current player character")
+- A rogue: "lockboxes i can open (2 in your bags)" when you carry one your skill opens (offered more often), else
+  "lockpicking skill ups".
+- A Skyborne: "nearest leyline" (Alliance) or "nearest convergence" (Horde) out in the world, more often while your
+  blessing is off. With OneForAll: "crates i can fill" when your bags fill one (more often), else "cheapest crate for
+  favor" with prices.
+- "quest items i no longer need (3 items)" when you carry some, more often when your bags are nearly full; "hide all
+  minimap buttons (5 shown)" when four or more show; "gear with a bonus here" when you carry gear with an area bonus.
+- Anyone: "what biome am i in" (out in the world), "how do i send to party"; with their addons, in a city: "library
+  books i still need", "favor recipes i don't know", "my class sets", "am i undercut".
+- Advanced mode's hints the same, as its syntax (`@lockbox is:carried is:openable`, `@leyline sort:distance`,
+  `@crate is:fillable`, `@item @bank is:unneeded`, `@minimap`, `@item bonus:here`).
+
 ## 1.10.11 (in testing)
 
 **Pass over 1.10.x: the smaller things** (bug, consistency and quality pass)
