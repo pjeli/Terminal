@@ -110,6 +110,9 @@ do
 		q = Q("plan for 1000 favor")
 		check(q and q.plan and q.amount == 1000, "plan for 1000 favor")
 		ans, note = CR.Answer(q)
+		check(ans[1].activate == ingots.activate and ans[1].tipMore == ingots.tipMore and ans[1].itemID == 248703,
+			"a plan's crate row is its @crate row (Enter, tooltip), with the plan's words")
+		check(note:find(L["OneForAll's planner and its prices"], 1, true), "whose prices the plan used: said")
 		check(planLabel == true, "the Shipping Label still open: counted, as OneForAll's calculator does")
 		planned = nil
 		CR.Answer(q)

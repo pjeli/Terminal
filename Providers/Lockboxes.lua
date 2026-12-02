@@ -201,6 +201,9 @@ end
 local ICON = "Interface\\Icons\\INV_Misc_Bag_10_Black"
 local WORDS = "lockbox lock box junkbox locked chest lockpicking pick lock"
 
+-- Shift+Enter's press, one for every row (Skills.lua's SKILL_SECURE, Crates.lua's CHATBOX)
+local PICK = { macro = function(e) return LB.Macro(e) end }
+
 --- @lockbox's rows: one an item, by the skill it needs; drawn in its colour at your skill now.
 function LB.Rows()
 	local out = {}
@@ -216,7 +219,8 @@ function LB.Rows()
 			local have = bags + bank
 			local d = { L["Lockpicking %d"]:format(need) }
 			if colour == "red" then d[#d + 1] = L["needs %d more"]:format(need - (total or 0)) end
-			if bags > 0 then d[#d + 1] = "x" .. bags elseif bank > 0 then d[#d + 1] = L["x%d in bank"]:format(bank) end
+			-- (counts as @bank's rows say them: "x2 · bank", Stored.lua)
+			if bags > 0 then d[#d + 1] = "x" .. bags elseif bank > 0 then d[#d + 1] = "x" .. bank .. SEP .. L["bank"] end
 			out[#out + 1] = ns.Bags.Pressed({
 				key = id, kind = "lockbox", name = name, _lname = Lower(name), itemID = id, link = "item:" .. id,
 				icon = (getIcon and Safe(getIcon, id)) or ICON, need = need, order = i,
@@ -225,7 +229,7 @@ function LB.Rows()
 				detail = table.concat(d, SEP),
 				text = Lower(WORDS .. " " .. L["lockbox"] .. " " .. (colour or "")),
 				tipMore = Tooltip,
-				secondarySecure = { macro = LB.Macro }, secondaryIsOpen = ns.Never, secondary = LB.WhyNot,
+				secondarySecure = PICK, secondaryIsOpen = ns.Never, secondary = LB.WhyNot,
 			}, Show)
 		end
 	end
@@ -309,7 +313,14 @@ end
 function LB.None(q)
 	q = q or {}
 	local rank = LB.Skill()
-	if q.mine then return { ns.NoteRow(L["You carry no lockbox"]) } end
+	-- ("my lockboxes i can open": you carry some, none you can open; the open/skill-up texts say so)
+	if q.mine then
+		local any = false
+		for _, e in ipairs(ns.providers.lockbox and ns:GetEntries(ns.providers.lockbox) or {}) do
+			if rawget(e, "carried") then any = true break end
+		end
+		if not any or not (q.up or q.open) then return { ns.NoteRow(L["You carry no lockbox"]) } end
+	end
 	if not rank then return { ns.NoteRow(L["You have no Lockpicking (rogues pick locks)"]) } end
 	if q.up then return { ns.NoteRow(L["No lockbox gives a skill point at Lockpicking %d"]:format(rank)) } end
 	return { ns.NoteRow(L["No lockbox you can open yet"]) }

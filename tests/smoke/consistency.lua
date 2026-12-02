@@ -425,7 +425,9 @@ do
 	end
 	local P = ns.providers
 	local pairs_ = { { "recipes", "professions" }, { "terminal", "slash" }, { "reputation", "dungeon" }, { "cvars", "dungeon" },
-		{ "cvars", "reputation" }, { "keybinds", "stored" }, { "consumables", "mounts" } }
+		{ "cvars", "reputation" }, { "keybinds", "stored" }, { "consumables", "mounts" },
+		-- (1.10.11: the new lists beside their categories' neighbours; OneForAll's only where it's loaded)
+		{ "lockbox", "crate" }, { "leyline", "transport" }, { "crate", "bank" }, { "crate", "book" }, { "minimap", "groupquests" } }
 	for _, pr in ipairs(pairs_) do
 		local a, b = P[pr[1]], P[pr[2]]
 		if a and b and a.color and b.color then

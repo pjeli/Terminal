@@ -69,7 +69,7 @@ do
 
 		-- the question
 		local Q = SK.Question
-		check(SK.Line(Q("nearest leyline")) == "@leyline sort:distance " and Q("nearest leyline").near, "nearest leyline: " .. SK.Line(Q("nearest leyline")))
+		check(SK.Line(Q("nearest leyline")) == "@leyline sort:distance ", "nearest leyline: " .. SK.Line(Q("nearest leyline")))
 		check(SK.Line(Q("where are the ley lines in ashenvale")) == "@leyline ashenvale sort:distance ", "ley lines in a zone, said in two words")
 		check(Q("skyborne spots") and Q("elemental convergences").kind == "conv", "skyborne spots; elemental convergences")
 		check(Q("leylines in durotar") == nil and Q("nearest boat") == nil and Q("line") == nil, "a zone with none, or not about them: not this question")

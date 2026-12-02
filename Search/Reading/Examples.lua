@@ -44,7 +44,7 @@ E.SIMPLE = {
 	{ "who priest undercity" }, { "online", "guild" }, { "spells not on my bars" }, { "what's on this week" },
 	{ "next darkmoon faire" }, { "my attunements", "Attune" }, { "my keys", "Attune" }, { "attunements to do", "Attune" },
 	{ "what do i learn next level", "WhatsTraining" }, { "upcoming spells", "WhatsTraining" }, { "spellid fireball" }, { "healing talents" },
-	{ "terminal settings" }, { "bigger font" },
+	{ "terminal settings" }, { "bigger font" }, { "hide all minimap buttons" }, { "quest items i no longer need", "Questie" },
 	{ L["tip: F1 shows every key"], tip = true }, { L["tip: Ctrl+T opens another tab, Ctrl+Tab switches"], tip = true },
 }
 -- Advanced mode's: its syntax (@kinds, key:value filters, >> chat, .commands); one whose @kind isn't there (no Questie:

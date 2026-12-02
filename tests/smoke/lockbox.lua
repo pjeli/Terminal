@@ -154,6 +154,11 @@ do -- the questions
 	check(LB.Footer({}, rows) == L["You have no Lockpicking (rogues pick locks)"] and LB.None({})[1].name == L["You have no Lockpicking (rogues pick locks)"],
 		"no Lockpicking: said")
 	check(LB.None({ mine = true })[1].name == L["You carry no lockbox"], "none carried: said")
+	-- (1.10.11) "my lockboxes i can open": you carry one, none you can open: that's what's said
+	skill = { rank = 60, modifier = 0, maxRank = 300 }
+	Rows()
+	check(LB.None({ mine = true, open = true })[1].name == L["No lockbox you can open yet"], "carried, none openable: said so, not \"you carry none\"")
+	skill = nil
 end
 
 C_Item.GetItemNameByID, C_Item.GetItemCount, ns.Bags.Locations, ns.SpellName, ns.Print = was.name, was.count, was.locs, was.spell, was.print

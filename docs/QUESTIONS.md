@@ -124,7 +124,7 @@ Kept only where no search can list the same rows, each with its reason in `custo
 | Armory, OneForAllWorld, HunterPets | OneForAll's own rows and orders (a faction's rewards by standing, a boat by where it goes, beasts that aren't @npc rows); the item sets also AtlasLoot's (1.4.9); a bonus said with a faction's rewards ("argent dawn rewards against trolls") is its `bonus:` filter (1.8.2) |
 | ProfTraining | can-learn first, then the skill needed, with the next rank's text |
 | OneForAllBosses | OneForAll's bosses aren't a list: one row per boss, its level and type |
-| Partly: Mail ("my mail", gold, auction mail), WhatsTraining (what it costs), ClassSpells (upcoming, a level, a name), Attunements and CollectionsQ (with words), QuestNeeds (a standing needed), QuestsHere (level or zone unknown), AuctionatorQ (bags and bank together, alts, everywhere), LibraryBooks (rewards, nearest) | their other forms are search questions |
+| Partly: Crates (the cheapest by gold a Favor, OneForAll's plan for an amount; the list and "crates i can fill" are search questions), Mail ("my mail", gold, auction mail), WhatsTraining (what it costs), ClassSpells (upcoming, a level, a name), Attunements and CollectionsQ (with words), QuestNeeds (a standing needed), QuestsHere (level or zone unknown), AuctionatorQ (bags and bank together, alts, everywhere), LibraryBooks (rewards, nearest) | their other forms are search questions |
 
 An own answer is still filtered and sorted by what's typed after it and by the bar (`Scan.AnswerView`).
 

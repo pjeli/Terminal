@@ -83,7 +83,8 @@ function SK.Blessing(kind)
 	return nil
 end
 
---- The blessing as a line: "Energized: 42 min left (a ley line was near)", or nil when it's not on you.
+--- The blessing as a line: "Energized: 42 min left" (the hour-long one's name when a spot was near), or nil when it's
+--- not on you.
 function SK.BlessingLine(kind)
 	local left, found = SK.Blessing(kind)
 	if not left then return nil end
@@ -131,7 +132,7 @@ function SK.Rows()
 				key = s.kind .. ":" .. s.ui .. ":" .. s.x .. ":" .. s.y, kind = "leyline", name = name, _lname = Lower(name),
 				skyKind = s.kind, zone = zone, ui = s.ui, px = s.x, py = s.y, icon = k.icon,
 				tooltip = Tooltip, generic = false, pinName = name,
-				detail = (zone or "") .. SEP .. ("%.0f, %.0f"):format(s.x, s.y),
+				detail = "", -- (the zone is in its name, the spot in its tooltip; near you, how far: I.NearView)
 				text = Lower(k.words .. " " .. L["skyborne"] .. " " .. k.label .. " " .. (zone or "") .. " " .. (zone or ""):gsub("'", "")),
 			}
 			if I.SpotXY then row.wcont, row.wx, row.wy = I.SpotXY(s.ui, { s.x, s.y }) end
@@ -152,7 +153,7 @@ OA.AddSetup(function()
 	-- (the kind's name as your faction's spots are: the Horde's are Elemental Convergences)
 	local mine = SK.Mine()
 	ns:RegisterProvider("leyline", {
-		label = (mine.conv and not mine.ley) and L["Elemental Convergence"] or L["Ley Line"], color = "ff6fb8e8",
+		label = (mine.conv and not mine.ley) and L["Elemental Convergence"] or L["Ley Line"], color = "ffb058c8",
 		aliases = { "leyline", "leylines", "convergence", "convergences", "ley", "skyborne" }, -- (@skyborne: its name until 1.10.7)
 		namesOnly = true, -- (a search that doesn't name it: by the spots' names only, Scan.NameMode)
 		lazy = true, collect = SK.Rows,
@@ -175,7 +176,7 @@ local ASK = { i = true, im = true, ["do"] = true, the = true, a = true, an = tru
 	spot = true, places = true, locations = true, map = true, on = true, read = true, use = true, get = true }
 local CUE = { leyline = "ley", leylines = "ley", convergence = "conv", convergences = "conv", skyborne = "any", conflux = "ley" }
 
---- The question: { near, kind ("ley", "conv" or nil: yours), words (a zone) }, or nil when the line isn't about them.
+--- The question: { kind ("ley", "conv" or nil: yours), words (a zone) }, or nil when the line isn't about them.
 function SK.Question(text)
 	if not ns.providers.leyline then return nil end
 	local t = ns.QuestionText(text)
@@ -191,7 +192,7 @@ function SK.Question(text)
 		if c then
 			about = true
 			if c ~= "any" then q.kind = c end
-		elseif NEAR[w] then q.near = true
+		elseif NEAR[w] then -- (said: its line sorts by distance anyway)
 		elseif not (skip[i] or ASK[w]) then q.words[#q.words + 1] = w end
 	end
 	if not about then return nil end

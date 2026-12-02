@@ -1,6 +1,5 @@
 local ns = select(2, ...)
 local L = ns.L
-local I = ns.Integrations
 local OA = ns.OneForAll
 
 -- @crate: the Waylaid Crates the Merchant's Favor is earned with (1.10.3, the player's pick from the 2026-12-01 addon
@@ -17,7 +16,7 @@ local OA = ns.OneForAll
 local CR = {}
 OA.Crates = CR
 ns.Crates = CR
-local Lower, Num, Str, Safe = ns.Lower, ns.Num, ns.Str, ns.Safe
+local Lower, Num, Safe = ns.Lower, ns.Num, ns.Safe
 local SEP = ns.DETAIL_SEP
 
 CR.CURRENCY = 3402 -- (the client's CurrencyTypes: "Merchant's Favor")
@@ -118,7 +117,14 @@ local function Tooltip(e, t)
 	end
 	if j.cratePrice then t:AddLine(L["The crate itself: %s"]:format(ns.Money(j.cratePrice)), 0.8, 0.8, 0.8) end
 	if j.per then t:AddLine(L["%s a Favor, bought on the auction house"]:format(ns.Money(math.floor(j.per + 0.5))), 0.8, 0.8, 0.8) end
-	if j.held > 0 then t:AddLine(L["You hold %d"]:format(j.held), 0.4, 1, 0.4) end
+	if j.held > 0 then -- (as @lockbox's tooltip says them)
+		local f = (C_Item and C_Item.GetItemCount) or _G.GetItemCount
+		local bags = (f and Num(Safe(f, c.id))) or 0
+		local have = {}
+		if bags > 0 then have[#have + 1] = L["%d in your bags"]:format(bags) end
+		if j.held > bags then have[#have + 1] = L["%d in your bank"]:format(j.held - bags) end
+		t:AddLine(table.concat(have, ", "), 0.4, 1, 0.4)
+	end
 	t:AddLine(L["Crates from OneForAll"], 0.5, 0.5, 0.5)
 end
 
@@ -126,9 +132,9 @@ end
 local function Detail(c, j)
 	local d = { L["+%d Favor"]:format(c.favor) }
 	local tier, kind = CR.TIERS[c.tier or 0], CR.KIND[c.kind or ""]
-	if tier or kind then d[#d + 1] = ns.Join(" ", tier, kind) end
+	if tier or kind then d[#d + 1] = ns.Join(", ", tier, kind) end
 	if j.fill then d[#d + 1] = L["you can fill it"] end
-	if j.held > 0 then d[#d + 1] = L["x%d held"]:format(j.held) end
+	if j.held > 0 then d[#d + 1] = "x" .. j.held end
 	if j.per then d[#d + 1] = L["%s a Favor"]:format(ns.Money(math.floor(j.per + 0.5))) end
 	return table.concat(d, SEP)
 end
@@ -176,7 +182,7 @@ end
 OA.AddSetup(function()
 	if not CR.Crates() or ns.providers.crate then return end
 	ns:RegisterProvider("crate", {
-		label = L["Waylaid Crate"], color = "ffc6a26b",
+		label = L["Waylaid Crate"], color = "fff8c088",
 		aliases = { "crate", "crates", "waylaid" }, -- (not "favor": "favor recipes" is World.lua's question)
 		namesOnly = true, -- (a search that doesn't name it: by the crates' names only, Scan.NameMode)
 		lazy = true, refreshOnOpen = 60, -- (auction prices come in with no event: made again when older than a minute)
@@ -309,6 +315,7 @@ function CR.Answer(q)
 		return { ns.NoteRow(AN and AN.On and AN.On() and AN.NoPrices() or L["Prices need TSM or Auctionator"]) }, title
 	end
 	for _, e in ipairs(unpriced) do rows[#rows + 1] = e end
+	ns.ScoreInOrder(rows) -- (in this order, whatever an earlier search left on them: World.lua, Books.lua)
 	local AN = ns.Auctionator
 	return rows, title .. ((AN and AN.Said) and (SEP .. L["prices: %s"]:format(AN.Said())) or "")
 end
@@ -338,6 +345,9 @@ function CR.MakePlan(want)
 	end
 	local rows = {}
 	local P = ns.Pipes
+	-- (each crate's row is its @crate row seen with the plan's words: Enter, the tooltip and the link its own)
+	local entry = {}
+	for _, e in ipairs(ns.providers.crate and ns:GetEntries(ns.providers.crate) or {}) do entry[rawget(e, "itemID") or 0] = e end
 	for _, x in ipairs(plan.crates) do
 		local c, b = type(x.crate) == "table" and x.crate, type(x.bundle) == "table" and x.bundle
 		local n = Num(x.n) or 0
@@ -347,8 +357,11 @@ function CR.MakePlan(want)
 			local d = { L["%d x %s each"]:format(Num(b[2]) or 0, mat) }
 			if (Num(x.own) or 0) > 0 then d[#d + 1] = L["%d of them yours"]:format(x.own) end
 			d[#d + 1] = ns.Money((Num(x.cost) or 0) + (Num(x.mats) or 0))
-			local r = ns.NoteRow(L["%d x %s"]:format(n, crate), table.concat(d, SEP))
-			r.icon = C_Item and C_Item.GetItemIconByID and Safe(C_Item.GetItemIconByID, Num(c.id)) or nil
+			local name, detail = L["%d x %s"]:format(n, crate), table.concat(d, SEP)
+			local own = entry[Num(c.id) or 0]
+			local r = own and setmetatable({ name = name, _lname = Lower(name), detail = detail }, { __index = own })
+				or ns.NoteRow(name, detail)
+			if not own then r.icon = C_Item and C_Item.GetItemIconByID and Safe(C_Item.GetItemIconByID, Num(c.id)) or nil end
 			rows[#rows + 1] = r
 		end
 	end
@@ -364,7 +377,8 @@ function CR.MakePlan(want)
 	local got = Num(plan.favor) or 0
 	local note = ns.Join(SEP, title, L["%d Favor for %s"]:format(got, ns.Money(Num(plan.cost) or 0)),
 		plan.short and L["the auction house ran out before"] or nil, plan.label and L["with the Shipping Label's 50"] or nil,
-		L["OneForAll's planner"])
+		L["OneForAll's planner and its prices"]) -- (not Terminal's: "cheapest crate" says whose it used)
+	ns.ScoreInOrder(rows)
 	return rows, note
 end
 

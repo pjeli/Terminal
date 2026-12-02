@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.10.11 (in testing)
+
+**Pass over 1.10.x: the smaller things** (bug, consistency and quality pass)
+- Kind colours: Ley Lines violet and Waylaid Crates peach, no longer close to the boats' and the lockboxes' beside
+  them in Places and Crafting; the consistency test checks those pairs.
+- Counts said one way: "x2 · bank" on a lockbox you keep in your bank, "x2" on a crate you hold, and "2 in your bags,
+  1 in your bank" in both tooltips.
+- "plan for 1000 favor": each crate's row is its own @crate row (Enter lists what fills it, its tooltip), and the
+  footer says the plan used OneForAll's planner and its prices (Terminal's are TSM's, then Auctionator's).
+- "my lockboxes i can open" with boxes you carry but can't open says so, not "You carry no lockbox".
+- A Ley Line's row no longer says its zone twice; the cheapest crates and the plan keep their order whatever an
+  earlier search left on the rows.
+- The empty prompt's examples include "hide all minimap buttons" and "quest items i no longer need".
+
 ## 1.10.10 (in testing)
 
 **Pass over 1.10.x: quest items** (bug, consistency and quality pass)
