@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.10.1", when = "in testing",
+		v = "1.10.2", when = "in testing",
 		items = {
+			"With OneForAll: \"nearest leyline\", \"leylines in ashenvale\" (@skyborne): where your faction's Skyborne read Ley Lines or feel Elemental Convergences, on the map, and how long your blessing lasts.",
 			"Lockboxes: \"lockboxes i can open\", \"lockpicking skill ups\", \"my lockboxes\" (@lockbox): every box Pick Lock opens, the skill it needs and its colour at yours; Shift+Enter picks the lock of one you carry.",
 		},
 	},

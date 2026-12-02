@@ -2,7 +2,7 @@
 ## Title: Terminal
 ## Notes: Fuzzy-finder terminal. Search items, quests (by text), spells, mounts, achievements, keybindings, slash commands and more, then open and highlight the result.
 ## Author: pjeli
-## Version: 1.10.1
+## Version: 1.10.2
 ## SavedVariables: TerminalDB, TerminalCacheDB
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
 ## X-Curse-Project-ID: 1723255
@@ -117,6 +117,7 @@ Providers\Integrations\OneForAll\Books.lua
 Providers\Integrations\OneForAll\Pets.lua
 Providers\Integrations\OneForAll\Armory.lua
 Providers\Integrations\OneForAll\World.lua
+Providers\Integrations\OneForAll\Skyborne.lua
 Providers\Integrations\OneForAll\Gear.lua
 Providers\Integrations\OneForAll\Attunements.lua
 Providers\Integrations\OneForAll\Enchants.lua

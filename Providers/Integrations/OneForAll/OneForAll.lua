@@ -14,6 +14,7 @@ local I = ns.Integrations
 --   WEAPON_TRAINERS, MERCHANT_RECIPES, MAP_LANDMARKS, DUNGEON_DROP_CHANCE
 --                                         weapon masters, Merchant's Favor recipes (on @recipe's unknown ones), boats, zeppelins and the tram,
 --                                         loot drop chances (World.lua)
+--   SKYBORNE_SPOTS                        @skyborne: the Ley Lines and Elemental Convergences (Skyborne.lua)
 --   GearValue, GearIndex                  is:upgrade judged by OneForAll's gear value, its suggested gear (Upgrades.lua)
 --   UI.panels, OpenPanel                  its window's tabs as @panel rows (below)
 

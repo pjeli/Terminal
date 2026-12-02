@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.10.2 (in testing)
+
+**Skyborne Ley Lines and Elemental Convergences** (`@skyborne`, with OneForAll; the player's pick from the addon survey)
+- Where the Skyborne draw their racial's power: the High Order (Alliance) read Ley Lines (Read Leyline: health and mana
+  regeneration, an hour near one), the Windshapers (Horde) feel Elemental Convergences (Skysight: movement speed, an
+  hour near one). Your faction's kind, by zone; both when the game doesn't say your faction.
+- Enter opens the map on the spot with its pin, Shift+Enter only pins it. The tooltip has the racial's own text (the
+  game's spell) and your blessing, if it's on you, with the minutes left.
+- "nearest leyline", "nearest convergence", "leylines in ashenvale", "where are the ley lines", "skyborne spots": the
+  nearest first (`@skyborne sort:distance`); the footer says whose they are and your blessing, or that only the
+  Skyborne can draw on them. In Simple mode's Places.
+- The spots are OneForAll's (its `SKYBORNE_SPOTS`: tr0tsky's "Skyborne Leyline & Convergence Marker", MIT, and
+  the spots Wowhead lists, with its own corrections), read while it's installed, never copied; `.integrations`
+  counts them. New file `Providers/Integrations/OneForAll/Skyborne.lua`: a game restart.
+
 ## 1.10.1 (in testing)
 
 **Lockboxes and Lockpicking** (`@lockbox`; the player's pick from the addon survey)
