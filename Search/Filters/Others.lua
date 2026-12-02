@@ -772,7 +772,8 @@ F.APPLIES = {
 		enchanted = HELD, unenchanted = HELD, petfood = ITEMS,
 		online = PEOPLE, offline = PEOPLE,
 		craftable = RECIPES, skillup = { "recipes", "professions", "lockbox" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
-		red = { "quests", "lockbox" }, openable = { "lockbox" }, carried = { "lockbox" }, fillable = { "crate" }, unneeded = { "items", "bank" }, needed = { "items", "bank" }, tracked = { "quests" }, untracked = { "quests" }, here = { "quests" },
+		red = { "quests", "lockbox" }, openable = { "lockbox" }, carried = { "lockbox" }, fillable = { "crate" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
+		needed = { "items", "gear", "consumables", "mats", "bank" }, tracked = { "quests" }, untracked = { "quests" }, here = { "quests" }, -- (unneeded, needed: QuestItems.lua's MINE)
 		elite = { "npc" }, rare = { "npc" }, rareelite = { "npc" }, boss = { "npc" }, worldboss = { "npc" },
 		daily = { "questie", "quests" }, repeatable = { "questie", "quests" },
 		foryou = { "questie", "quests" }, cantake = { "questie", "quests" }, itemstart = { "questie" }, started = { "achievements", "quests" },

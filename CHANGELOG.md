@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.10 (in testing)
+
+**Pass over 1.10.x: quest items** (bug, consistency and quality pass)
+- One rule for "a quest item": `is:quest`'s, which now also counts an item that starts a quest. "my quest items"
+  listed fewer than "quest items i no longer need" could judge.
+- What was judged is kept until a quest is taken, turned in or dropped, or you level; it was thrown away on nearly
+  every quest or bag change. Whether an item is a quest item at all is kept for good.
+- An item the client hadn't loaded yet makes the search run again once it has (its quest binding read then).
+- `is:unneeded` and `is:needed` are offered on `@gear`, `@mats` and `@consumables` too, where they already worked.
+- The footer says "1 item" (not "1 items"), and no "0 items" beside the row saying there are none.
+
 ## 1.10.9 (in testing)
 
 **Pass over 1.10.x: minimap buttons as the other lists** (bug, consistency and quality pass)

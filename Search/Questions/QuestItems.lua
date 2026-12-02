@@ -20,7 +20,6 @@ local Safe, Num, Str = ns.Safe, ns.Num, ns.Str
 local QI = {}
 ns.QuestItems = QI
 
-local QUESTITEM = 12 -- (Enum.ItemClass.Questitem)
 -- QuestAccess's reasons that never go away: an exclusive quest done, the chain past it, its level or reputation cap,
 -- its breadcrumb's quest done
 QI.FOR_GOOD = { excl = true, past = true, crumbDone = true, maxlevel = true, maxrep = true }
@@ -38,30 +37,48 @@ local function NoData()
 	return QI.Loading() and L["Questie's data is still loading"] or L["Judging quest items needs Questie or QuestieDB"]
 end
 
--- what's judged, kept until a quest is taken, turned in or dropped (or the data changes): item id -> verdict
-local kept, keptFrom = {}, nil
-function QI.Forget() kept, keptFrom = {}, nil end
+-- what's judged, kept until a quest is taken, turned in or dropped, or you level (or the data changes): item id ->
+-- verdict. Not QUEST_LOG_UPDATE: it comes with nearly every quest or bag change (review 1.10.10). The items that aren't
+-- quest items, and the quest each item starts, never depend on your quests: kept across those (`notQuest`, `starts`).
+local kept, keptFrom, notQuest, starts = {}, nil, {}, {}
+function QI.Forget() kept, keptFrom, notQuest, starts = {}, nil, {}, {} end
 do
 	local f = CreateFrame("Frame")
-	for _, ev in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP" }) do
+	for _, ev in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP" }) do
 		pcall(f.RegisterEvent, f, ev)
 	end
 	f:SetScript("OnEvent", function() kept = {} end)
 	QI._frame = f -- (tests)
 end
 
---- Is this item a quest item: the game flags it (a bag slot's quest info), it's quest-class, binds as a quest item,
---- or starts a quest? nil when the client hasn't loaded the item yet (its binding not known: asked again later).
-function QI.IsQuestItem(id, e, start)
-	if e and rawget(e, "questItem") then return true end
-	if start then return true end
-	local instant = C_Item and C_Item.GetItemInfoInstant
-	local class = instant and select(6, Safe(instant, id))
-	if class == ((Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or QUESTITEM) then return true end
+--- The quest an item starts, by Questie's data (kept per item), or nil.
+function QI.Starts(id)
+	if type(id) ~= "number" then return nil end
+	local db = DB()
+	if not (db and db.QueryItemSingle) then return nil end
+	if keptFrom ~= db then kept, keptFrom, notQuest, starts = {}, db, {}, {} end
+	local s = starts[id]
+	if s == nil then
+		s = Num(Safe(db.QueryItemSingle, id, "startQuest"))
+		s = (s and s > 0) and s or false
+		starts[id] = s
+	end
+	return s or nil
+end
+
+--- Is this item a quest item, by is:quest's one rule (Search/Filters/Items.lua: the game flags it, it's quest-class,
+--- binds as a quest item, or starts a quest)? nil when the client hasn't loaded the item yet (its binding not known:
+--- F.loading, the search made again once it is; not kept as "no").
+function QI.IsQuestItem(id, e)
+	local IS = ns.Filters and ns.Filters._ and ns.Filters._.IS
+	if IS and IS.quest and IS.quest(e or { itemID = id, kind = "items" }) then return true end
 	local info = C_Item and C_Item.GetItemInfo
-	local name, _, _, _, _, _, _, _, _, _, _, _, _, bind = Safe(info or function() end, id)
-	if name == nil then return nil end -- (not loaded: not judged now, not kept as "no")
-	return bind == 4
+	if info and Safe(info, id) == nil then
+		local F = ns.Filters
+		if F then F.loading = true end
+		return nil
+	end
+	return false
 end
 
 local function Done(q)
@@ -102,21 +119,23 @@ function QI.Judge(id, e)
 		if QI.Loading() then local F = ns.Filters if F then F.loading = true end end -- (searched again once it's in)
 		return nil
 	end
-	if keptFrom ~= db then kept, keptFrom = {}, db end
+	if keptFrom ~= db then kept, keptFrom, notQuest, starts = {}, db, {}, {} end
+	if notQuest[id] then return nil end
 	local v = kept[id]
 	if v ~= nil then return v or nil end
 	local related = Safe(db.QueryItemSingle, id, "relatedQuests")
-	local start = Num(Safe(db.QueryItemSingle, id, "startQuest"))
+	local start = QI.Starts(id)
 	local ids, seen = {}, {}
-	if start and start > 0 then ids[1] = start; seen[start] = true end
+	if start then ids[1] = start; seen[start] = true end
 	for _, q in ipairs(type(related) == "table" and related or {}) do
 		q = Num(q)
 		if q and q > 0 and not seen[q] then seen[q] = true; ids[#ids + 1] = q end
 	end
-	local isQuest = #ids > 0 and QI.IsQuestItem(id, e, start and start > 0)
+	if #ids == 0 then kept[id] = false return nil end -- (no quest known for it: until Questie's data changes)
+	local isQuest = QI.IsQuestItem(id, e)
 	if isQuest == nil then return nil end -- (the item not loaded yet: judged once it is)
 	if not isQuest then
-		kept[id] = false
+		notQuest[id] = true
 		return nil
 	end
 	local memo, quests, needed = {}, {}, false
@@ -171,9 +190,9 @@ end
 --- A line under the tooltip of an item you hold (UI/Tooltip.lua): no longer needed, or still needed, and its quests.
 function QI.TipLine(e, t)
 	if not MINE[e.kind or ""] then return end
+	if rawget(e, "questID") then return end -- (its quest in your log: the row says it already)
 	local id = ItemOf(e)
 	local v = id and QI.Judge(id, e)
-	if rawget(e, "questID") then return end -- (its quest in your log: the row says it already)
 	if not v then return end
 	t:AddLine(" ")
 	if v.needed then
@@ -229,12 +248,15 @@ function QI.Line(q)
 end
 QI.ToAdvanced = QI.Line
 
+local function Items(n) return (n == 1 and L["%d item"] or L["%d items"]):format(n) end
 function QI.Footer(q, rows)
 	if not DB() then return NoData() end
-	if q and q.all then return L["Your quest items"] end
-	if q and q.needed then return L["Quest items still needed"] .. ns.DETAIL_SEP .. L["%d items"]:format(#(rows or {})) end
-	return L["Quest items no longer needed: every quest they're for is done or shut to you"] .. ns.DETAIL_SEP
-		.. L["%d items"]:format(#(rows or {}))
+	local n = #(rows or {})
+	local title = (q and q.all and L["Your quest items"]) or (q and q.needed and L["Quest items still needed"])
+		or L["Quest items no longer needed: every quest they're for is done or shut to you"]
+	-- (none: the None row says why, no "0 items" beside it; QuestDrop.lua's footer words its own)
+	if n == 0 then return title end
+	return title .. ns.DETAIL_SEP .. Items(n)
 end
 
 function QI.None(q)

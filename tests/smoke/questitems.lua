@@ -22,11 +22,14 @@ local ITEMS = {
 	[8] = { class = 12 }, -- a quest item Questie ties to nothing: can't tell
 	[9] = { start = 100 }, -- starts a quest done: no longer needed
 	[10] = { related = { 106 } }, -- a daily done today: still needed (the game counts it done until the reset)
-	[11] = { related = { 100 }, class = 0, unloaded = true }, -- not loaded yet: not judged now, not kept as "no"
+	[12] = { start = 103, class = 0 }, -- starts a quest, of no quest class: a quest item for is:quest too (one rule)
+	[11] = { related = { 100 }, class = 0, unloaded = true, bind = 4 }, -- binds as a quest item, not loaded yet: not judged now
 }
 local NAMES = { [100] = "Wanted: Hogger", [101] = "The Collector", [104] = "Fang of the Raptor" }
+local queried = 0
 local fakeDB = {
 	QueryItemSingle = function(id, field)
+		queried = queried + 1
 		local it = ITEMS[id]
 		if not it then return nil end
 		if field == "relatedQuests" then return it.related end
@@ -45,7 +48,11 @@ C_Item.GetItemInfoInstant = function(id)
 	local it = ITEMS[id]
 	return id, "x", "y", "", 0, it and it.class or 12, 0
 end
-C_Item.GetItemInfo = function(id) if ITEMS[id] and ITEMS[id].unloaded then return nil end return "x", "l", 1 end
+C_Item.GetItemInfo = function(id)
+	local it = ITEMS[id]
+	if it and it.unloaded then return nil end
+	return "x", "l", 1, 1, 1, "Quest", "Quest", 1, "", 1, 0, 0, 0, it and it.bind or 0
+end
 QI.Forget()
 
 local function Row(id, kind) return { kind = kind or "items", itemID = id, name = "item " .. id } end
@@ -59,8 +66,7 @@ do -- the verdicts
 	check(V(10) == "needed", "a daily's item, the daily done today: still needed")
 	check(V(11) == "?", "not loaded yet: not judged")
 	ITEMS[11].unloaded = nil
-	ITEMS[11].class = 12
-	check(V(11) == "gone", "loaded since: judged (not kept as \"not a quest item\")")
+	check(V(11) == "gone", "loaded since: its quest binding read, judged (not kept as \"not a quest item\")")
 	local f, n = F.Parse("is:unneeded"), F.Parse("is:needed")
 	check(F.Pass(Row(1), { f }) and not F.Pass(Row(2), { f }) and not F.Pass(Row(5), { f }) and F.Pass(Row(2), { n }),
 		"is:unneeded, is:needed on your bags")
@@ -76,6 +82,24 @@ do -- the verdicts
 	check(V(3) == "gone", "103 turned in: its item no longer needed (judged again)")
 	done[103] = nil
 	T.Fire("QUEST_TURNED_IN", 103)
+end
+
+do -- (1.10.10) one rule with is:quest; the verdicts not thrown away on every quest log tick; the footer's counts
+	local isq = F.Parse("is:quest")
+	check(F.Pass(Row(12), { isq }), "is:quest: an item that starts a quest counts (QI.Starts)")
+	QI.Judge(1, Row(1)); QI.Judge(5, Row(5))
+	local before = queried
+	T.Fire("QUEST_LOG_UPDATE")
+	QI.Judge(1, Row(1))
+	check(queried == before, "QUEST_LOG_UPDATE: kept, Questie not asked again")
+	T.Fire("QUEST_TURNED_IN", 999)
+	before = queried
+	QI.Judge(5, Row(5))
+	check(queried == before, "a quest turned in: \"not a quest item\" still kept (it never depends on quests)")
+	check(QI.Footer({}, { Row(1) }):find(L["%d item"]:format(1), 1, true) and not QI.Footer({}, {}):find("0", 1, true),
+		"the footer: \"1 item\", no \"0 items\" beside the None row: " .. QI.Footer({}, { Row(1) }))
+	local applies = table.concat(F.APPLIES.is.unneeded, ",")
+	check(applies:find("gear", 1, true) and applies:find("mats", 1, true), "offered on every list of yours it judges: " .. applies)
 end
 
 do -- the tooltip

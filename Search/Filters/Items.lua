@@ -646,14 +646,17 @@ local function BoE(e)
 	return true
 end
 
---- A quest item: tied to a quest (Items.lua: questID, questItem), or quest-class, or it binds as a quest item.
+--- A quest item: tied to a quest (Items.lua: questID, questItem), or quest-class, or it binds as a quest item, or it
+--- starts a quest (Questie's data: QuestItems.lua's QI.Starts; one rule with is:unneeded, 1.10.10).
 local function QuestItem(e)
 	local id = ItemOf(e)
 	if not id then return false end
 	if e.itemID and (e.questItem or e.questID) then return true end
 	if ClassID(id) == QUESTITEM then return true end
 	local info = ItemInfo(id)
-	return info ~= nil and info.bindType == BIND_QUEST
+	if info ~= nil and info.bindType == BIND_QUEST then return true end
+	local QI = ns.QuestItems
+	return QI ~= nil and QI.Starts(id) ~= nil
 end
 
 ----------------------------------------------------------------------
