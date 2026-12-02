@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.1 (in testing)
+
+**`@conv` reaches `@convergence`** (the player: "allow `@convergence` as an alias to `@leyline`")
+- `@convergence` and `@convergences` already named the Ley Lines and Convergences; typed in part (`@conv`) they found
+  nothing, as a list was found by the start of its own name only (`@ley`). Now, when no list's own name starts with
+  what's typed, the start of one of its other names finds it, the same way (`@loo` stays `@loot`).
+
 ## 1.11.0
 
 Terminal 1.11: lockboxes and Lockpicking, the quest items you no longer need, and "hide all minimap buttons"; with

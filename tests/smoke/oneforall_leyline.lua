@@ -57,6 +57,14 @@ do
 			"the Alliance: the Ley Lines only (the bad spot left out): " .. Names(rows))
 		check(ns.Easy.Verbs(rows[1]) == ns.Easy.Verbs({ kind = "transport" }) and rows[1].secure ~= nil and rows[1].pinName,
 			"Enter: the map on it, its pin (a spot's row)")
+		-- (the player, 1.11.x: "allow @convergence as an alias to @leyline": typed whole, or its start)
+		local UI = ns.UI
+		for _, typed in ipairs({ "@convergence", "@convergences", "@conv", "@ley" }) do
+			UI:Open(typed)
+			local first = UI.Results()[1]
+			check(first and first.kind == "leyline", typed .. ": the Ley Lines and Convergences: " .. tostring(first and first.kind))
+			UI:Hide()
+		end
 		side = "Horde"
 		ns:Changed("leyline")
 		rows = ns:GetEntries(ns.providers.leyline)

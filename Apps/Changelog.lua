@@ -14,6 +14,12 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.11.1", when = "in testing",
+		items = {
+			"A list's other names work typed in part too: @conv is @convergence (the Ley Lines and Convergences), as @ley already was.",
+		},
+	},
+	{
 		v = "1.11.0", when = "released December 2026",
 		items = {
 			"Lockboxes: \"lockboxes i can open\", \"lockpicking skill ups\", \"my lockboxes\" (@lockbox): every box Pick Lock opens, the skill it needs and its colour at yours; Shift+Enter picks the lock of one you carry.",
@@ -41,19 +47,6 @@ CL.LOG = {
 			".pick: someone of your group picked at random, with a roll of names on screen and the pick said in group chat as it lands (.pick quiet: only you; .pick tacos, pizza, sushi: one of those).",
 			"\"what layer am i on\" says WoW Forever hides your layer since its November 20 hotfix, and nothing relies on the realm name it no longer gives.",
 			"Fixed: @xp listing nothing after an alt forgotten before, a Battle.net friend twice on the map, and the fixes of a review.",
-		},
-	},
-	{
-		v = "1.8.0", when = "released November 2026",
-		items = {
-			"With Pawn installed, the scales it shows judge your upgrades: no exporting and pasting (.weights picks still come first; .weights paste for a string).",
-			"Ask Terminal how: \"how do i send to party\", \"what does shift enter do\": its own help as rows, Enter writes the example.",
-			"Faction rewards are found by what they are: \"@faction cenarion tailoring\" lists its tailoring patterns.",
-			"Group by category: rewards, loot or your bags as recipes, weapons, gear, consumables, pets and mounts; then by subtype (recipes by profession).",
-			"Track or untrack your PvP quests in one go: \"untrack pvp quests\", \"track battleground quests\".",
-			"After an update the empty prompt says what's new: Enter on it opens the changelog.",
-			"A \"Keep your session\" checkbox in the options panel; Ctrl+Space (or another chord bound to Terminal) no longer types its space.",
-			"Fixed: a \"Warband bank\" at 0c in your gold with Baganator; and the fixes of a release review.",
 		},
 	},
 }

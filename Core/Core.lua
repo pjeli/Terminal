@@ -229,7 +229,7 @@ end
 ns.changedHooks = {}
 
 --- Call after adding to a provider's aliases once it's registered: the @kind lookup is rebuilt.
-function ns:AliasesChanged() self.aliasMap = nil end
+function ns:AliasesChanged() self.aliasMap, self.prefixOf = nil, nil end
 
 --- How a list is named to the player (.mem, traces, Alt+`): "@<its first alias>"; a list no @ names (`noKind`) by how a
 --- search reaches it (its `reach`: "@recipe is:unknown"), else by its label.
@@ -253,6 +253,7 @@ local function AliasMap(self)
 		end
 	end
 	self.aliasMap = map
+	self.prefixOf = {} -- (a typed start's list, worked out once while the lists stay the same: ResolveProvider)
 	return map
 end
 
@@ -263,13 +264,33 @@ function ns:ResolveProvider(token)
 	if token == "" then return nil end
 	local p = map[token]
 	if p then return p end
+	local memo = self.prefixOf
+	if not memo then memo = {}; self.prefixOf = memo end
+	local kept = memo[token]
+	if kept ~= nil then return kept or nil end
 	-- (a kind named by the start of its id: the first in order, unless another's id is the start of that one's:
 	-- "@loo" is @loot, not @lootlog, though the loot log registered first)
 	local best
 	for _, id in ipairs(self.providerOrder) do
 		if not self.providers[id].noKind and id:sub(1, #token) == token and (not best or (#id < #best and best:sub(1, #id) == id)) then best = id end
 	end
-	return best and self.providers[best] or nil
+	-- (else by the start of another of its names, the same way: "@conv" is @leyline's @convergence, the player's ask
+	-- after 1.11.0; only when no list's own name starts so, so "@loo" stays @loot)
+	if not best then
+		local word
+		for _, id in ipairs(self.providerOrder) do
+			local q = self.providers[id]
+			if not q.noKind then
+				for _, a in ipairs(q.aliases or {}) do
+					a = ns.Lower(a)
+					if a:sub(1, #token) == token and (not word or (#a < #word and word:sub(1, #a) == a)) then word, best = a, id end
+				end
+			end
+		end
+	end
+	p = best and self.providers[best] or nil
+	memo[token] = p or false
+	return p
 end
 
 function ns:MarkAllDirty()
