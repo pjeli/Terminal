@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.11.2 (in testing)
+
+**A quest's whole chain, from any step** (the player, after looking at the QuestChain addon: "provide users a list of
+the quest chain from any step in the chain")
+- "quest chain for kobold mines" (`<quest> > chain`, also "kobold mines quest chain", "questline for ...", "where does
+  ... lead") lists the whole chain the quest is a step of: the quests before it, it, and every quest it leads to on
+  and on, yours only (your race, class and side), in the order they open up. Asked of the first step, a middle one or
+  the last, it's the same chain.
+- Each step says where you stand: "step 3 of 9", done, in your log, "can take now", or what it waits for ("Needs
+  Kobold Mines first", "Requires level 20": "why can't i take"'s own reasons). The quest asked says so; two quests
+  where taking one shuts the other say "one or the other with ...", side by side.
+- Until the chain is begun, its first step's breadcrumbs come first as "optional lead-in" (not counted as steps).
+- A last row says how far you are ("3 of 9 done, 1 in your log"), what's next ("Chain done" at the end) and the best
+  upgrade still ahead for you ("best for you: Blade of Valor (step 6)", judged as "quest upgrades" judges).
+- "my quest chains", "quest chains in my log": each quest in your log that's a step of a chain, "step 2 of 6", how
+  many are done and what it ends with, nearest to finishing first; Enter shows its whole chain. A "try:" hint offers it.
+- The quests before one alone, what "quest chain for" listed until now, are "quests before ...", "what leads to ...",
+  "prereqs for ..." (`<quest> > leadup`). Where the data comes from: Questie's (QuestieDB's prerequisites, breadcrumbs,
+  exclusive quests, read while it's installed, with WoW Forever's corrections); nothing copied from QuestChain.
+- Translations: German, French, Spanish, Russian and Chinese for the 15 new texts.
+
 ## 1.11.1 (in testing)
 
 **`@conv` reaches `@convergence`** (the player: "allow `@convergence` as an alias to `@leyline`")

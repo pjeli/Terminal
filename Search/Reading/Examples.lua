@@ -36,7 +36,7 @@ E.SIMPLE = {
 	{ "quests to drop", nil, "field" }, { "stamina food", nil, "field" }, { "attack power food", nil, "field" },
 	{ "what should i auction", "TradeSkillMaster", "city" },
 	{ "use hearthstone", nil, "field" }, { "durability", nil, "field" }, { "quests to turn in", nil, "field" },
-	{ "what biome am i in", nil, "field" },
+	{ "what biome am i in", nil, "field" }, { "my quest chains", "Questie", "field" },
 	{ "quests here", "Questie", "field" }, { "quests per zone", "Questie", "field" }, { "track nearby quests", nil, "field" }, { "track completed quests", nil, "field" }, { "dungeons at my level", nil, "field" },
 	-- in a dungeon
 	{ "who needs fortitude", "group", "instance" }, { "missing buffs", "group", "instance" }, { "who is dead", "group", "instance" },

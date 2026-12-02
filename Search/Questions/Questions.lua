@@ -57,6 +57,10 @@ Scan.ANSWERS = {
 	-- row (QuestAccess.lua: QuestieDB's prerequisites, exclusive quests, level cap, breadcrumbs...)
 	Asks("QuestAccess", { examples = { "why cant i take wanted hogger", "can i take wanted hogger", "why isnt wanted hogger offered" },
 		custom = "reasons, not rows a list holds: what stops you taking one quest" }),
+	-- "my quest chains", "quest chains in my log": where each quest in your log stands in its chain, Enter its whole chain
+	-- (QuestAccess.lua, 1.11.2)
+	Asks("QuestChains", { over = { "Chains" }, examples = { "my quest chains", "quest chains in my log", "where am i in my quest chains" },
+		custom = "your log's quests, each with its place in its chain: no list holds that" }),
 	-- "quests near me", "turn ins near me": the quests whose giver (turn-in) is nearest (Suggest.lua)
 	Asks("NearQuests", { examples = { "quests near me", "turn ins near me" },
 		custom = "quests by their giver's distance, turn-ins as NPCs" }),

@@ -42,7 +42,7 @@ function ns:RegisterRelation(name, def)
 end
 
 -- how the footer says each one
-P.LABELS = { mats = "mats", uses = "used in", sources = "sources", alts = "alts", learn = "learn", chain = "chain" }
+P.LABELS = { mats = "mats", uses = "used in", sources = "sources", alts = "alts", learn = "learn", chain = "chain", leadup = "leadup" }
 
 --- Whether a relation can be used now: one of its definitions is (Attune's need Attune: `available`).
 function P.Available(name)
@@ -143,11 +143,15 @@ P.PHRASES = {
 	{ "^who drops (.+)$", "sources" }, { "^what mobs? drops? (.+)$", "sources" }, { "^which mobs? drops? (.+)$", "sources" },
 	{ "^vendors? that sells? (.+)$", "sources" }, { "^vendors? selling (.+)$", "sources" }, { "^which vendors? sells? (.+)$", "sources" },
 	{ "^what vendors? sells? (.+)$", "sources" }, { "^who has (.+) for sale$", "sources" },
-	-- the quests before one (Rewards.lua): "quest chain for the missing diplomat", "quest chain for outlaw sabre"
+	-- a quest's whole chain (QuestAccess.lua): "quest chain for the missing diplomat", "quest chain for outlaw sabre"
 	{ "^quest chain for (.+)$", "chain" }, { "^quest chain of (.+)$", "chain" }, { "^chain for (.+)$", "chain" },
-	{ "^quests? before (.+)$", "chain" }, { "^what leads to (.+)$", "chain" }, { "^prereqs? for (.+)$", "chain" },
-	{ "^(.+) quest chain$", "chain" }, { "^(.+) chain$", "chain", "quest" }, -- (after "quest chain": its name without
-	-- "quest"; only a quest's name: "heavy chain" is an item's)
+	{ "^questline for (.+)$", "chain" }, { "^quest line for (.+)$", "chain", "quest" },
+	{ "^where does (.+) lead$", "chain", "quest" }, { "^where does (.+) go$", "chain", "quest" },
+	-- the quests before one (QuestFacts.lua)
+	{ "^quests? before (.+)$", "leadup" }, { "^what leads to (.+)$", "leadup" }, { "^prereqs? for (.+)$", "leadup" },
+	{ "^what do i need before (.+)$", "leadup", "quest" },
+	{ "^(.+) quest chain$", "chain" }, { "^(.+) questline$", "chain", "quest" }, { "^(.+) chain$", "chain", "quest" },
+	-- (after "quest chain": its name without "quest"; only a quest's name: "heavy chain" is an item's)
 }
 
 -- (the phrases whose words must name an NPC or a boss: "hogger loot" is Hogger's, "deadmines loot" and "raid loot" not)
@@ -156,10 +160,10 @@ P.PHRASE_NPC = { drops = true, sells = true }
 -- Simple mode's words for a one-link chain (it never shows ">"): what Enter writes and what the footer says
 P.SIMPLE = { mats = "mats for %s", uses = "what uses %s", sources = "where to get %s", learn = "where to learn %s",
 	chain = "quest chain for %s", drops = "what does %s drop", sells = "what does %s sell", rewards = "rewards for %s",
-	unlocks = "what comes after %s" }
+	unlocks = "what comes after %s", leadup = "quests before %s" }
 P.SIMPLE_LABEL = { mats = L["Mats for %s"], uses = L["What uses %s"], sources = L["Where to get %s"], alts = L["%s on your alts"],
 	learn = L["Where to learn %s"], chain = L["Quest chain for %s"], ["?"] = L["Which %s?"], drops = L["Drops from %s"],
-	sells = L["Sold by %s"], rewards = L["%s rewards"], unlocks = L["What comes after %s"] }
+	sells = L["Sold by %s"], rewards = L["%s rewards"], unlocks = L["What comes after %s"], leadup = L["Quests before %s"] }
 
 local function SimpleOn() return ns.Easy and ns.Easy.On and ns.Easy.On() end
 

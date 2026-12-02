@@ -550,7 +550,8 @@ end
 
 -- Simple mode's words for a link that gave nothing ("Nothing uses Hearthstone"): it never shows ">"
 P.SIMPLE_NONE = { mats = L["No mats for %s: it isn't crafted"], uses = L["Nothing uses %s"], sources = L["Nowhere known to get %s"],
-	alts = L["No %s on your alts"], learn = L["Nowhere known to learn %s"], chain = L["No quests lead up to %s"] }
+	alts = L["No %s on your alts"], learn = L["Nowhere known to learn %s"], leadup = L["No quests lead up to %s"],
+	chain = L["%s isn't part of a chain: no quest comes before or after it"] }
 
 local function NothingThere(trail, stages, rel, from)
 	local f = SimpleOn() and #stages == 2 and (stages[2].rest or "") == "" and P.SIMPLE_NONE[rel]

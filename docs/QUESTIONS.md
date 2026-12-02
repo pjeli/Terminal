@@ -113,6 +113,7 @@ Kept only where no search can list the same rows, each with its reason in `custo
 | Corpse | your corpse, then the three nearest spirit healers |
 | QuestPeople, NearQuests | a quest's giver / turn-in NPC: no relation in the search for it |
 | QuestAccess | reasons, not rows a list holds: what stops you taking one quest |
+| QuestChains | your log's quests, each with its place in its chain: no list holds that (1.11.2; Enter walks to its whole chain) |
 | QuestTrack | its rows are the plan (to track / to untrack), with the "Track N" row that does it |
 | HowTo | Terminal's own help: explanations, no list holds them (1.7.7; `over` Chains: "how do i make my own command" isn't a craft. It takes a line only when every word fits a topic) |
 | InstanceBosses | boss rows whose Enter walks to the drops chain |
@@ -319,6 +320,23 @@ What can't be moved without losing something the player sees stays an own answer
   (Chains.lua's phrases, the Chains entry): "what does <quest> unlock", "what does <quest> lead to", "what comes after
   <quest>", "next quest after <quest>" (these two were the chain before it), "what quests come after", "quests after",
   "what follows". Tests: tests/smoke/questaccess.lua.
+- The whole chain (1.11.2, the player's ask after the QuestChain addon: "a list of the quest chain from any step"): the
+  `chain` relation (aliases questchain, questline) is `QA.ChainRows`: the quests before it (`QR.Chain`: every one of a
+  group, of "any one" the one you can take, and beside it the other of a "one or the other" choice that leads on too),
+  it, then every quest after it (`QA.Unlocks` followed on, yours only, at most `QR.MAX_CHAIN` steps in all and
+  `QA.CHAIN_AFTER_DEPTH` deep), ordered by how many steps after it each is, then its level. Each step: "step N of M"
+  ("the quest itself" on the one asked; "one or the other with X" where taking one shuts another step), its row's own
+  detail (level, zone, done / in log), and "can take now" (`QR.CanTakeAll`) or the first reason it waits for
+  (`QA.WhyNot`, "why can't i take"'s own list). The first step's `breadcrumbs` come first as "optional lead-in" rows,
+  not counted, until that step is done or in your log. A last row (not pressable): "N of M done", "N in your log",
+  "more after these" when cut; its detail what's next ("Chain done") and the best upgrade still ahead (`F.GearFit` /
+  `F.GainOf` on the steps not done, as "quest upgrades" judges). Words: "quest chain for X", "X quest chain",
+  "questline for X", "where does X lead". The quests before one alone are the `leadup` relation (aliases prereqs,
+  prereq, prequests, before; "quests before X", "what leads to X", "prereqs for X"), what `chain` was until 1.11.2.
+- QuestChains (own answer, `ns.QuestChains` in QuestAccess.lua): "my quest chains", "quest chains in my log": each
+  quest in your log that's a step of a chain, "step N of M", how many are done, what it ends with; the nearest to
+  finishing first; Enter walks to its whole chain (P.Phrase: "quest chain for X", or "X > chain"). Tests:
+  tests/smoke/questchain.lua.
 
 ### Legacy and PvP ranks (after 1.3.2)
 

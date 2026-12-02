@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.11.1", when = "in testing",
+		v = "1.11.2", when = "in testing",
 		items = {
+			"\"Quest chain for <quest>\" shows the whole chain from any step: the quests before it and after it, each saying whether it's done, in your log, one you can take now, or what it waits for; how far you are and the best upgrade ahead. \"My quest chains\": where each quest in your log stands in its chain.",
 			"A list's other names work typed in part too: @conv is @convergence (the Ley Lines and Convergences), as @ley already was.",
 		},
 	},

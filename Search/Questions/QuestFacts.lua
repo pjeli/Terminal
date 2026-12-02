@@ -1,7 +1,8 @@
 local ns = select(2, ...)
 local L = ns.L
 
--- What QuestieDB says about a quest besides its rewards: the chain that leads up to it (<quest> > chain), whether your
+-- What QuestieDB says about a quest besides its rewards: the chain that leads up to it (<quest> > leadup; its whole
+-- chain, <quest> > chain, is QuestAccess.lua's QA.ChainRows), whether your
 -- race, class and side can take it, the reputation it gives ("quests for <faction> rep"), and what it needs (a skill,
 -- a standing, a spell); with their filters (is:foryou, is:cantake). Rewards.lua and QuestUpgrades.lua load just before
 -- this (1.4.2: one file until then).
@@ -147,23 +148,54 @@ if ns.RegisterRelation then
 		end,
 	})
 	if ns.Pipes then ns.Pipes.LABELS.rewards = "rewards" end
+	-- (a chain asked of a name: Questie's quests by that name; else the quests rewarding an item by that name)
+	local function RewardQuests(text)
+		local q = QR.Question("quest " .. tostring(text))
+		if not q then return nil end
+		local I = ns.Integrations
+		local rows = {}
+		for _, id in ipairs((QuestsOf(q.items))) do
+			local row = I and I.QuestRow and I.QuestRow(id)
+			if row then rows[#rows + 1] = row end
+		end
+		return rows
+	end
+	-- "quest chain for the missing diplomat", "<quest> > chain": the whole chain it's a step of, from any step: the
+	-- quests before it, it, the ones after, each where you stand, and how far you are (QuestAccess.lua's QA.ChainRows,
+	-- 1.11.2; the quests before it alone until then, now "> leadup")
 	ns:RegisterRelation("chain", {
-		aliases = { "questchain", "prereqs", "prereq", "prequests", "before", "leadup" },
+		aliases = { "questchain", "questline" },
+		desc = L["a quest's whole chain, from any step: before it, it, after it, where you stand on each (Questie)"],
+		available = function() return ns.providers.questie ~= nil end, addon = "Questie",
+		seedKinds = { "questie" },
+		seedFallback = RewardQuests,
+		seedNone = L["No quest called \"%s\" (or rewarding it) that Questie knows of"],
+		applies = function(e) return QuestIdOf(e) ~= nil end,
+		run = function(rows)
+			local QA = ns.QuestAccess
+			local out, inChain = {}, {}
+			for _, e in ipairs(rows) do
+				local id = QuestIdOf(e)
+				-- (two quests of one name in the same chain: it once)
+				if id and not inChain[id] and QA and QA.ChainRows then
+					for _, r in ipairs(QA.ChainRows(id)) do
+						local k = rawget(r, "chainStep") and (r.qid or rawget(r, "key"))
+						if k then inChain[k] = true end
+						out[#out + 1] = r
+					end
+				end
+			end
+			return out
+		end,
+	})
+	-- "quests before the missing diplomat", "what leads to ...", "prereqs for ...": the quests that lead up to it, first
+	-- to last, ending with it
+	ns:RegisterRelation("leadup", {
+		aliases = { "prereqs", "prereq", "prequests", "before" },
 		desc = L["the quests that lead up to a quest, first to last (Questie)"],
 		available = function() return ns.providers.questie ~= nil end, addon = "Questie",
-		-- (a chain asked of a name: Questie's quests by that name; else the quests rewarding an item by that name)
 		seedKinds = { "questie" },
-		seedFallback = function(text)
-			local q = QR.Question("quest " .. tostring(text))
-			if not q then return nil end
-			local I = ns.Integrations
-			local rows = {}
-			for _, id in ipairs((QuestsOf(q.items))) do
-				local row = I and I.QuestRow and I.QuestRow(id)
-				if row then rows[#rows + 1] = row end
-			end
-			return rows
-		end,
+		seedFallback = RewardQuests,
 		seedNone = L["No quest called \"%s\" (or rewarding it) that Questie knows of"],
 		applies = function(e) return QuestIdOf(e) ~= nil end,
 		run = function(rows)
