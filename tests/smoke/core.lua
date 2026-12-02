@@ -25,6 +25,42 @@ do -- rows listed without a search share one empty position table (no table per 
 	UI:Hide()
 end
 
+do -- (1.10.13, a CurseForge report) the list drawn under a resting pointer doesn't move the selection; moving it does
+	local was = _G.GetCursorPosition
+	local px, py = 300, 200
+	_G.GetCursorPosition = function() return px, py end
+	local over = {}
+	for i, r in ipairs(UI.rows) do r.IsMouseOver = function() return over[i] == true end end
+	local ok, err = pcall(function()
+		UI:Open("e")
+		check(#UI.Results() > 3 and UI.Selected() == 1, "enough results, the first selected")
+		local r3 = UI.rows[3]
+		over[3] = true
+		r3.scripts.OnEnter(r3) -- (the game: the pointer entered row 3, the rows having come in under it)
+		check(UI.Selected() == 1, "the rows came in under a resting pointer: the first stays selected, Enter picks it")
+		check(UI.pointerWatch:IsShown(), "waiting for the pointer to move")
+		UI.pointerWatch.scripts.OnUpdate(UI.pointerWatch, 0.01)
+		check(UI.Selected() == 1 and UI.pointerWatch:IsShown(), "still resting: still the first")
+		px = px + 3
+		UI.pointerWatch.scripts.OnUpdate(UI.pointerWatch, 0.01)
+		check(UI.Selected() == 3 and not UI.pointerWatch:IsShown(), "the pointer moved: the row it's on is picked")
+		over[3], over[2] = nil, true
+		py = py + 14
+		local r2 = UI.rows[2]
+		r2.scripts.OnEnter(r2)
+		check(UI.Selected() == 2, "moved onto another row: it's picked at once")
+		UI:Open("ea") -- (typed on: the list drawn again under the pointer, now resting on row 2)
+		UI.sel = 1; UI:SelectionChanged()
+		r3.scripts.OnEnter(r3)
+		check(UI.Selected() == 1, "typed on with the pointer resting: the keyboard's row stays")
+	end)
+	_G.GetCursorPosition = was
+	for _, r in ipairs(UI.rows) do r.IsMouseOver = nil end
+	UI.pointerWatch:Hide()
+	UI:Hide()
+	if not ok then check(false, "pointer: " .. tostring(err)) end
+end
+
 do -- moving the selection repaints only the selection, not every row; the tooltip isn't rebuilt
 	UI:Open("e")
 	check(#UI.Results() > 2, "enough results to move through")

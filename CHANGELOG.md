@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10.13 (in testing)
+
+**A resting mouse no longer picks a row** (a CurseForge report: with the pointer where the list opens, Enter often took
+the row that came up under it instead of the first)
+- The list opening or changing under a pointer that isn't moving leaves the selection alone; Enter takes the first row,
+  or the one you moved to with the keys.
+- Moving the mouse onto a row still selects it, as before; a small move on the row it already rests on does too.
+
 ## 1.10.12 (in testing)
 
 **The "try:" hints know the new things, for your character** (the player: "context bound (mostly) by what is

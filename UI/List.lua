@@ -913,11 +913,61 @@ local function FillRow(self, r, e, light)
 	end
 end
 
+----------------------------------------------------------------------
+-- The pointer and the selection (1.10.13, a CurseForge report: "the mouse has to actually be moved into a line for it
+-- to be highlighted"). The list opening or changing under a resting pointer put a row under it, the game said the
+-- pointer entered that row, and the row took the selection: Enter then picked it, not the first. So a row is picked
+-- by the pointer only when the pointer moved: where it was when the list was last drawn is kept, and a row entered
+-- there waits until it moves (a small watch, only then, gone with the first move or the terminal).
+----------------------------------------------------------------------
+
+local stillX, stillY -- where the pointer was when the rows were last drawn
+
+local function Pointer()
+	local f = _G.GetCursorPosition
+	if not f then return nil end
+	local ok, x, y = pcall(f)
+	if not ok then return nil end
+	return ns.Num(x), ns.Num(y)
+end
+
+--- Has the pointer stayed where it was when the rows were last drawn (the list moved under it, not it onto a row)?
+function UI.PointerStill()
+	local x, y = Pointer()
+	return x ~= nil and x == stillX and y == stillY
+end
+
+--- The pointer picks row i (on screen): the selection goes there.
+function UI.PointAt(i)
+	local idx = UI.offset + i
+	if not UI.results[idx] or UI.sel == idx then return end
+	if UI.armedEntry then UI:Disarm() end
+	UI.sel = idx
+	UI:SelectionChanged()
+end
+
+-- the watch: a row entered by the list, not the pointer; the first move picks the row the pointer is on then
+local watch = CreateFrame("Frame")
+watch:Hide()
+UI.pointerWatch = watch -- (tests)
+watch:SetScript("OnUpdate", function(self)
+	local frame = UI.frame
+	if UI.closing or not (frame and frame:IsShown()) then self:Hide() return end
+	if UI.PointerStill() then return end
+	self:Hide()
+	for i, r in ipairs(rows) do
+		if r:IsShown() and not r.leaving and r:IsMouseOver() then UI.PointAt(i) return end
+	end
+end)
+function UI.WatchPointer() watch:Show() end
+
 function UI:Render()
 	local frame = UI.frame
 	-- nothing to draw while it's closed (a setting changed in the options panel, say): drawing
 	-- then put the rows up, and the next open showed them without their animation
 	if not frame or not frame:IsShown() then return end
+	-- (before any row is shown: rows coming in under a resting pointer don't pick one, UI.PointerStill)
+	stillX, stillY = Pointer()
 	local light = Theme.IsLight()
 	-- rows come in with the style on every open (snapNext, on open, is for the height only);
 	-- only a new layout (theme changes) puts them up at once

@@ -527,10 +527,10 @@ do
 			end)
 			b:SetScript("OnEnter", function()
 				if UI.closing then return end
+				-- (only a pointer that moves onto a row picks it: the list drawn under a resting one doesn't, or Enter
+				-- took the row under it, not the first: CurseForge report, 1.10.13. List.lua's UI.PointerStill)
 				if UI.results[UI.offset + i] and UI.sel ~= UI.offset + i then
-					if UI.armedEntry then UI:Disarm() end
-					UI.sel = UI.offset + i
-					UI:SelectionChanged()
+					if UI.PointerStill() then UI.WatchPointer() else UI.PointAt(i) end
 				end
 				UI:PlaceCatcher(i)
 			end)
