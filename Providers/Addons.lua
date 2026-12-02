@@ -54,6 +54,7 @@ local function Lib(name)
 	local ok, lib = pcall(LS, name, true)
 	return ok and lib or nil
 end
+ns.LibStubLib = Lib -- (MinimapButtons.lua: LibDBIcon)
 
 --- LibDataBroker launchers and other clickable data objects: { name, obj }
 local function Brokers()
@@ -69,6 +70,8 @@ local function Brokers()
 	return out
 end
 
+--- The named clickable frames on the minimap (Minimap, its backdrop, its cluster): { { name, button } }. One walk for
+--- the addons' launchers here and @minimap (MinimapButtons.lua).
 local function MinimapButtons()
 	local out = {}
 	local seen = {}
@@ -85,6 +88,8 @@ local function MinimapButtons()
 	end
 	return out
 end
+
+ns.MinimapChildren = MinimapButtons
 
 local function ClickBroker(b)
 	local icon = Lib("LibDBIcon-1.0")

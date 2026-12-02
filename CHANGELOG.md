@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.10.9 (in testing)
+
+**Pass over 1.10.x: minimap buttons as the other lists** (bug, consistency and quality pass)
+- "hide all minimap buttons" is a search question now: `@minimap`, with "Hide all N minimap buttons" leading it, as
+  "quests to drop" has "Drop all N". That row is no longer one of the buttons (the bar counted, filtered and sorted
+  it), shows only when two or more would change, and the footer says when there's nothing to hide or show. Alt+`
+  writes `@minimap` (it wrote a command before).
+- Each button's state is coloured as the settings rows' on/off, its tooltip says what it is now, how hiding it lasts
+  ("kept by its addon's setting", or "until you reload") and Enter's key; "until you reload" only on a hidden button
+  no setting keeps hidden (a shown one said "for this session").
+- The buttons are found by the same walk as the addons' launchers (the minimap, its backdrop, its cluster); its kind
+  colour no longer close to the group quests'.
+
 ## 1.10.8 (in testing)
 
 **Pass over 1.10.x: Simple mode's words** (bug, consistency and quality pass, the player's ask)

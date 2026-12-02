@@ -14,6 +14,7 @@ local function Frame(name, shown)
 	function f:IsShown() return self.shown end
 	function f:Hide() self.shown = false end
 	function f:Show() self.shown = true end
+	function f:Click() end -- (a button: what the minimap walk takes, Addons.lua)
 	return f
 end
 -- LibDBIcon with two buttons: Questie's (its saved db) and one registered without a db
@@ -83,21 +84,36 @@ do -- the rows, the command, the question
 	check(questieDB.hide == true and said[#said] == L["%s: minimap button hidden"]:format("Questie"), "Enter: hidden, said: " .. tostring(said[#said]))
 	questieDB.hide = false; questie.shown = true
 	local lines = table.concat(ns.commands.minimap.run("list"), "\n")
-	check(lines:find("Questie", 1, true) and lines:find(L["for this session"], 1, true), ".minimap list: " .. lines)
+	-- (1.10.9) "until you reload" only on a hidden button no setting keeps hidden: Bar's, not Foo's (shown)
+	check(lines:find("Questie: " .. L["shown"], 1, true) and lines:find(L["hidden"] .. " (" .. L["until you reload"] .. ")", 1, true)
+		and not lines:find("Foo Addon: " .. L["shown"] .. " (", 1, true), ".minimap list: " .. lines)
+	local tip = { lines = {} }
+	function tip:SetText(s) self.lines[#self.lines + 1] = s end
+	function tip:AddLine(s) self.lines[#self.lines + 1] = s end
+	function tip:AddDoubleLine(a, b) self.lines[#self.lines + 1] = a .. " | " .. b end
+	q.tooltip(q, tip)
+	local text = table.concat(tip.lines, "\n")
+	check(text:find(L["Now"] .. " | " .. L["shown"], 1, true) and text:find(L["Hiding it: kept by its addon's setting"], 1, true)
+		and text:find(L["Enter: hide it or show it"], 1, true), "its tooltip: now, what hiding does, the key: " .. text)
+	check(q.detail:find(L["shown"], 1, true) and q.detail:find("|cff40ff40", 1, true), "its state coloured, as the settings rows: " .. q.detail)
 	check(ns.commands.minimap.run("hide")[1]:find(L["Hid %d minimap buttons."]:format(4), 1, true) and not questie.shown, ".minimap hide")
 	check(ns.commands.minimap.run("show")[1] == L["Showed %d minimap buttons."]:format(4), ".minimap show")
 	check(MB.Question("hide all minimap buttons").hide and MB.Question("show all minimap buttons").show and MB.Question("minimap buttons")
 		and MB.Question("get rid of my minimap icons").hide, "the questions")
 	check(MB.Question("minimap") == nil and MB.Question("hide minimap") == nil and MB.Question("questie minimap buttons") == nil,
 		"not about the buttons, or a word of another kind: not this question")
-	local ans = MB.Answer(MB.Question("hide all minimap buttons"))
-	check(ans[1].name == L["Hide all %d minimap buttons"]:format(4) and ans[1].actionVerb == L["hide them"] and #ans == 6, "the answer: the row that does it, then each")
-	ans[1].activate(ans[1])
+	-- (1.10.9) a search question: @minimap, "Hide all N" leading it as "quests to drop"'s "Drop all N"
+	local hq = MB.Question("hide all minimap buttons")
+	local lead = MB.Lead(hq, MB.Rows())
+	local top = lead and lead[1]
+	check(top and top.name == L["Hide all %d minimap buttons"]:format(4) and top.actionVerb == L["hide them"] and top.lead and top.raw
+		and top.kind == "minimapall", "the lead row: hides the 4 shown, a lead (not a button the bar counts or sorts)")
+	top.activate(top)
 	check(not questie.shown and said[#said]:find(L["Hid %d minimap buttons."]:format(4), 1, true), "its Enter hides them all")
-	ans = MB.Answer(MB.Question("hide all minimap buttons"))
-	check(#ans == 5 and ans[1].name ~= L["Hide all %d minimap buttons"]:format(0), "none left shown: no row to do it")
+	check(MB.Lead(hq, MB.Rows()) == nil and MB.Footer(hq, MB.Rows()):find(L["No minimap button to hide."], 1, true),
+		"none left shown: no lead row, the footer says so: " .. MB.Footer(hq, MB.Rows()))
 	MB.All(false)
-	check(MB.ToAdvanced(MB.Question("hide all minimap buttons")) == ".minimap hide", "Alt+`: the command")
+	check(MB.Line(hq) == "@minimap " and MB.ToAdvanced(hq) == "@minimap ", "its answer and Alt+`: @minimap")
 end
 
 do -- (review 1.10.6) the new lists' names aren't Simple mode's kind words: "minimap zoom" is a keybinding's search,

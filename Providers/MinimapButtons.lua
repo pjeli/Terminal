@@ -20,12 +20,10 @@ local SEP = ns.DETAIL_SEP
 local MB = {}
 ns.MinimapButtons = MB
 
---- LibDBIcon-1.0, the newest an addon brought (LibStub), or nil.
+--- LibDBIcon-1.0, the newest an addon brought (LibStub, as Addons.lua reads it), or nil.
 function MB.Lib()
-	local stub = rawget(_G, "LibStub")
-	if type(stub) ~= "table" and type(stub) ~= "function" then return nil end
-	local ok, lib = pcall(stub, "LibDBIcon-1.0", true)
-	return ok and type(lib) == "table" and type(lib.GetButtonList) == "function" and lib or nil
+	local lib = ns.LibStubLib and ns.LibStubLib("LibDBIcon-1.0")
+	return type(lib) == "table" and type(lib.GetButtonList) == "function" and lib or nil
 end
 
 --- The addon a global frame name was made by (the game's issecurevariable), or nil for Blizzard's own.
@@ -85,24 +83,19 @@ function MB.Buttons()
 				show = function() if db then db.hide = false end; pcall(lib.Show, lib, name) end }
 		end
 	end
-	-- any other addon's: a named button on the minimap (for this session)
-	for _, parent in ipairs({ rawget(_G, "Minimap"), rawget(_G, "MinimapBackdrop") }) do
-		-- (no pcall around GetChildren: one with hundreds of results crashed the client, tests/smoke/consistency.lua)
-		local kids = type(parent) == "table" and type(parent.GetChildren) == "function" and { parent:GetChildren() } or {}
-		for _, f in ipairs(kids) do
-			local okN, fname = pcall(f.GetName, f)
-			fname = okN and Str(fname) or nil
-			local l = fname and Lower(fname) or ""
-			if fname and not taken[f] and not l:find("^libdbicon") and l:find("button", 1, true)
-				and (l:find("minimap", 1, true) or l:find("mmb", 1, true)) then
-				local owner = OwnerOf(fname)
-				if owner and owner ~= ns.name then
-					taken[f] = true
-					out[#out + 1] = { key = "frame:" .. fname, name = Title(owner), how = "other", lasts = false,
-						shown = Shown(f), ours = MB.hiddenNow[f] == true, -- (hidden by Terminal: "show all" shows only those)
-						hide = function() pcall(f.Hide, f); MB.hiddenNow[f] = true end,
-						show = function() pcall(f.Show, f); MB.hiddenNow[f] = nil end }
-				end
+	-- any other addon's: a named button on the minimap, its cluster or backdrop (Addons.lua's walk), for this session
+	for _, c in ipairs(ns.MinimapChildren and ns.MinimapChildren() or {}) do
+		local f, fname = c.button, Str(c.name)
+		local l = fname and Lower(fname) or ""
+		if fname and not taken[f] and not l:find("^libdbicon") and l:find("button", 1, true)
+			and (l:find("minimap", 1, true) or l:find("mmb", 1, true)) then
+			local owner = OwnerOf(fname)
+			if owner and owner ~= ns.name then
+				taken[f] = true
+				out[#out + 1] = { key = "frame:" .. fname, name = Title(owner), how = "other", lasts = false,
+					shown = Shown(f), ours = MB.hiddenNow[f] == true, -- (hidden by Terminal: "show all" shows only those)
+					hide = function() pcall(f.Hide, f); MB.hiddenNow[f] = true end,
+					show = function() pcall(f.Show, f); MB.hiddenNow[f] = nil end }
 			end
 		end
 	end
@@ -155,15 +148,25 @@ local function Toggle(e)
 	Redo()
 end
 
-local HOW = { ldb = L["kept hidden by its addon's setting"], oneforall = L["kept hidden by OneForAll's setting"],
-	other = L["hidden for this session only"] }
+-- how hiding it lasts (said whether it's shown or not: what Enter would do)
+local HOW = { ldb = L["Hiding it: kept by its addon's setting"], oneforall = L["Hiding it: kept by OneForAll's setting"],
+	other = L["Hiding it: until you reload (its addon's options keep it hidden)"] }
+local ON, OFF = "|cff40ff40", "|cffff6060" -- (on/off as the settings rows say them: AddonOptions.lua, Options.lua)
 
 local function Tooltip(e, t)
 	local b = e.button
 	t:SetText(b.name, 1, 0.82, 0)
-	t:AddLine(b.shown and L["Shown at the minimap"] or L["Hidden"], 1, 1, 1)
+	t:AddDoubleLine(L["Now"], b.shown and L["shown"] or L["hidden"], 1, 1, 1, b.shown and 0.25 or 1, b.shown and 1 or 0.4, b.shown and 0.25 or 0.4)
 	t:AddLine(HOW[b.how], 0.8, 0.8, 0.8, true)
 	if b.how == "ldb" then t:AddLine(L["Its addon's \"show minimap button\" option shows it again too."], 0.6, 0.6, 0.6, true) end
+	ns.KeyHints(t, L["Enter: hide it or show it"], 0.6, 0.6, 0.6)
+end
+
+--- A button's state for a row or a line: shown, or hidden (and only until a reload, when no setting keeps it).
+local function StateSaid(b, colour)
+	if b.shown then return colour and (ON .. L["shown"] .. "|r") or L["shown"] end
+	local s = colour and (OFF .. L["hidden"] .. "|r") or L["hidden"]
+	return (b.how == "other") and (s .. " (" .. L["until you reload"] .. ")") or s
 end
 
 --- @minimap's rows: a button each, shown or hidden; Enter turns it round.
@@ -174,7 +177,7 @@ function MB.Rows()
 			key = b.key, kind = "minimap", name = b.name, _lname = Lower(b.name), button = b, shown = b.shown,
 			icon = "Interface\\Icons\\INV_Misc_Map_01",
 			color = b.shown and nil or "|cff808080",
-			detail = ns.Join(SEP, b.shown and L["shown"] or L["hidden"], b.how == "other" and L["for this session"] or nil),
+			detail = StateSaid(b, true),
 			text = Lower("minimap button icon " .. L["minimap button"] .. " " .. b.name),
 			tooltip = Tooltip, activate = Toggle, staysOpen = true,
 		}
@@ -183,7 +186,7 @@ function MB.Rows()
 end
 
 ns:RegisterProvider("minimap", {
-	label = L["Minimap button"], color = "ff9ad07a",
+	label = L["Minimap button"], color = "ffc0f8e8",
 	aliases = { "minimap", "minimapbutton", "minimapbuttons", "mmb" },
 	explicit = true, -- (only asked for: a search for "questie" isn't one for its button)
 	refreshOnOpen = true, -- (an addon's own option, a reload: no event says)
@@ -204,7 +207,7 @@ ns:RegisterCommand("minimap", {
 		end
 		local lines = {}
 		for _, b in ipairs(MB.Buttons()) do
-			lines[#lines + 1] = "  " .. b.name .. ": " .. (b.shown and L["shown"] or L["hidden"]) .. (b.how == "other" and (" (" .. L["for this session"] .. ")") or "")
+			lines[#lines + 1] = "  " .. b.name .. ": " .. StateSaid(b)
 		end
 		if #lines == 0 then return { L["No addon has a minimap button Terminal can find."] } end
 		table.insert(lines, 1, L["Minimap buttons (.minimap hide, .minimap show):"])
@@ -239,34 +242,58 @@ function MB.Question(text)
 	return q
 end
 
---- The answer: the row that does it (hide, or show, all of them), then each button as it is now.
-function MB.Answer(q)
-	q = q or {}
-	local rows = MB.Rows()
-	local title = L["Minimap buttons"]
-	if #rows == 0 then return { ns.NoteRow(L["No addon has a minimap button Terminal can find."]) }, title end
-	local want = q.hide and true or (q.show and false) or nil
-	if want ~= nil then
-		local n = 0
-		for _, e in ipairs(rows) do if MB.Acts(e.button, want) then n = n + 1 end end
-		local act = {
-			key = "minimap:all", kind = "minimap", icon = "Interface\\Icons\\Spell_Nature_Invisibilty", staysOpen = true,
-			name = want and L["Hide all %d minimap buttons"]:format(n) or L["Show all %d hidden minimap buttons"]:format(n),
-			actionVerb = want and L["hide them"] or L["show them"],
-			detail = want and L["each by its addon's own setting where it has one"] or "",
-			activate = function()
-				ns:Print(MB.Said(want, MB.All(want)))
-				Redo()
-			end,
-		}
-		if n > 0 then table.insert(rows, 1, act) end
+-- (a search question, docs/QUESTIONS.md 4.1: @minimap is its answer and its Alt+`; the row that hides or shows them all
+-- leads it, as "quests to drop"'s "Drop all N" does: QuestDrop.lua)
+function MB.Line() return "@minimap " end
+MB.ToAdvanced = MB.Line
+
+local function Want(q) return q and (q.hide and true or (q.show and false)) end
+local function Acting(rows, want)
+	local n = 0
+	for _, e in ipairs(rows) do
+		local b = type(e) == "table" and rawget(e, "button")
+		if b and MB.Acts(b, want) then n = n + 1 end
 	end
-	return rows, title
+	return n
 end
 
-function MB.ToAdvanced(q)
-	q = q or {}
-	if q.hide then return ".minimap hide" end
-	if q.show then return ".minimap show" end
-	return "@minimap "
+local AllRow
+AllRow = function(want, n)
+	return {
+		name = want and L["Hide all %d minimap buttons"]:format(n) or L["Show all %d hidden minimap buttons"]:format(n),
+		kind = "minimapall", kindLabel = L["Minimap button"], raw = true, lead = true, staysOpen = true,
+		icon = "Interface\\Icons\\Spell_Nature_Invisibilty", _pos = ns.UI and ns.UI.NO_POS or {},
+		actionVerb = want and L["hide them"] or L["show them"],
+		detail = want and L["each by its addon's own setting where it has one"] or "",
+		activate = function()
+			ns:Print(MB.Said(want, MB.All(want)))
+			Redo()
+		end,
+		-- (a filter after the question left some: still all of them, hidden or shown by MB.All)
+		replan = function(kept)
+			local m = Acting(kept, want)
+			return m >= 2 and AllRow(want, m) or nil
+		end,
+	}
 end
+--- "Hide all N" (or "Show all N") on top, when two or more would change; one alone: its own row's Enter.
+function MB.Lead(q, rows)
+	local want = Want(q)
+	if want == nil then return nil end
+	local n = Acting(rows, want)
+	if n < 2 then return nil end
+	local top = AllRow(want, n)
+	top._score = 2e6
+	return { top }
+end
+function MB.Footer(q, rows)
+	local shown, hidden = 0, 0
+	for _, e in ipairs(rows or {}) do
+		local b = type(e) == "table" and rawget(e, "button")
+		if b then if b.shown then shown = shown + 1 else hidden = hidden + 1 end end
+	end
+	local want = Want(q)
+	local nothing = want ~= nil and Acting(rows or {}, want) == 0 and MB.Said(want, 0) or nil
+	return ns.Join(SEP, L["Minimap buttons"], L["%d shown, %d hidden"]:format(shown, hidden), nothing)
+end
+function MB.None() return { ns.NoteRow(L["No addon has a minimap button Terminal can find."]) } end

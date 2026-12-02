@@ -311,7 +311,7 @@ E.VERBS = {
 	professions = { L["open"], L["link in chat"] }, recipes = { L["show recipe"], L["link in chat"] },
 	addons = AddonVerbs,
 	camp = { L["show recipe"], L["make / use"] },
-	crate = { L["what fills it"], L["link in chat"] },
+	crate = { L["what fills it"], L["link in chat"] }, -- (OneForAll's Waylaid Crates: Crates.lua)
 	minimap = function(e) return rawget(e, "shown") and L["hide"] or L["show"] end, -- (an addon's minimap button: MinimapButtons.lua) -- (OneForAll's Waylaid Crates: Crates.lua)
 	-- (Lockboxes.lua: one you carry shown in your bags, else where to get it; Shift+Enter picks its lock, or opens it)
 	lockbox = function(e)

@@ -77,9 +77,9 @@ Scan.ANSWERS = {
 	-- subzone by name, from the game's own lists (Search/Questions/Biome.lua, 1.9.3)
 	Asks("Biome", { examples = { "what biome am i in", "what biome is duskwood", "goldshire biome", "my biome" },
 		custom = "a place's area types: the game's lists of areas, no list of rows holds them" }),
-	-- "hide all minimap buttons", "show all minimap buttons", "minimap buttons": Providers/MinimapButtons.lua (1.10.5)
-	Asks("MinimapButtons", { examples = { "hide all minimap buttons", "show all minimap buttons", "minimap buttons" },
-		custom = "its first row does it (hides or shows them all, each by its addon's setting); then each button as it is" }),
+	-- "hide all minimap buttons", "show all minimap buttons", "minimap buttons": @minimap, "Hide all N" leading it
+	-- (Providers/MinimapButtons.lua, 1.10.5; a search question since 1.10.9)
+	Asks("MinimapButtons", { examples = { "hide all minimap buttons", "show all minimap buttons", "minimap buttons" } }),
 	-- "quest items i no longer need", "useless quest items", "my quest items": your bags' and bank's quest items judged by
 	-- every quest Questie ties them to (Search/Questions/QuestItems.lua, 1.10.4)
 	Asks("QuestItems", { examples = { "quest items i no longer need", "useless quest items", "my quest items" } }),
