@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.10.4", when = "in testing",
+		v = "1.10.5", when = "in testing",
 		items = {
+			"\"Hide all minimap buttons\" (or .minimap hide): every addon's minimap button hidden by its own setting, so it stays hidden; \"show all minimap buttons\" brings them back.",
 			"\"Quest items i no longer need\": your bags' and bank's quest items whose every quest is done or shut to you (is:unneeded); hovering one you hold says whether it's still needed.",
 			"With OneForAll: Waylaid Crates (@crate): what fills each and whether your bags do, \"cheapest crate for favor\", and \"plan for 1000 favor\" from its planner.",
 			"With OneForAll: \"nearest leyline\", \"leylines in ashenvale\" (@skyborne): where your faction's Skyborne read Ley Lines or feel Elemental Convergences, on the map, and how long your blessing lasts.",

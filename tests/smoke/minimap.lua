@@ -1,0 +1,99 @@
+-- @minimap (1.10.5, the player: "a 'hide all minimap buttons' query that will go through each minimap button and hide
+-- them; preferably by their add-on options so they don't show up again"; Providers/MinimapButtons.lua): LibDBIcon's
+-- buttons hidden by their addon's own saved setting (db.hide), OneForAll's by its own (mmHide), any other addon's for
+-- the session (said so); Blizzard's and map pins never touched; .minimap hide|show|list; the question's first row.
+local T = ...
+local ns, check, UI, FlushAll = T.ns, T.check, T.UI, T.FlushAll
+local MB, L, OA = ns.MinimapButtons, ns.L, ns.OneForAll
+
+io.write("[minimap buttons: hidden by their addons' own settings]\n")
+
+local function Frame(name, shown)
+	local f = { name = name, shown = shown ~= false }
+	function f:GetName() return self.name end
+	function f:IsShown() return self.shown end
+	function f:Hide() self.shown = false end
+	function f:Show() self.shown = true end
+	return f
+end
+-- LibDBIcon with two buttons: Questie's (its saved db) and one registered without a db
+local questieDB, questie, nodb = { hide = false }, Frame("LibDBIcon10_Questie"), Frame("LibDBIcon10_NoDB")
+questie.db = questieDB
+local lib = { objects = { Questie = questie, NoDB = nodb } }
+function lib:GetButtonList() local t = {} for n in pairs(self.objects) do t[#t + 1] = n end return t end
+function lib:GetMinimapButton(n) return self.objects[n] end
+function lib:Hide(n) self.objects[n]:Hide() end
+function lib:Show(n) self.objects[n]:Show() end
+-- the minimap: another addon's button, Blizzard's tracking button, a map pin, OneForAll's own
+local foo, tracking, pin, ofaButton = Frame("FooMinimapButton"), Frame("MiniMapTrackingButton"), Frame("QuestieFrame12"), Frame("OneForAllMinimapButton")
+local OWNER = { FooMinimapButton = "FooAddon", QuestieFrame12 = "Questie", OneForAllMinimapButton = "OneForAll" }
+local mmHide, refreshed = false, 0
+local fakeOFA = { minimapButton = ofaButton, QoL = { Get = function(k) if k == "mmHide" then return mmHide end end,
+	Set = function(k, v) if k == "mmHide" then mmHide = v end end },
+	MinimapCollectorRefresh = function() refreshed = refreshed + 1; ofaButton.shown = not mmHide end }
+
+local was = { stub = rawget(_G, "LibStub"), sec = rawget(_G, "issecurevariable"), minimap = rawget(_G, "Minimap"),
+	backdrop = rawget(_G, "MinimapBackdrop"), ofa = OA.Lib, meta = C_AddOns and C_AddOns.GetAddOnMetadata, print = ns.Print }
+_G.LibStub = function(name) if name == "LibDBIcon-1.0" then return lib end end
+_G.issecurevariable = function(name) local o = OWNER[name] if o then return false, o end return true end
+_G.Minimap = { GetChildren = function() return foo, tracking, pin, ofaButton, questie end }
+_G.MinimapBackdrop = nil
+OA.Lib = function() return fakeOFA end
+if C_AddOns then C_AddOns.GetAddOnMetadata = function(a, f) if f == "Title" then return ({ FooAddon = "|cff00ff00Foo|r Addon" })[a] end end end
+local said = {}
+ns.Print = function(_, m) said[#said + 1] = m end
+
+do -- the buttons found, and how each is hidden
+	local by = {}
+	for _, b in ipairs(MB.Buttons()) do by[b.name] = b end
+	check(by.Questie and by.Questie.how == "ldb" and by.Questie.lasts and by.NoDB and not by.NoDB.lasts,
+		"LibDBIcon's: kept by the addon's db when it has one")
+	check(by.OneForAll and by.OneForAll.how == "oneforall" and by["Foo Addon"] and by["Foo Addon"].how == "other",
+		"OneForAll's by its setting; another addon's named button, by its addon's title (no colours)")
+	local n = 0
+	for _ in pairs(by) do n = n + 1 end
+	check(n == 4, "Blizzard's tracking button and a map pin left alone: " .. n)
+end
+
+do -- hide all, show all
+	local n, session = MB.All(true)
+	check(n == 4 and session == 2 and questieDB.hide == true and not questie.shown and mmHide == true and refreshed > 0
+		and not foo.shown and tracking.shown and pin.shown, "hide all: Questie's saved setting, OneForAll's, the rest hidden; Blizzard's and pins not")
+	check(MB.Said(true, n, session):find(L["%d of them only until you reload: their addons' options keep them hidden."]:format(2), 1, true),
+		"which only until a reload: said")
+	check(MB.All(true) == 0, "nothing left to hide")
+	n = MB.All(false)
+	check(n == 4 and questieDB.hide == false and questie.shown and mmHide == false and foo.shown, "show all: back, settings too")
+end
+
+do -- the rows, the command, the question
+	local rows = MB.Rows()
+	local q
+	for _, e in ipairs(rows) do if e.name == "Questie" then q = e end end
+	check(q and q.shown and ns.Easy.Verbs(q) == L["hide"], "a shown button's Enter hides it")
+	q.activate(q)
+	check(questieDB.hide == true and said[#said] == L["%s: minimap button hidden"]:format("Questie"), "Enter: hidden, said: " .. tostring(said[#said]))
+	questieDB.hide = false; questie.shown = true
+	local lines = table.concat(ns.commands.minimap.run("list"), "\n")
+	check(lines:find("Questie", 1, true) and lines:find(L["for this session"], 1, true), ".minimap list: " .. lines)
+	check(ns.commands.minimap.run("hide")[1]:find(L["Hid %d minimap buttons."]:format(4), 1, true) and not questie.shown, ".minimap hide")
+	check(ns.commands.minimap.run("show")[1] == L["Showed %d minimap buttons."]:format(4), ".minimap show")
+	check(MB.Question("hide all minimap buttons").hide and MB.Question("show all minimap buttons").show and MB.Question("minimap buttons")
+		and MB.Question("get rid of my minimap icons").hide, "the questions")
+	check(MB.Question("minimap") == nil and MB.Question("hide minimap") == nil and MB.Question("questie minimap buttons") == nil,
+		"not about the buttons, or a word of another kind: not this question")
+	local ans = MB.Answer(MB.Question("hide all minimap buttons"))
+	check(ans[1].name == L["Hide all %d minimap buttons"]:format(4) and ans[1].actionVerb == L["hide them"] and #ans == 5, "the answer: the row that does it, then each")
+	ans[1].activate(ans[1])
+	check(not questie.shown and said[#said]:find(L["Hid %d minimap buttons."]:format(4), 1, true), "its Enter hides them all")
+	ans = MB.Answer(MB.Question("hide all minimap buttons"))
+	check(#ans == 4 and ans[1].name ~= L["Hide all %d minimap buttons"]:format(0), "none left shown: no row to do it")
+	MB.All(false)
+	check(MB.ToAdvanced(MB.Question("hide all minimap buttons")) == ".minimap hide", "Alt+`: the command")
+end
+
+_G.LibStub, _G.issecurevariable, _G.Minimap, _G.MinimapBackdrop = was.stub, was.sec, was.minimap, was.backdrop
+OA.Lib, ns.Print = was.ofa, was.print
+if C_AddOns then C_AddOns.GetAddOnMetadata = was.meta end
+ns:Changed("minimap")
+UI:Hide(); FlushAll()

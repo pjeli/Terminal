@@ -88,7 +88,7 @@ E.CATEGORIES = {
 		icon = "Interface\\Icons\\INV_Misc_Book_09" },
 	{ id = "calendar", label = L["Calendar"], kinds = { "calendar" }, icon = "Interface\\Icons\\INV_Misc_Note_06" },
 	{ id = "windows", label = L["Windows"], kinds = { "panels" }, icon = "Interface\\Icons\\INV_Misc_Book_11" },
-	{ id = "settings", label = L["Settings"], kinds = { "gameoptions", "keybinds", "cvars", "addons", "addonoptions", "terminal" },
+	{ id = "settings", label = L["Settings"], kinds = { "gameoptions", "keybinds", "cvars", "addons", "addonoptions", "terminal", "minimap" },
 		icon = "Interface\\Icons\\INV_Misc_Gear_01", was = { "game", "console" } },
 	{ id = "commands", label = L["Commands"], kinds = { "slash", "macros" }, keep = NotEmote, icon = "Interface\\Icons\\INV_Misc_Note_01",
 		was = { "slash" } },
@@ -311,7 +311,8 @@ E.VERBS = {
 	professions = { L["open"], L["link in chat"] }, recipes = { L["show recipe"], L["link in chat"] },
 	addons = AddonVerbs,
 	camp = { L["show recipe"], L["make / use"] },
-	crate = { L["what fills it"], L["link in chat"] }, -- (OneForAll's Waylaid Crates: Crates.lua)
+	crate = { L["what fills it"], L["link in chat"] },
+	minimap = function(e) return rawget(e, "shown") and L["hide"] or L["show"] end, -- (an addon's minimap button: MinimapButtons.lua) -- (OneForAll's Waylaid Crates: Crates.lua)
 	-- (Lockboxes.lua: one you carry shown in your bags, else where to get it; Shift+Enter picks its lock, or opens it)
 	lockbox = function(e)
 		local enter = rawget(e, "carried") and L["show in bags"] or L["where to get it"]

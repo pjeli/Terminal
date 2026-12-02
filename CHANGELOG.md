@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.10.5 (in testing)
+
+**Hide all minimap buttons** (the player: "go through each minimap button and hide them; preferably by their add-on
+options so they don't show up again")
+- "hide all minimap buttons" (or `.minimap hide`): every addon's button around the minimap hidden, each the way that
+  lasts. LibDBIcon's buttons (most addons': Questie, AtlasLoot, DBM, TSM...) by the addon's own saved setting the
+  library keeps with the button (what its "show minimap button" option sets), so they stay hidden after a reload;
+  OneForAll's by its own "hide the minimap button" setting; any other addon's named button for this session only,
+  and Terminal says which (their addon's options keep them hidden).
+- "show all minimap buttons" (`.minimap show`) brings them back, settings too; "minimap buttons" (`@minimap`) lists each,
+  shown or hidden, Enter turning one round; `.minimap list` in chat. The question's first row does it.
+- Blizzard's own minimap buttons (tracking, calendar, mail, zoom) and map pins are never touched. In Simple mode's
+  Settings. New file `Providers/MinimapButtons.lua`: a game restart.
+
 ## 1.10.4 (in testing)
 
 **Quest items you no longer need** (the player's pick from the addon survey: "would be huge")

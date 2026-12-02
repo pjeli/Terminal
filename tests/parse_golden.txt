@@ -101,7 +101,7 @@ explain: "Everything matching zzzzqqq"
 question: -
 tokens: dance
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -116,7 +116,7 @@ explain: "Cvar matching dance"
 question: -
 tokens: camera zoom
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -945,7 +945,7 @@ explain: "Everything matching loot"
 question: -
 tokens: npc
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -1350,7 +1350,7 @@ explain: "Everything matching frost nova"
 question: -
 tokens: hggr
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -1707,7 +1707,7 @@ tokens: needs
 filter: soft slot:cloak  sig=~cloak  word=cloak
 filter: soft stat:stamina  sig=~stamina  word=stamina
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -4828,7 +4828,7 @@ explain: "Talents"
 question: -
 tokens: keybind
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -4858,7 +4858,7 @@ explain: "Everything matching sheathe"
 question: -
 tokens: camera
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -4996,7 +4996,7 @@ question: -
 tokens: -
 filter: soft type:mail  sig=~mail  word=mail
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -5283,7 +5283,7 @@ explain: "Everything matching a, then: mats "
 question: -
 tokens: x
 sort: -
-kinds: addonoptions addons camp corpse cvars dungeon enchant flight gameoptions keybinds lockbox maps panels professions raid recipes terminal
+kinds: addonoptions addons camp corpse cvars dungeon enchant flight gameoptions keybinds lockbox maps minimap panels professions raid recipes terminal
 action: -
 place: -
 send: -
@@ -5383,7 +5383,7 @@ tokens: -
 filter: soft type:mail  sig=~mail  word=mail
 filter: hard -is:cod  sig=-cod
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
@@ -5402,7 +5402,7 @@ tokens: -
 filter: soft type:mail  sig=~mail  word=mail
 filter: hard -is:cod  sig=-cod
 sort: -
-kinds: addonoptions addons cvars gameoptions keybinds terminal
+kinds: addonoptions addons cvars gameoptions keybinds minimap terminal
 action: -
 place: -
 send: -
