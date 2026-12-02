@@ -15,7 +15,7 @@ local I = ns.Integrations
 --                                         weapon masters, Merchant's Favor recipes (on @recipe's unknown ones), boats, zeppelins and the tram,
 --                                         loot drop chances (World.lua)
 --   FAVOR_CRATES, FavorCalc               @crate: the Waylaid Crates, "> bundles", its plan for an amount of Favor (Crates.lua)
---   SKYBORNE_SPOTS                        @skyborne: the Ley Lines and Elemental Convergences (Skyborne.lua)
+--   SKYBORNE_SPOTS                        @leyline: the Ley Lines and Elemental Convergences (Skyborne.lua)
 --   GearValue, GearIndex                  is:upgrade judged by OneForAll's gear value, its suggested gear (Upgrades.lua)
 --   UI.panels, OpenPanel                  its window's tabs as @panel rows (below)
 

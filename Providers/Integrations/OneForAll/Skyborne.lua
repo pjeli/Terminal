@@ -3,7 +3,8 @@ local L = ns.L
 local I = ns.Integrations
 local OA = ns.OneForAll
 
--- @skyborne: where the Skyborne draw their racial's power (1.10.2, the player's pick from the 2026-12-01 addon survey).
+-- @leyline: where the Skyborne draw their racial's power (1.10.2, the player's pick from the 2026-12-01 addon survey;
+-- @skyborne until 1.10.7, the player: "@leyline instead, more direct and correct": @skyborne still reaches it).
 -- The High Order (the Alliance's Skyborne) read Ley Lines (Read Leyline: health and mana regeneration, an hour near
 -- one); the Windshapers (the Horde's) feel Elemental Convergences (Skysight: movement speed, an hour near one). The
 -- spots are OneForAll's (its Data/SkyborneSpots.lua: tr0tsky's "Skyborne Leyline & Convergence Marker", MIT, and the
@@ -31,7 +32,7 @@ SK.KINDS = {
 
 --- Its spots, checked: { { kind = "ley" | "conv", ui, x, y } }, or nil.
 function SK.Spots()
-	return OA.Part("skyborne", "SKYBORNE_SPOTS", L["Its Skyborne spots (@skyborne) are unavailable."], function(raw)
+	return OA.Part("skyborne", "SKYBORNE_SPOTS", L["Its Ley Lines and Convergences (@leyline) are unavailable."], function(raw)
 		local out = {}
 		for kind in pairs(SK.KINDS) do
 			for _, p in ipairs(type(raw[kind]) == "table" and raw[kind] or {}) do
@@ -117,7 +118,7 @@ local function Tooltip(e, t)
 	t:AddLine(L["Spots from OneForAll"], 0.5, 0.5, 0.5)
 end
 
---- @skyborne's rows: a spot each, of your faction's kind, by zone (the game's names: your client's language).
+--- @leyline's rows: a spot each, of your faction's kind, by zone (the game's names: your client's language).
 function SK.Rows()
 	local out = {}
 	local mine = SK.Mine()
@@ -127,7 +128,7 @@ function SK.Rows()
 			local zone = I.ZoneName and I.ZoneName(s.ui)
 			local name = zone and L["%s: %s"]:format(k.label, zone) or k.label
 			local row = {
-				key = s.kind .. ":" .. s.ui .. ":" .. s.x .. ":" .. s.y, kind = "skyborne", name = name, _lname = Lower(name),
+				key = s.kind .. ":" .. s.ui .. ":" .. s.x .. ":" .. s.y, kind = "leyline", name = name, _lname = Lower(name),
 				skyKind = s.kind, zone = zone, ui = s.ui, px = s.x, py = s.y, icon = k.icon,
 				tooltip = Tooltip, generic = false, pinName = name,
 				detail = (zone or "") .. SEP .. ("%.0f, %.0f"):format(s.x, s.y),
@@ -147,10 +148,12 @@ function SK.Rows()
 end
 
 OA.AddSetup(function()
-	if not SK.Spots() or ns.providers.skyborne then return end
-	ns:RegisterProvider("skyborne", {
-		label = L["Skyborne"], color = "ff6fb8e8",
-		aliases = { "skyborne", "leyline", "leylines", "convergence", "convergences", "ley" },
+	if not SK.Spots() or ns.providers.leyline then return end
+	-- (the kind's name as your faction's spots are: the Horde's are Elemental Convergences)
+	local mine = SK.Mine()
+	ns:RegisterProvider("leyline", {
+		label = (mine.conv and not mine.ley) and L["Elemental Convergence"] or L["Ley Line"], color = "ff6fb8e8",
+		aliases = { "leyline", "leylines", "convergence", "convergences", "ley", "skyborne" }, -- (@skyborne: its name until 1.10.7)
 		namesOnly = true, -- (a search that doesn't name it: by the spots' names only, Scan.NameMode)
 		lazy = true, collect = SK.Rows,
 		-- (a blessing gained or run out: the tooltip and the footer say it, read when shown)
@@ -158,7 +161,7 @@ OA.AddSetup(function()
 end)
 OA.AddStatus(function()
 	local s = SK.Spots()
-	return s and L["%d Skyborne spots (@skyborne)"]:format(#s) or nil
+	return s and L["%d Ley Lines and Convergences (@leyline)"]:format(#s) or nil
 end)
 
 ----------------------------------------------------------------------
@@ -174,7 +177,7 @@ local CUE = { leyline = "ley", leylines = "ley", convergence = "conv", convergen
 
 --- The question: { near, kind ("ley", "conv" or nil: yours), words (a zone) }, or nil when the line isn't about them.
 function SK.Question(text)
-	if not ns.providers.skyborne then return nil end
+	if not ns.providers.leyline then return nil end
 	local t = ns.QuestionText(text)
 	if not t then return nil end
 	local words = {}
@@ -195,7 +198,7 @@ function SK.Question(text)
 	-- other words: only those naming a spot's zone ("leylines in ashenvale"), else not this question
 	if #q.words > 0 then
 		local any = false
-		for _, e in ipairs(ns:GetEntries(ns.providers.skyborne)) do
+		for _, e in ipairs(ns:GetEntries(ns.providers.leyline)) do
 			if OA.Has(e, q.words) then any = true break end
 		end
 		if not any then return nil end
@@ -206,7 +209,7 @@ end
 --- The question as Advanced syntax (its answer and its Alt+`): your faction's spots, the nearest first.
 function SK.Line(q)
 	q = q or {}
-	local parts = { "@skyborne" }
+	local parts = { "@leyline" }
 	for _, w in ipairs(q.words or {}) do parts[#parts + 1] = w end
 	parts[#parts + 1] = "sort:distance"
 	return table.concat(parts, " ") .. " "

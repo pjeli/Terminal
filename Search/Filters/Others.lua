@@ -811,7 +811,7 @@ F.APPLIES = {
 		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" },
 		-- (sort:list: the lists that keep an order of their own)
 		list = { "quests", "spells", "history", "buyback", "lootlog", "combatlog", "lockouts", "auctions", "calendar", "groupquests",
-			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox", "skyborne", "crate" } },
+			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox", "leyline", "crate" } },
 	near = { ["*"] = SPOTS },
 	fish = { ["*"] = { "maps" } },
 	cast = { ["*"] = { "spells", "classspells" } }, cost = { ["*"] = { "spells", "classspells" } },

@@ -101,8 +101,8 @@ Scan.ANSWERS = {
 	Asks("Crates", { examples = { "waylaid crates", "crates i can fill", "cheapest crate for favor", "plan for 1000 favor" }, custom = "the cheapest by gold a Favor (AH prices of a crate and its cheapest bundle), and OneForAll's plan for an amount" }),
 	-- "favor recipes i don't know", "nearest boat", "zeppelin to orgrimmar", "zone exits": OneForAll's world (World.lua)
 	Asks("OneForAllWorld", { custom = "a boat or zeppelin by where it goes, roads of your map, Merchant's Favor recipes" }),
-	-- "nearest leyline", "leylines in ashenvale", "skyborne spots": OneForAll's Skyborne spots, your faction's kind
-	-- (Providers/Integrations/OneForAll/Skyborne.lua, 1.10.2)
+	-- "nearest leyline", "leylines in ashenvale", "skyborne spots": OneForAll's Ley Lines and Convergences, your
+	-- faction's kind, @leyline (Providers/Integrations/OneForAll/Skyborne.lua, 1.10.2; @skyborne until 1.10.7)
 	Asks("Skyborne", { examples = { "nearest leyline", "leylines in ashenvale", "skyborne spots" } }),
 	-- "what should i auction": your bag items worth more on the auction house, with TSM or Auctionator (AuctionValues.lua;
 	-- was before the auctions' question: "what can i sell on the ah" isn't about what you've posted)

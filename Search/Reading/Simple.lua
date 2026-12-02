@@ -71,7 +71,7 @@ E.CATEGORIES = {
 	{ id = "spells", label = L["Spells"], kinds = { "spells", "talents", "training", "classspells" }, icon = "Interface\\Icons\\Spell_Holy_MagicalSentry" },
 	{ id = "crafting", label = L["Crafting"], kinds = { "professions", "recipes", "camp", "enchant", "lockbox", "crate" }, icon = "Interface\\Icons\\Trade_BlackSmithing" },
 	{ id = "npcs", label = L["NPCs"], kinds = { "npc" }, icon = "Interface\\Icons\\INV_Misc_Head_Human_01" },
-	{ id = "places", label = L["Places"], kinds = { "maps", "dungeon", "raid", "flight", "corpse", "transport", "skyborne" }, icon = "Interface\\Icons\\INV_Misc_Map_01" },
+	{ id = "places", label = L["Places"], kinds = { "maps", "dungeon", "raid", "flight", "corpse", "transport", "leyline" }, icon = "Interface\\Icons\\INV_Misc_Map_01" },
 	{ id = "loot", label = L["Loot"], kinds = { "loot" }, -- (was "Dungeon loot": quests', crafted, reputation gear too since 1.0.25)
 		icon = "Interface\\Icons\\INV_Box_02" },
 	{ id = "recent", label = L["Recent"], kinds = { "lootlog", "combatlog" }, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
@@ -287,7 +287,7 @@ E.VERBS = {
 	-- (OneForAll's beasts to tame, the questions' rows: its spot on the map, a waypoint there; Questie's: target)
 	npc = function(e) if e.tameable == true then return PLACE() end return ShowVerb(), L["target"] end,
 	maps = MapVerbs, dungeon = PLACE, raid = PLACE, corpse = PLACE, mailbox = PLACE, forge = PLACE, anvil = PLACE,
-	cookingfire = PLACE, moonwell = PLACE, object = PLACE, flight = PLACE, transport = PLACE, skyborne = PLACE,
+	cookingfire = PLACE, moonwell = PLACE, object = PLACE, flight = PLACE, transport = PLACE, leyline = PLACE,
 	-- (a Library Book with no spot known: Enter only says so, 1.4.16)
 	book = function(e) if rawget(e, "ui") or e.ui then return PLACE() end return L["show in chat"] end,
 	guild = { L["whisper"], L["invite"] }, friends = { L["whisper"], L["invite"] }, who = WhoVerbs,

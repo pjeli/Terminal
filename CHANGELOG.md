@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.7 (in testing)
+
+**`@skyborne` is `@leyline` now** (the player: "more direct and correct")
+- The Ley Lines and Elemental Convergences are `@leyline` (also `@leylines`, `@convergence`); `@skyborne` still reaches
+  them. The kind's name on the rows is your faction's spots: "Ley Line", or "Elemental Convergence" for the Horde.
+  "nearest leyline" writes `@leyline sort:distance` for Alt+`.
+
 ## 1.10.6 (in testing)
 
 **Review of 1.10.1-1.10.5** (a second reader's pass over the five new features)
