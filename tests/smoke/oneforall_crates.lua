@@ -80,6 +80,17 @@ do
 		local e1, e2 = ns.Easy.Verbs(herbs)
 		check(e1 == L["what fills it"] and e2 == L["link in chat"], "verbs")
 
+		-- (1.10.8) Simple mode's words for it, read and written
+		check(ns.Pipes.Canonical("what fills waylaid crate apprentice herbs") == "waylaid crate apprentice herbs > bundles",
+			"\"what fills <crate>\" is the chain: " .. tostring(ns.Pipes.Canonical("what fills waylaid crate apprentice herbs")))
+		local walked
+		local walk = UI.WalkTo
+		UI.WalkTo = function(_, text) walked = text end
+		local easy = ns.db.easyMode
+		ns.db.easyMode = true
+		herbs.activate(herbs)
+		ns.db.easyMode, UI.WalkTo = easy, walk
+		check(walked == "what fills Waylaid Crate: Apprentice Herbs", "Enter in Simple mode: its words: " .. tostring(walked))
 		-- the chain: what fills it
 		local res = UI:Search("waylaid crate apprentice herbs > bundles")
 		local names = Names(res)

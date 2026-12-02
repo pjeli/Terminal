@@ -19,6 +19,7 @@ local KIND_NOUN = { npc = L["NPCs"], items = L["items"], gear = L["gear you wear
 	cookingfire = L["cooking fires"], moonwell = L["moonwells"], flight = L["flight paths"], book = L["Library Books"],
 	itemset = L["item sets"],
 	transport = L["boats, zeppelins and the tram"],
+	lockbox = L["lockboxes"], leyline = L["Ley Lines and Convergences"], crate = L["Waylaid Crates"], minimap = L["minimap buttons"],
 	recipes = L["recipes"], professions = L["professions"], stored = L["your alts' and bank's items"], bank = L["your bank"],
 	mounts = L["mounts"], pets = L["pets"], toys = L["toys"], achievements = L["achievements"], maps = L["zones"],
 	consumables = L["consumables"], mats = L["crafting mats"], reputation = L["reputations"], currency = L["currencies"],
@@ -39,6 +40,8 @@ local IS_ADJ = { boe = L["bind on equip"], soulbound = L["soulbound"], usable = 
 	unread = L["unread"], expiring = L["running out"], enchanted = L["enchanted"], unenchanted = L["unenchanted"],
 	favorite = L["favorite"], tracked = L["tracked"], untracked = L["untracked"], online = L["online"], offline = L["offline"],
 	dead = L["dead"], grey = L["grey"], sold = L["sold"], listed = L["listed"], mine = L["yours"],
+	openable = L["you can open"], carried = L["you carry"], fillable = L["you can fill"], unneeded = L["no longer needed"],
+	needed = L["still needed"],
 	canbuy = ns.Lower(L["Can buy now"]), buyable = ns.Lower(L["Can buy now"]), tameable = L["tameable"], tamable = L["tameable"],
 	-- (1.0.62-1.0.64's: an NPC's rank, a quest's repeating)
 	elite = ns.Lower(L["Elite"]), rare = ns.Lower(L["Rare"]), rareelite = ns.Lower(L["Rare Elite"]), boss = ns.Lower(L["Boss"]),

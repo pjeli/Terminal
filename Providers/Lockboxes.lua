@@ -171,9 +171,10 @@ end
 local function Show(e)
 	local B = ns.Bags
 	if B and B.ShowItem and B.ShowItem(e.itemID, e.link, e.name) then return end
-	local UI = ns.UI
-	local chain = tostring(e.name) .. " > sources"
-	if UI and UI.WalkTo then UI:WalkTo(chain, e) elseif UI and UI.SetQuery then UI:SetQuery(chain, #chain) end
+	local UI, P = ns.UI, ns.Pipes
+	-- (Simple mode's words, "where to get Iron Lockbox"; the chain in Advanced: P.Phrase, as the recipes' "where to learn")
+	local line = P and P.Phrase and P.Phrase(tostring(e.name), "sources") or (tostring(e.name) .. " > sources")
+	if UI and UI.WalkTo then UI:WalkTo(line, e) elseif UI and UI.SetQuery then UI:SetQuery(line, #line) end
 end
 
 local function Tooltip(e, t)

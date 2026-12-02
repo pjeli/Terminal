@@ -120,6 +120,22 @@ do -- Shift+Enter: the game's press
 	skill.rank = 140
 end
 
+do -- (1.10.8) Enter on a box you don't carry: where to get it, in Simple mode's words (no "> sources" in the prompt)
+	local r = Rows()
+	local walked
+	local walk = ns.UI.WalkTo
+	ns.UI.WalkTo = function(_, text) walked = text end
+	local easy = ns.db.easyMode
+	ns.db.easyMode = true
+	r[4637].activate(r[4637])
+	local simple = walked
+	ns.db.easyMode = false
+	r[4637].activate(r[4637])
+	ns.db.easyMode, ns.UI.WalkTo = easy, walk
+	check(simple == "where to get Steel Lockbox" and walked == "Steel Lockbox > sources", "Simple: " .. tostring(simple) .. " / Advanced: " .. tostring(walked))
+	check(ns.Easy.KindNoun("lockbox") == L["lockboxes"], "explained: \"lockboxes\" (not the label)")
+end
+
 do -- the questions
 	local Q = function(s) return LB.Question(s) end
 	check(LB.Line(Q("lockboxes i can open")) == "@lockbox is:openable sort:need ", "lockboxes i can open: " .. tostring(LB.Line(Q("lockboxes i can open"))))

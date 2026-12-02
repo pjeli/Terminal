@@ -93,9 +93,10 @@ local function NameOf(id) return nameWait.Name(id) end
 local function LinkOf(e) return (ns.ItemLink and ns.ItemLink(e.itemID)) or e.name end
 local CHATBOX, ToChat = ns.ChatBoxPair(LinkOf)
 
---- What fills it, as a chain: "<crate> > bundles".
+--- What fills it: "what fills <crate>" in Simple mode, the chain "<crate> > bundles" in Advanced (P.Phrase).
 local function Bundles(e)
-	OA.Walk(tostring(e.name) .. " > bundles", e)
+	local P = ns.Pipes
+	OA.Walk(P and P.Phrase and P.Phrase(tostring(e.name), "bundles") or (tostring(e.name) .. " > bundles"), e)
 end
 
 local function Tooltip(e, t)
@@ -197,7 +198,21 @@ OA.AddSetup(function()
 			return out
 		end,
 	})
-	if ns.Pipes then ns.Pipes.LABELS.bundles = "bundles" end
+	local P = ns.Pipes
+	if P and not P.SIMPLE.bundles then
+		P.LABELS.bundles = "bundles"
+		-- (Simple mode's words for it, as Attunements.lua's "steps for": said and read)
+		P.SIMPLE.bundles = "what fills %s"
+		P.SIMPLE_LABEL.bundles = L["What fills %s"]
+		P.SIMPLE_NONE.bundles = L["No Waylaid Crate is named %s"]
+		for _, ph in ipairs({ { "^what fills (.+)$", "bundles" }, { "^bundles for (.+)$", "bundles" }, { "^(.+) bundles$", "bundles" } }) do
+			table.insert(P.PHRASES, 1, ph)
+			local f = ph[1]:match("^%^(%a[%a']*)")
+			if f then P.FIRST[f] = true end
+			local l = ph[1]:match("(%a+)%$$")
+			if l then P.LAST[l] = true end
+		end
+	end
 end)
 OA.AddStatus(function()
 	local c = CR.Crates()

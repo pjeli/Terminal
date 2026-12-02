@@ -127,6 +127,15 @@ ns.Biome.Reset()
 Case("biome: first question", function() UI:Open("what biome is area 12") end)
 Case("biome: part of a name", function() UI:Open("what biome is area 1") end)
 Case("bonus:here", function() UI:Open("@perfitem bonus:here") end)
+-- (1.10.8) the lockboxes at your Lockpicking (every box named), and the quest items you no longer need (Simple mode)
+do
+	local byName = C_Item.GetItemNameByID
+	C_Item.GetItemNameByID = function(id) return "Box " .. id end
+	_G.C_SkillInfo = { GetSkillLineInfoByID = function() return { rank = 140, modifier = 0, maxRank = 300 } end }
+	Case("lockboxes i can open", function() UI:Open("lockboxes i can open") end, true)
+	C_Item.GetItemNameByID = byName
+end
+Case("quest items no longer needed", function() UI:Open("quest items i no longer need") end, true)
 return out
 """
 

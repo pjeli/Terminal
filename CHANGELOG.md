@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.8 (in testing)
+
+**Pass over 1.10.x: Simple mode's words** (bug, consistency and quality pass, the player's ask)
+- In Simple mode, Enter on a lockbox you don't carry wrote "Steel Lockbox > sources" into the prompt, and Enter on a
+  Waylaid Crate "<crate> > bundles": Advanced syntax. They write "where to get Steel Lockbox" and "what fills <crate>"
+  now, as the recipes' "where to learn" does; "what fills <crate>", "bundles for <crate>" and "<crate> bundles" are
+  read as the chain, and the footer says "What fills <crate>".
+- "Why is this here?" and `.explain` name the new lists ("lockboxes", "Ley Lines and Convergences", "Waylaid Crates",
+  "minimap buttons", not "one of waylaid crate") and the new filters (openable, carried, fillable, no longer needed,
+  still needed) in your language. "where is" takes a Ley Line's spot.
+- The speed check measures "lockboxes i can open" and "quest items i no longer need".
+
 ## 1.10.7 (in testing)
 
 **`@skyborne` is `@leyline` now** (the player: "more direct and correct")
