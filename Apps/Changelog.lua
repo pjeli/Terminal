@@ -14,6 +14,12 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.10.1", when = "in testing",
+		items = {
+			"Lockboxes: \"lockboxes i can open\", \"lockpicking skill ups\", \"my lockboxes\" (@lockbox): every box Pick Lock opens, the skill it needs and its colour at yours; Shift+Enter picks the lock of one you carry.",
+		},
+	},
+	{
 		v = "1.10.0", when = "released November 2026",
 		items = {
 			"Ask \"what biome am i in\" or \"what biome is duskwood\" (any zone, subzone or dungeon): its area types, from the game's own lists; a dungeon and the building outside it named alike are told apart.",
@@ -42,19 +48,6 @@ CL.LOG = {
 			"After an update the empty prompt says what's new: Enter on it opens the changelog.",
 			"A \"Keep your session\" checkbox in the options panel; Ctrl+Space (or another chord bound to Terminal) no longer types its space.",
 			"Fixed: a \"Warband bank\" at 0c in your gold with Baganator; and the fixes of a release review.",
-		},
-	},
-	{
-		v = "1.7.0", when = "released November 2026",
-		items = {
-			"A new look: icons drawn like the bags', framed in their item's quality colour; the Forever theme's names parchment-white, the letters you typed gold.",
-			"A quieter kind column: a dot of each kind's colour, and no column at all when you asked for one kind; the classic frame has the game's stone grain and a shade.",
-			"Recipes: a recipe you don't know and its \"where to learn\" say the same (the Merchant's Favor and its vendor, a trainer, the recipe item), and it's drawn in the colour is:orange... judge it by.",
-			"Quests: \"can i take\", is:cantake, \"quests near me\", the zones' counts and \"quest upgrades\" judge a quest by the same rules.",
-			"\"train the next rank\" and the prompt's examples agree, and send you to a trainer who can teach the rank (\"nearest expert tailoring trainer\").",
-			"!t answers ignore your own Filter and Sort picks, and \"my level\" is the asker's.",
-			"\"<faction> > rewards\" lists AtlasLoot's rewards too; factions not in WoW Forever yet have none listed, and a reward's vendor is one of yours, the nearest.",
-			"Smaller fixes: is:upgrade over @loot, no boss's drop chance on a trash row, \"skinner\" finds trainers of your side, a quest's giver of your side, pet food vendors, places in Simple mode.",
 		},
 	},
 }

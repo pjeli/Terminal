@@ -183,6 +183,19 @@ row in `AreaTable` at this build (the script's comments count them): the game ha
 tell when you're in one. Forever Codex's biome page (forever-codex.com/gear/biomes, from build 1.60.1.70245) lists the
 same zones: its counts of named and unnamed areas per type were compared and agree; nothing was taken from it.
 
+## Lockboxes
+
+`LB.BOXES`, `LB.SKILL_LINE` and `LB.PICK_LOCK` in `Providers/Lockboxes.lua`, from `gen_data.py locks` (1.10.1), for
+`@lockbox` and "lockboxes i can open". Only ids and skills are carried: the boxes' names are the game's.
+
+| What | Source |
+|---|---|
+| The lock Pick Lock opens | DB2 `LockType` (1.60.1.70532): the one whose `CursorName` is `PickLock` (1, "Pick Lock") |
+| Pick Lock, and its skill | DB2 `SpellEffect`: the spell whose Open Lock effect (33) names that lock type (1804); DB2 `SkillLineAbility`: the skill line teaching it (633, `SkillLine` "Lockpicking"). The script stops unless there is exactly one of each. |
+| The items, and the skill each needs | DB2 `ItemSparse`: `LockID`; DB2 `Lock`: the `Skill_N` of the slot whose `Type_N` is 2 (a lock type) and `_Index_N` that lock type. Items named "Deprecated...", "Test...", "[DNT]..." and locks past 300 (no character reaches them: Rogue's Diary's 5000) are left out. |
+| Your Lockpicking | the game, live: `C_SkillInfo.GetSkillLineInfoByID(633)` (its rank, and with gear's bonus) |
+| The colour of a lock at your skill | CMaNGOS (mangos-classic) `Player::UpdateGatherSkill`: Lockpicking is a gathering skill, its chance of a point `SkillGainChance(skill, lock + 100, lock + 50, lock + 25)`: orange below the lock's skill +25 (every time), yellow to +50 (often), green to +100 (seldom), grey after; a lock needing 1 counts as 5. The chances themselves are the server's settings: Terminal says only the colours. |
+
 ## Not used
 
 - Wowhead: its robots.txt doesn't allow automated reading, and it has no public interface.

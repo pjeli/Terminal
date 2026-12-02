@@ -99,6 +99,7 @@ local function ColourNow(e)
 end
 local function DiffIs(which) return function(e) return Difficulty(e) ~= nil and ColourNow(e) == which end end
 local function SkillUp(e)
+	if e.kind == "lockbox" then local c = rawget(e, "colourNow") return c == "orange" or c == "yellow" end
 	if not Difficulty(e) then return false end
 	local c = ColourNow(e)
 	return c == "orange" or c == "yellow"
@@ -458,12 +459,20 @@ local function DiffOrQuest(which)
 	local recipe = DiffIs(which)
 	return function(e)
 		if e.kind == "quests" then return e.diffName == which end
+		if e.kind == "lockbox" then return rawget(e, "colourNow") == which end -- (its colour at your Lockpicking: Lockboxes.lua)
 		return recipe(e)
 	end
 end
 IS.skillup, IS.orange, IS.yellow = SkillUp, DiffOrQuest("orange"), DiffOrQuest("yellow")
 IS.green = DiffOrQuest("green")
-IS.red = function(e) return e.kind == "quests" and e.diffName == "red" end
+IS.red = function(e)
+	if e.kind == "lockbox" then return rawget(e, "colourNow") == "red" end -- (a lock too hard for you yet)
+	return e.kind == "quests" and e.diffName == "red"
+end
+-- a lockbox your Lockpicking opens now, one you carry (Lockboxes.lua, 1.10.1)
+IS.openable = function(e) return e.kind == "lockbox" and rawget(e, "openable") == true end
+IS.carried = function(e) return e.kind == "lockbox" and rawget(e, "carried") == true end
+IS.pickable, IS.canopen = IS.openable, IS.openable
 -- quests the tracker shows (the game's, or Questie's), and those where you are (QuestTrack.lua)
 IS.tracked = function(e) return e.kind == "quests" and ns.QuestTrack ~= nil and ns.QuestTrack.Tracked(e.questID) end
 IS.untracked = function(e) return e.kind == "quests" and ns.QuestTrack ~= nil and not ns.QuestTrack.Tracked(e.questID) end
@@ -473,6 +482,7 @@ local RecipeGrey = DiffIs("grey")
 -- grey: a recipe the window shows grey, or a quest the quest log shows grey for your level (Quests.lua's `grey`)
 IS.grey = function(e)
 	if e.kind == "quests" then return e.grey == true end
+	if e.kind == "lockbox" then return rawget(e, "colourNow") == "grey" end
 	return RecipeGrey(e)
 end
 -- quests in a zone you've left behind (its levels, as the world map says them, top out below yours), and the ones to
@@ -704,7 +714,7 @@ F.VALUES = {
 		"cod", "expiring", "unread", "returned", "auction", "money", "sent", "incoming", "dead", "tank", "healer", "dps", "far", "inrange", "unbuffed",
 		"shareable", "together", "raid", "dungeon", "key", "class", "broken", "damaged", "holiday", "invite", "today", "guild",
 		"sold", "listed", "mine", "death", "taken", "dealt", "ability", "reward", "canbuy", "tameable", "elite", "rare", "rareelite", "boss",
-		"daily", "repeatable" },
+		"daily", "repeatable", "openable", "carried" },
 	-- (and the consumables Group.lua's missing: takes: 0.49.2, review)
 	missing = { "fortitude", "intellect", "wild", "spirit", "shadow", "blessing", "consumables", "food", "elixir" },
 	when = { "today", "tomorrow", "week", "weekend", "nextweek", "month", "nextmonth" },
@@ -739,7 +749,7 @@ local MADE = { "items", "gear", "consumables", "mats", "loot", "lootlog", "store
 local OWN = { "items", "gear", "consumables", "mats" } -- (stacks of yours: bound or not)
 local HELD = { "items", "gear", "stored", "bank", "shared" } -- (copies of yours or your friends': enchanted or not)
 local RECIPES = { "recipes", "professions" } -- (@profession is:skillup searches the recipes too)
-local RECIPE_QUEST = { "recipes", "professions", "quests" } -- (is:orange: a quest's colour too)
+local RECIPE_QUEST = { "recipes", "professions", "quests", "lockbox" } -- (is:orange: a quest's colour too, a lockbox's)
 -- (done / todo: turned in or not, by the game's record: Questie's quests and achievements; a quest in your log is never
 -- done, so the quest log isn't offered them. Its own: complete (ready to turn in), grey, leftbehind, drop)
 local QUESTS = { "questie", "achievements", "attune", "book" }
@@ -754,12 +764,12 @@ F.APPLIES = {
 		usable = ITEMS, equippable = ITEMS, upgrade = UPGRADES, quest = MADE, soulbound = OWN, boe = MADE,
 		enchanted = HELD, unenchanted = HELD, petfood = ITEMS,
 		online = PEOPLE, offline = PEOPLE,
-		craftable = RECIPES, skillup = RECIPES, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
-		red = { "quests" }, tracked = { "quests" }, untracked = { "quests" }, here = { "quests" },
+		craftable = RECIPES, skillup = { "recipes", "professions", "lockbox" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
+		red = { "quests", "lockbox" }, openable = { "lockbox" }, carried = { "lockbox" }, tracked = { "quests" }, untracked = { "quests" }, here = { "quests" },
 		elite = { "npc" }, rare = { "npc" }, rareelite = { "npc" }, boss = { "npc" }, worldboss = { "npc" },
 		daily = { "questie", "quests" }, repeatable = { "questie", "quests" },
 		foryou = { "questie", "quests" }, cantake = { "questie", "quests" }, itemstart = { "questie" }, started = { "achievements", "quests" },
-		grey = { "recipes", "professions", "quests" }, leftbehind = { "quests" }, drop = { "quests" },
+		grey = { "recipes", "professions", "quests", "lockbox" }, leftbehind = { "quests" }, drop = { "quests" },
 		passive = { "spells" }, unplaced = { "spells" }, known = { "spells", "classspells" }, ability = { "spells" }, tameable = { "npc" }, tamable = { "npc" }, reward = { "reputation" }, rewards = { "reputation" },
 		canbuy = { "reputation" }, buyable = { "reputation" }, capped = { "currency" },
 		vendor = NPC, trainer = NPC, classtrainer = NPC, proftrainer = NPC, innkeeper = NPC, banker = NPC, repair = NPC,
@@ -791,10 +801,10 @@ F.APPLIES = {
 		name = { "items", "spells", "classspells", "talents", "quests", "recipes" }, level = { "quests", "classspells", "recipes" },
 		damage = { "combatlog" }, line = { "attune" }, owner = { "shared" }, standing = { "reputation" }, progress = { "achievements", "quests" },
 		grey = { "quests" },
-		cantake = { "questie", "quests" }, need = { "missing", "recipes" },
+		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" },
 		-- (sort:list: the lists that keep an order of their own)
 		list = { "quests", "spells", "history", "buyback", "lootlog", "combatlog", "lockouts", "auctions", "calendar", "groupquests",
-			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored" } },
+			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox" } },
 	near = { ["*"] = SPOTS },
 	fish = { ["*"] = { "maps" } },
 	cast = { ["*"] = { "spells", "classspells" } }, cost = { ["*"] = { "spells", "classspells" } },
@@ -899,6 +909,7 @@ F.HELP = {
 	{ "sells:linen_cloth", L["@npc: Questie vendors selling an item (its name, part of it, or its id; nothing for an unknown item)"] },
 	{ "reward:outlaw_sabre", L["@questie, @quest: the quests whose reward is that item (its name, part of it, or a close spelling); reward:bag, reward:quiver, reward:ammo_pouch: any one"] },
 	{ "is:drop", L["quests to drop: grey (the quest log shows it grey) or leftbehind (in a zone you've outlevelled), not complete; >>> drop drops every quest listed, Terminal asks first"] },
+	{ "is:openable", L["lockboxes (@lockbox): openable (your Lockpicking opens it now), carried (you carry one); skillup, orange yellow green grey red: their colour at your skill; sort:need: the least skill first"] },
 	{ "is:todo", L["quests: done todo complete (ready = complete) grey leftbehind drop; achievements: done todo; items: usable equippable quest soulbound boe enchanted unenchanted; recipes: craftable skillup (orange or yellow) orange yellow green grey; mounts, pets, toys: favorite; items, loot: favorite (starred in DungeonJournal)"] },
 	{ "is:ready", L["spells: ready (off cooldown) passive unplaced (not on any bar or key); currencies: capped; NPCs: vendor trainer classtrainer proftrainer flightmaster innkeeper banker repair..."] },
 	{ "is:known", L["@spell: only your spellbook (without it, the spells you don't know yet are listed too, any class's)"] },

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.10.1 (in testing)
+
+**Lockboxes and Lockpicking** (`@lockbox`; the player's pick from the addon survey)
+- Every item Pick Lock opens (lockboxes, junkboxes, the locked chests fished up: 24), each with the Lockpicking it
+  needs, drawn in its colour at your skill: red (too hard yet), orange (a skill point every time), yellow (often),
+  green (seldom), grey (never). The rows say how many you carry; the tooltip, your bank's and your alts' too.
+- Enter shows one you carry in your bags, else where to get it (its sources). Shift+Enter picks the lock of one you
+  carry (the game's press: Pick Lock cast on it), or opens it once it's unlocked; it says why when it can't.
+- "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking"; `is:openable`, `is:carried`,
+  `is:skillup`, `is:orange`...`is:red`, `sort:need` (the least skill first). In Simple mode's Crafting.
+- Where it comes from: the client's tables (ItemSparse's locks, Lock's skills, LockType, SpellEffect, SkillLineAbility
+  at 1.60.1.70532), written by `tests/gen_data.py locks`; your rank from the game; the colours by the classic
+  gathering rule (CMaNGOS `Player::UpdateGatherSkill`: the lock's skill +25, +50, +100). New file
+  `Providers/Lockboxes.lua`: a game restart.
+
 ## 1.10.0
 
 Terminal 1.10: ask what biome you're in, or what biome any zone, subzone or dungeon is, from the game's own lists of

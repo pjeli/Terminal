@@ -69,7 +69,7 @@ E.CATEGORIES = {
 	{ id = "stored", label = L["Bank & alts"], kinds = { "stored", "shared" }, icon = "Interface\\Icons\\INV_Misc_Bag_10", was = { "alts" } },
 	{ id = "quests", label = L["Quests"], kinds = { "quests", "questie", "attune", "book" }, icon = "Interface\\GossipFrame\\AvailableQuestIcon" },
 	{ id = "spells", label = L["Spells"], kinds = { "spells", "talents", "training", "classspells" }, icon = "Interface\\Icons\\Spell_Holy_MagicalSentry" },
-	{ id = "crafting", label = L["Crafting"], kinds = { "professions", "recipes", "camp", "enchant" }, icon = "Interface\\Icons\\Trade_BlackSmithing" },
+	{ id = "crafting", label = L["Crafting"], kinds = { "professions", "recipes", "camp", "enchant", "lockbox" }, icon = "Interface\\Icons\\Trade_BlackSmithing" },
 	{ id = "npcs", label = L["NPCs"], kinds = { "npc" }, icon = "Interface\\Icons\\INV_Misc_Head_Human_01" },
 	{ id = "places", label = L["Places"], kinds = { "maps", "dungeon", "raid", "flight", "corpse", "transport" }, icon = "Interface\\Icons\\INV_Misc_Map_01" },
 	{ id = "loot", label = L["Loot"], kinds = { "loot" }, -- (was "Dungeon loot": quests', crafted, reputation gear too since 1.0.25)
@@ -311,6 +311,11 @@ E.VERBS = {
 	professions = { L["open"], L["link in chat"] }, recipes = { L["show recipe"], L["link in chat"] },
 	addons = AddonVerbs,
 	camp = { L["show recipe"], L["make / use"] },
+	-- (Lockboxes.lua: one you carry shown in your bags, else where to get it; Shift+Enter picks its lock, or opens it)
+	lockbox = function(e)
+		local enter = rawget(e, "carried") and L["show in bags"] or L["where to get it"]
+		return enter, rawget(e, "carried") and L["pick the lock / open"] or nil
+	end,
 	slash = { L["run"], L["put in the chat box"] }, emote = { L["do it"], L["put in the chat box"] },
 	cmd = { L["run"] }, advanced = { L["switch to Advanced mode"] }, send = { L["send"] },
 	equipmentset = { L["equip"], L["show in manager"] },

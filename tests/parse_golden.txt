@@ -1688,7 +1688,7 @@ tokens: -
 filter: soft type:elixir  sig=~elixir  word=elixir
 filter: hard -stat:intellect  sig=-intellect
 sort: -
-kinds: camp enchant professions recipes
+kinds: camp enchant lockbox professions recipes
 action: -
 place: -
 send: -
@@ -5283,7 +5283,7 @@ explain: "Everything matching a, then: mats "
 question: -
 tokens: x
 sort: -
-kinds: addonoptions addons camp corpse cvars dungeon enchant flight gameoptions keybinds maps panels professions raid recipes terminal
+kinds: addonoptions addons camp corpse cvars dungeon enchant flight gameoptions keybinds lockbox maps panels professions raid recipes terminal
 action: -
 place: -
 send: -

@@ -1,0 +1,131 @@
+-- @lockbox (1.10.1, the player's pick from the 2026-12-01 addon survey): the items Pick Lock opens, from the client's
+-- tables (tests/gen_data.py locks), each drawn in its colour at your Lockpicking (CMaNGOS' gathering rule), how many you
+-- have, Enter showing it in your bags, Shift+Enter picking its lock (or opening it); is:openable, is:carried, is:skillup;
+-- "lockboxes i can open", "lockpicking skill ups", "my lockboxes" (Providers/Lockboxes.lua).
+local T = ...
+local ns, check = T.ns, T.check
+local LB, F, L = ns.Lockboxes, ns.Filters, ns.L
+
+io.write("[lockbox: the items Pick Lock opens, at your Lockpicking]\n")
+
+do -- the data: from the client's tables, by the skill needed
+	local n, sorted, last = 0, true, 0
+	local boxes = LB.BOXES
+	for i = 1, #boxes - 1, 2 do
+		n = n + 1
+		if boxes[i + 1] < last then sorted = false end
+		last = boxes[i + 1]
+	end
+	check(LB.SKILL_LINE == 633 and LB.PICK_LOCK == 1804 and n >= 20 and sorted and last <= 300,
+		"Lockpicking's skill line, Pick Lock, the boxes by skill (none past 300): " .. n)
+end
+
+do -- the colours: the gathering skills' rule (CMaNGOS Player::UpdateGatherSkill)
+	local C = LB.Colour
+	check(C(125, 100, 100) == "red" and C(125, 120, 130) == "orange", "below the lock: red; gear's bonus opens it (the rank still counts skill-ups)")
+	check(C(125, 125, 125) == "orange" and C(125, 149, 149) == "orange" and C(125, 150, 150) == "yellow"
+		and C(125, 174, 174) == "yellow" and C(125, 175, 175) == "green" and C(125, 224, 224) == "green" and C(125, 225, 225) == "grey",
+		"orange to +25, yellow to +50, green to +100, then grey")
+	check(C(1, 29, 29) == "orange" and C(1, 30, 30) == "yellow" and C(1, 104, 104) == "green" and C(1, 105, 105) == "grey",
+		"a lock needing 1 counts as 5 (\"should stop at 105 not 101\")")
+	check(C(125, nil, nil) == nil, "no Lockpicking: no colour")
+end
+
+-- the game as the tests have it: three boxes named, one carried (two in bag 0 slot 3, one more in the bank), Lockpicking 140
+local NAMES = { [4632] = "Ornate Bronze Lockbox", [4633] = "Heavy Bronze Lockbox", [4634] = "Iron Lockbox",
+	[4636] = "Strong Iron Lockbox", [4637] = "Steel Lockbox" }
+local was = { name = C_Item.GetItemNameByID, count = C_Item.GetItemCount, skill = rawget(_G, "C_SkillInfo"), known = rawget(_G, "IsPlayerSpell"),
+	locs = ns.Bags.Locations, tip = rawget(_G, "C_TooltipInfo"), spell = ns.SpellName, combat = _G.InCombatLockdown, print = ns.Print }
+local skill = { rank = 140, modifier = 0, maxRank = 300 }
+local locked = true
+C_Item.GetItemNameByID = function(id) return NAMES[id] end
+C_Item.GetItemCount = function(id, bank) if id == 4634 then return bank and 3 or 2 end return 0 end
+_G.C_SkillInfo = { GetSkillLineInfoByID = function(id) if id == 633 and skill then return skill end end }
+_G.IsPlayerSpell = function(id) return id == 1804 end
+ns.Bags.Locations = function(id) if id == 4634 then return { { 0, 3 } } end return {} end
+_G.C_TooltipInfo = { GetBagItem = function() return { lines = { { leftText = "Iron Lockbox" }, { leftText = locked and "Locked" or "Unique" } } } end }
+ns.SpellName = function(id) return id == 1804 and "Pick Lock" or nil end
+local said = {}
+ns.Print = function(_, m) said[#said + 1] = m end
+
+local function Rows()
+	ns:Changed("lockbox")
+	local out = {}
+	for _, e in ipairs(ns:GetEntries(ns.providers.lockbox)) do out[e.itemID] = e end
+	return out
+end
+
+do -- the rows
+	local r = Rows()
+	local iron, heavy, strong, steel = r[4634], r[4633], r[4636], r[4637]
+	check(iron and heavy and strong and steel and r[4632] and not r[16882], "the boxes the game names (the rest wait for their names)")
+	check(heavy.colourNow == "grey" and iron.colourNow == "green" and strong.colourNow == "orange" and steel.colourNow == "red",
+		"at Lockpicking 140: Heavy Bronze (25) grey, Iron (70) green, Strong Iron (125) orange, Steel (175) red: "
+		.. tostring(heavy.colourNow) .. tostring(iron.colourNow) .. tostring(strong.colourNow) .. tostring(steel.colourNow))
+	check(iron.color == LB.HEX.green and iron.need == 70 and iron.carried and iron.have == 3 and iron.detail:find("x2", 1, true),
+		"drawn in its colour, the skill it needs, carried: " .. tostring(iron.detail))
+	check(steel.detail:find(L["needs %d more"]:format(35), 1, true) and not steel.openable and strong.openable, "too hard: how much more it needs: " .. steel.detail)
+	local function Pass(word)
+		local f = F.Parse(word)
+		local out = {}
+		for _, id in ipairs({ 4632, 4633, 4634, 4636, 4637 }) do if f and F.Pass(r[id], { f }) then out[#out + 1] = id end end
+		return table.concat(out, ",")
+	end
+	check(Pass("is:openable") == "4632,4633,4634,4636" and Pass("is:carried") == "4634" and Pass("is:skillup") == "4636"
+		and Pass("is:red") == "4637" and Pass("is:grey") == "4632,4633" and Pass("is:orange") == "4636",
+		"is:openable, is:carried, is:skillup, is:red, is:grey, is:orange: " .. Pass("is:openable") .. " / " .. Pass("is:skillup"))
+	local tip = { lines = {} }
+	function tip:AddLine(s) self.lines[#self.lines + 1] = s end
+	iron.tipMore(iron, tip)
+	local text = table.concat(tip.lines, "\n")
+	check(text:find(L["Lockpicking %d to open"]:format(70), 1, true) and text:find(L["Your Lockpicking: %d"]:format(140), 1, true)
+		and text:find(L["a skill point seldom"], 1, true) and text:find(L["%d in your bank"]:format(1), 1, true),
+		"its tooltip: the skill, yours, the chance of a point, where yours are: " .. text)
+	local enter, shift = ns.Easy.Verbs(iron)
+	local enter2, shift2 = ns.Easy.Verbs(steel)
+	check(enter == L["show in bags"] and shift == L["pick the lock / open"] and enter2 == L["where to get it"] and shift2 == nil,
+		"verbs: carried, shown in bags and picked; not carried, where to get it: " .. tostring(enter) .. " / " .. tostring(enter2))
+end
+
+do -- Shift+Enter: the game's press
+	local r = Rows()
+	check(LB.Macro(r[4634]) == "/cast Pick Lock\n/use 0 3", "locked, Pick Lock known, skill enough: cast on its slot: " .. tostring(LB.Macro(r[4634])))
+	locked = false
+	check(LB.Macro(r[4634]) == "/use 0 3", "unlocked: opened")
+	locked = true
+	check(LB.Macro(r[4637]) == nil, "one you don't carry: nothing pressed")
+	_G.IsPlayerSpell = function() return false end
+	check(LB.Macro(r[4634]) == nil, "no Pick Lock: nothing pressed")
+	r[4634].secondary(r[4634])
+	check(said[#said] == L["You don't know Pick Lock (rogues learn it)."], "and why said: " .. tostring(said[#said]))
+	_G.IsPlayerSpell = function(id) return id == 1804 end
+	skill.rank = 60
+	r = Rows()
+	check(LB.Macro(r[4634]) == nil and r[4634].colourNow == "red", "the lock too hard: nothing pressed")
+	r[4634].secondary(r[4634])
+	check(said[#said] == L["%s needs Lockpicking %d (yours: %d)."]:format("Iron Lockbox", 70, 60), "and why: " .. tostring(said[#said]))
+	skill.rank = 140
+end
+
+do -- the questions
+	local Q = function(s) return LB.Question(s) end
+	check(LB.Line(Q("lockboxes i can open")) == "@lockbox is:openable sort:need ", "lockboxes i can open: " .. tostring(LB.Line(Q("lockboxes i can open"))))
+	check(LB.Line(Q("lockpicking skill ups")) == "@lockbox is:skillup sort:need ", "lockpicking skill ups")
+	check(LB.Line(Q("my lockboxes")) == "@lockbox is:carried sort:need ", "my lockboxes")
+	check(LB.Line(Q("lockpicking")) == "@lockbox sort:need ", "lockpicking alone: every box")
+	check(LB.Line(Q("heavy bronze lockbox lockpicking")) == "@lockbox heavy bronze sort:need ", "a box by name")
+	check(Q("what lock is on the door") == nil and Q("lockbox xyzzy") == nil and Q("pick up") == nil,
+		"not about lockboxes, or words naming none: not this question")
+	local r = Rows()
+	local rows = {}
+	for _, e in pairs(r) do rows[#rows + 1] = e end
+	check(LB.Footer({}, rows) == L["Your Lockpicking: %d"]:format(140) .. ns.DETAIL_SEP .. L["%d you can open"]:format(4), "the footer: " .. LB.Footer({}, rows))
+	skill = nil
+	check(LB.Footer({}, rows) == L["You have no Lockpicking (rogues pick locks)"] and LB.None({})[1].name == L["You have no Lockpicking (rogues pick locks)"],
+		"no Lockpicking: said")
+	check(LB.None({ mine = true })[1].name == L["You carry no lockbox"], "none carried: said")
+end
+
+C_Item.GetItemNameByID, C_Item.GetItemCount, ns.Bags.Locations, ns.SpellName, ns.Print = was.name, was.count, was.locs, was.spell, was.print
+_G.C_SkillInfo, _G.IsPlayerSpell, _G.C_TooltipInfo = was.skill, was.known, was.tip
+ns:Changed("lockbox")

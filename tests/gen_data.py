@@ -1,4 +1,4 @@
-"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|all] [--check]
+"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|all] [--check]
 
 Each table the addon carries about the world is written here from where it comes from (docs/DATA_SOURCES.md says which
 and why), never typed in by hand:
@@ -21,6 +21,10 @@ and why), never typed in by hand:
                                                                    Blizzard's SpellCastingRequirements, Spell, SpellName,
                                                                    AreaGroupMember, AreaTable (DB2): the areas each area
                                                                    type's bonuses work in
+  locks      Providers/Lockboxes.lua             LB.BOXES, LB.SKILL_LINE, LB.PICK_LOCK
+                                                                   Blizzard's ItemSparse, Lock, LockType, SpellEffect,
+                                                                   SkillLineAbility, SkillLine (DB2): the items Pick Lock
+                                                                   opens and the Lockpicking each needs
 
 Blizzard's tables come from wago.tools' DB2 exports of the client build below (WoW Forever: product "wowf"). What the
 addon decides itself stays in the Lua files and is read from there: which instances WoW Forever has (I.INSTANCES), the
@@ -611,8 +615,61 @@ def biomes(check):
     write(rel, old, block(old, "biomes", "".join(lines)), check)
     print(f"  {len(by_type)} area types, {len(areas)} named areas")
 
+# ----------------------------------------------------------------------------------------------------------------------
+# Lockboxes: the items Pick Lock opens (1.10.1)
+# ----------------------------------------------------------------------------------------------------------------------
+
+# (names the client keeps for items that were never handed out: left out)
+UNUSED_ITEM = re.compile(r"^(deprecated|test|\[|zzold|old )", re.I)
+
+def locks(check):
+    # LockType "PickLock" is the lock a rogue's Pick Lock opens; the spell is the one whose Open Lock effect (33) names
+    # that lock type, and its skill line (SkillLineAbility) is Lockpicking. An item's lock (ItemSparse.LockID) needs a
+    # skill of that type when one of the Lock's eight slots is type 2 (a lock type) with that index: its Skill.
+    kinds = [r for r in db2("LockType") if r["CursorName"] == "PickLock"]
+    if len(kinds) != 1:
+        raise SystemExit(f"LockType: {len(kinds)} with CursorName PickLock, not one")
+    kind = kinds[0]["ID"]
+    spells = sorted({int(r["SpellID"]) for r in db2("SpellEffect") if r["Effect"] == "33" and r["EffectMiscValue_0"] == kind})
+    taught = {}
+    for r in db2("SkillLineAbility"):
+        if int(r["Spell"]) in spells:
+            taught.setdefault(int(r["Spell"]), set()).add(int(r["SkillLine"]))
+    if len(taught) != 1 or len(next(iter(taught.values()))) != 1:
+        raise SystemExit(f"Pick Lock: the spells opening lock type {kind} are taught by {taught}, not one skill line")
+    pick, line = next(iter(taught.items()))
+    line = next(iter(line))
+    lines_by = {r["ID"]: r for r in db2("SkillLine")}
+    pick_name = {r["ID"]: r["Name_lang"] for r in db2("SpellName")}.get(str(pick), "?")
+    need = {}
+    for r in db2("Lock"):
+        for i in range(8):
+            if r[f"Type_{i}"] == "2" and r[f"_Index_{i}"] == kind:
+                need[r["ID"]] = int(r[f"Skill_{i}"])
+    boxes, left = [], []
+    for it in db2("ItemSparse"):
+        lid = it.get("LockID")
+        if lid in need:
+            name = it["Display_lang"]
+            # (a skill no character reaches, 300 being the most: a lock nobody picks)
+            if UNUSED_ITEM.match(name) or "[DNT]" in name or need[lid] > 300:
+                left.append(f"{it['ID']} {name} ({need[lid]})")
+                continue
+            boxes.append((need[lid], int(it["ID"])))
+    boxes.sort()
+    body = (f'-- {len(boxes)} items; LockType {kind} "{kinds[0]["Name_lang"]}", opened by spell {pick} "{pick_name}" of skill line '
+        f'{line} "{lines_by[str(line)]["DisplayName_lang"]}"\n')
+    body += f"LB.SKILL_LINE, LB.PICK_LOCK = {line}, {pick}\n"
+    body += "-- { item, Lockpicking needed }, in pairs, by the skill needed\n"
+    body += "LB.BOXES = {\n" + wrapped([n for b in boxes for n in (b[1], b[0])], "\t") + "}\n"
+    rel = "Providers/Lockboxes.lua"
+    old = read(rel)
+    write(rel, old, block(old, "locks", body), check)
+    print(f"  {len(boxes)} lockboxes; left out: {', '.join(left) or 'none'}")
+
 STEPS = {"flights": flights, "instances": instances, "fishing": fishing, "cookingfires": cookingfires, "music": music, "cvars": cvars,
-    "shorthand": shorthand, "legacy": legacy, "biomes": biomes}
+    "shorthand": shorthand, "legacy": legacy, "biomes": biomes,
+    "locks": locks}
 
 def main(args):
     check = "--check" in args
