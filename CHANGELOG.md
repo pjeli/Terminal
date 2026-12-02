@@ -1,178 +1,104 @@
 # Changelog
 
-## 1.10.13 (in testing)
+## 1.11.0
 
-**A resting mouse no longer picks a row** (a CurseForge report: with the pointer where the list opens, Enter often took
-the row that came up under it instead of the first)
-- The list opening or changing under a pointer that isn't moving leaves the selection alone; Enter takes the first row,
-  or the one you moved to with the keys.
-- Moving the mouse onto a row still selects it, as before; a small move on the row it already rests on does too.
+Terminal 1.11: lockboxes and Lockpicking, the quest items you no longer need, and "hide all minimap buttons"; with
+OneForAll, the Skyborne's Ley Lines and Elemental Convergences and the Waylaid Crates for the Merchant's Favor. The
+"try:" hints know them, for your character. A mouse resting where the list opens no longer picks a row. With the
+fixes of a review and a bug, quality, consistency and speed pass.
 
-## 1.10.12 (in testing)
+**Lockboxes and Lockpicking** (`@lockbox`)
+- Every item Pick Lock opens (lockboxes, junkboxes, the locked chests fished up: 24), each with the Lockpicking it
+  needs, drawn in its colour at your skill: red (too hard yet), orange (a skill point every time), yellow (often),
+  green (seldom), grey (never). The rows say how many you carry ("x2", "x2 · bank"); the tooltip, your bank's and your
+  alts' too.
+- Enter shows one you carry in your bags, else where to get it (Simple mode writes "where to get Steel Lockbox").
+  Shift+Enter picks the lock of one you carry (the game's press: Pick Lock cast on it), or opens it once it's
+  unlocked; it says why when it can't.
+- "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking"; `is:openable`, `is:carried`,
+  `is:skillup`, `is:orange`...`is:red`, `sort:need` (the least skill first). In Simple mode's Crafting. "where to
+  train lockpicking" is still where to learn it.
+- Your rank from the game's skill line, or the Skills list when that gives none. Where the boxes come from: the
+  client's tables (ItemSparse's locks, Lock's skills, LockType, SpellEffect, SkillLineAbility at 1.60.1.70532),
+  written by `tests/gen_data.py locks`; the colours by the classic gathering rule (CMaNGOS
+  `Player::UpdateGatherSkill`: the lock's skill +25, +50, +100). New file `Providers/Lockboxes.lua`.
 
-**The "try:" hints know the new things, for your character** (the player: "context bound (mostly) by what is
-valuable to the current player character")
-- A rogue: "lockboxes i can open (2 in your bags)" when you carry one your skill opens (offered more often), else
-  "lockpicking skill ups".
-- A Skyborne: "nearest leyline" (Alliance) or "nearest convergence" (Horde) out in the world, more often while your
-  blessing is off. With OneForAll: "crates i can fill" when your bags fill one (more often), else "cheapest crate for
-  favor" with prices.
-- "quest items i no longer need (3 items)" when you carry some, more often when your bags are nearly full; "hide all
-  minimap buttons (5 shown)" when four or more show; "gear with a bonus here" when you carry gear with an area bonus.
-- Anyone: "what biome am i in" (out in the world), "how do i send to party"; with their addons, in a city: "library
-  books i still need", "favor recipes i don't know", "my class sets", "am i undercut".
-- Advanced mode's hints the same, as its syntax (`@lockbox is:carried is:openable`, `@leyline sort:distance`,
-  `@crate is:fillable`, `@item @bank is:unneeded`, `@minimap`, `@item bonus:here`).
-
-## 1.10.11 (in testing)
-
-**Pass over 1.10.x: the smaller things** (bug, consistency and quality pass)
-- Kind colours: Ley Lines violet and Waylaid Crates peach, no longer close to the boats' and the lockboxes' beside
-  them in Places and Crafting; the consistency test checks those pairs.
-- Counts said one way: "x2 · bank" on a lockbox you keep in your bank, "x2" on a crate you hold, and "2 in your bags,
-  1 in your bank" in both tooltips.
-- "plan for 1000 favor": each crate's row is its own @crate row (Enter lists what fills it, its tooltip), and the
-  footer says the plan used OneForAll's planner and its prices (Terminal's are TSM's, then Auctionator's).
-- "my lockboxes i can open" with boxes you carry but can't open says so, not "You carry no lockbox".
-- A Ley Line's row no longer says its zone twice; the cheapest crates and the plan keep their order whatever an
-  earlier search left on the rows.
-- The empty prompt's examples include "hide all minimap buttons" and "quest items i no longer need".
-
-## 1.10.10 (in testing)
-
-**Pass over 1.10.x: quest items** (bug, consistency and quality pass)
-- One rule for "a quest item": `is:quest`'s, which now also counts an item that starts a quest. "my quest items"
-  listed fewer than "quest items i no longer need" could judge.
-- What was judged is kept until a quest is taken, turned in or dropped, or you level; it was thrown away on nearly
-  every quest or bag change. Whether an item is a quest item at all is kept for good.
-- An item the client hadn't loaded yet makes the search run again once it has (its quest binding read then).
-- `is:unneeded` and `is:needed` are offered on `@gear`, `@mats` and `@consumables` too, where they already worked.
-- The footer says "1 item" (not "1 items"), and no "0 items" beside the row saying there are none.
-
-## 1.10.9 (in testing)
-
-**Pass over 1.10.x: minimap buttons as the other lists** (bug, consistency and quality pass)
-- "hide all minimap buttons" is a search question now: `@minimap`, with "Hide all N minimap buttons" leading it, as
-  "quests to drop" has "Drop all N". That row is no longer one of the buttons (the bar counted, filtered and sorted
-  it), shows only when two or more would change, and the footer says when there's nothing to hide or show. Alt+`
-  writes `@minimap` (it wrote a command before).
-- Each button's state is coloured as the settings rows' on/off, its tooltip says what it is now, how hiding it lasts
-  ("kept by its addon's setting", or "until you reload") and Enter's key; "until you reload" only on a hidden button
-  no setting keeps hidden (a shown one said "for this session").
-- The buttons are found by the same walk as the addons' launchers (the minimap, its backdrop, its cluster); its kind
-  colour no longer close to the group quests'.
-
-## 1.10.8 (in testing)
-
-**Pass over 1.10.x: Simple mode's words** (bug, consistency and quality pass, the player's ask)
-- In Simple mode, Enter on a lockbox you don't carry wrote "Steel Lockbox > sources" into the prompt, and Enter on a
-  Waylaid Crate "<crate> > bundles": Advanced syntax. They write "where to get Steel Lockbox" and "what fills <crate>"
-  now, as the recipes' "where to learn" does; "what fills <crate>", "bundles for <crate>" and "<crate> bundles" are
-  read as the chain, and the footer says "What fills <crate>".
-- "Why is this here?" and `.explain` name the new lists ("lockboxes", "Ley Lines and Convergences", "Waylaid Crates",
-  "minimap buttons", not "one of waylaid crate") and the new filters (openable, carried, fillable, no longer needed,
-  still needed) in your language. "where is" takes a Ley Line's spot.
-- The speed check measures "lockboxes i can open" and "quest items i no longer need".
-
-## 1.10.7 (in testing)
-
-**`@skyborne` is `@leyline` now** (the player: "more direct and correct")
-- The Ley Lines and Elemental Convergences are `@leyline` (also `@leylines`, `@convergence`); `@skyborne` still reaches
-  them. The kind's name on the rows is your faction's spots: "Ley Line", or "Elemental Convergence" for the Horde.
-  "nearest leyline" writes `@leyline sort:distance` for Alt+`.
-
-## 1.10.6 (in testing)
-
-**Review of 1.10.1-1.10.5** (a second reader's pass over the five new features)
-- Quest items: a daily's or repeatable quest's item was "no longer needed" once the daily was done today (the game
-  counts it done until the reset); it's needed now. An item the client hadn't loaded yet was kept as "not a quest
-  item" until a quest changed; it's judged once it loads. Right after login, while Questie's data loads, the search
-  runs again instead of saying Questie is missing. "quest items i need" lists the needed ones; "quest items i no
-  longer need" and "do not need" are read (their "no", "not" were taken as the search's "not").
-- Minimap buttons: "show all" showed every hidden button of other addons too, ones their addon keeps hidden; it
-  shows only those Terminal hid. OneForAll's button with its button collector on is left to the collector.
-- Lockboxes: making the list read every alt's items once a box (24 times); the tooltip alone does now. Your
-  Lockpicking also comes from the Skills list when the game's skill line read gives none (and says what it gave in
-  `.debug log`). "where to train lockpicking" is where to learn it again, not the boxes.
-- Crates: "plan for N favor" counts the Shipping Label's first 50, as OneForAll's own calculator does, and keeps a
-  plan for 30 seconds instead of working it out on every keystroke; prices that came in later are read when the
-  list is over a minute old.
-- Simple mode: minimap, skyborne, lockpicking and crate(s) are no longer words that narrow a search to those lists
-  ("minimap zoom" finds the keybinding again). Skyborne spots in a zone with an apostrophe ("un'goro") are found.
-- The registry's examples now guard the crate and Skyborne questions too.
-
-## 1.10.5 (in testing)
-
-**Hide all minimap buttons** (the player: "go through each minimap button and hide them; preferably by their add-on
-options so they don't show up again")
-- "hide all minimap buttons" (or `.minimap hide`): every addon's button around the minimap hidden, each the way that
-  lasts. LibDBIcon's buttons (most addons': Questie, AtlasLoot, DBM, TSM...) by the addon's own saved setting the
-  library keeps with the button (what its "show minimap button" option sets), so they stay hidden after a reload;
-  OneForAll's by its own "hide the minimap button" setting; any other addon's named button for this session only,
-  and Terminal says which (their addon's options keep them hidden).
-- "show all minimap buttons" (`.minimap show`) brings them back, settings too; "minimap buttons" (`@minimap`) lists each,
-  shown or hidden, Enter turning one round; `.minimap list` in chat. The question's first row does it.
-- Blizzard's own minimap buttons (tracking, calendar, mail, zoom) and map pins are never touched. In Simple mode's
-  Settings. New file `Providers/MinimapButtons.lua`: a game restart.
-
-## 1.10.4 (in testing)
-
-**Quest items you no longer need** (the player's pick from the addon survey: "would be huge")
+**Quest items you no longer need** (with Questie's data: Questie or QuestieDB)
 - "quest items i no longer need", "useless quest items", "quest items to delete": the quest items in your bags (and
   your bank, with a bag addon that keeps it) whose every quest is done or one you can never take. "quest items i still
   need" lists the others; "my quest items" every one.
 - Each item is judged by every quest Questie ties it to (the quests needing it and the one it starts): done, not for
   your race, class or side, or shut for good (an exclusive quest done, the chain gone past it, past its level or
   reputation cap, its breadcrumb's quest done) means no longer needed; in your log, repeatable or daily, or still to
-  do keeps it. Only quest items are judged: Linen Cloth a quest once asked for never is. Without Questie's data
-  (Questie or QuestieDB) nothing is.
+  do keeps it. Only quest items are judged (`is:quest`'s rule, which now also counts an item that starts a quest):
+  Linen Cloth a quest once asked for never is.
 - The tooltip of a quest item you hold says which, with its quests: "No longer needed: Wanted: Hogger (done)".
-- `is:unneeded`, `is:needed` on `@item` and `@bank`. New file `Search/Questions/QuestItems.lua`: a game restart.
+- `is:unneeded`, `is:needed` on `@item`, `@gear`, `@mats`, `@consumables` and `@bank`. What's judged is kept until a
+  quest is taken, turned in or dropped, or you level. New file `Search/Questions/QuestItems.lua`.
 
-## 1.10.3 (in testing)
+**Skyborne Ley Lines and Elemental Convergences** (`@leyline`, with OneForAll)
+- Where the Skyborne draw their racial's power: the High Order (Alliance) read Ley Lines (Read Leyline: health and mana
+  regeneration, an hour near one), the Windshapers (Horde) feel Elemental Convergences (Skysight: movement speed, an
+  hour near one). Your faction's kind, by zone, named on the rows; both when the game doesn't say your faction.
+- Enter opens the map on the spot with its pin, Shift+Enter only pins it. The tooltip has the racial's own text (the
+  game's spell) and your blessing, if it's on you, with the minutes left.
+- "nearest leyline", "nearest convergence", "leylines in ashenvale", "where are the ley lines": the nearest first
+  (`@leyline sort:distance`; also `@leylines`, `@convergence`, `@skyborne`); the footer says whose they are and your
+  blessing, or that only the Skyborne can draw on them. In Simple mode's Places; "where is" takes a spot.
+- The spots are OneForAll's (its `SKYBORNE_SPOTS`: tr0tsky's "Skyborne Leyline & Convergence Marker", MIT, and the
+  spots Wowhead lists, with its own corrections), read while it's installed, never copied; `.integrations` counts
+  them. New file `Providers/Integrations/OneForAll/Skyborne.lua`.
 
-**Waylaid Crates for the Merchant's Favor** (`@crate`, with OneForAll; the player's pick from the addon survey)
+**Waylaid Crates for the Merchant's Favor** (`@crate`, with OneForAll)
 - Every crate: the Favor it gives, its tier and whether it's gathered or crafted, how many you hold, whether one of
   its bundles is already in your bags and bank ("you can fill it"), and the gold a Favor when the crate and its
   cheapest bundle are bought (Terminal's prices: TSM first, then Auctionator).
-- Enter lists what fills it (`> bundles`: each material, how many it takes, how many you have, its price, which is
-  cheapest or already enough); Shift+Enter puts its link in the chat box. The tooltip has the same, with your Favor.
+- Enter lists what fills it (`> bundles`, Simple mode's "what fills <crate>": each material, how many it takes, how
+  many you have, its price, which is cheapest or already enough); Shift+Enter puts its link in the chat box. The
+  tooltip has the same, with your Favor.
 - "waylaid crates", "crates i can fill" (`is:fillable`), "cheapest crate for favor" (by gold a Favor), "plan for 1000
-  favor" (OneForAll's own planner: the crates and bundles, what to buy, the cost, the Shipping Label's first 50; the
-  cheapest crates when its planner isn't there). In Simple mode's Crafting.
+  favor" (OneForAll's own planner and its prices: the crates and bundles, what to buy, the cost, the Shipping Label's
+  first 50; the cheapest crates when its planner isn't there). In Simple mode's Crafting.
 - The crates are OneForAll's (its `FAVOR_CRATES`: tiers, the Favor players report, the bundles as Wowhead's WoW
   Forever tooltips show them), read while it's installed, never copied; your Favor is the game's (currency 3402).
-  New file `Providers/Integrations/OneForAll/Crates.lua`: a game restart.
+  New file `Providers/Integrations/OneForAll/Crates.lua`.
 
-## 1.10.2 (in testing)
+**Hide all minimap buttons** (the player: "go through each minimap button and hide them; preferably by their add-on
+options so they don't show up again")
+- "hide all minimap buttons" (or `.minimap hide`): every addon's button around the minimap hidden, each the way that
+  lasts. LibDBIcon's buttons (most addons': Questie, AtlasLoot, DBM, TSM...) by the addon's own saved setting the
+  library keeps with the button, so they stay hidden after a reload; OneForAll's by its own setting (left to its
+  button collector when that's on); any other addon's named button until you reload, and Terminal says which.
+- "show all minimap buttons" (`.minimap show`) brings back the ones Terminal hid, settings too; "minimap buttons"
+  (`@minimap`) lists each, its state coloured as the settings rows', with "Hide all N minimap buttons" leading the
+  list when two or more would change; Enter turns one round. `.minimap list` in chat. In Simple mode's Settings.
+- Blizzard's own minimap buttons (tracking, calendar, mail, zoom) and map pins are never touched. New file
+  `Providers/MinimapButtons.lua`.
 
-**Skyborne Ley Lines and Elemental Convergences** (`@skyborne`, with OneForAll; the player's pick from the addon survey)
-- Where the Skyborne draw their racial's power: the High Order (Alliance) read Ley Lines (Read Leyline: health and mana
-  regeneration, an hour near one), the Windshapers (Horde) feel Elemental Convergences (Skysight: movement speed, an
-  hour near one). Your faction's kind, by zone; both when the game doesn't say your faction.
-- Enter opens the map on the spot with its pin, Shift+Enter only pins it. The tooltip has the racial's own text (the
-  game's spell) and your blessing, if it's on you, with the minutes left.
-- "nearest leyline", "nearest convergence", "leylines in ashenvale", "where are the ley lines", "skyborne spots": the
-  nearest first (`@skyborne sort:distance`); the footer says whose they are and your blessing, or that only the
-  Skyborne can draw on them. In Simple mode's Places.
-- The spots are OneForAll's (its `SKYBORNE_SPOTS`: tr0tsky's "Skyborne Leyline & Convergence Marker", MIT, and
-  the spots Wowhead lists, with its own corrections), read while it's installed, never copied; `.integrations`
-  counts them. New file `Providers/Integrations/OneForAll/Skyborne.lua`: a game restart.
+**The "try:" hints know the new things, for your character**
+- A rogue: "lockboxes i can open (2 in your bags)" when you carry one your skill opens (offered more often), else
+  "lockpicking skill ups". A Skyborne: "nearest leyline" (Alliance) or "nearest convergence" (Horde) out in the
+  world, more often while your blessing is off. With OneForAll: "crates i can fill" when your bags fill one, else
+  "cheapest crate for favor" with prices.
+- "quest items i no longer need (3 items)" when you carry some, more often when your bags are nearly full; "hide all
+  minimap buttons (5 shown)" when four or more show; "gear with a bonus here" when you carry gear with an area bonus.
+- Anyone: "what biome am i in" (out in the world), "how do i send to party"; with their addons, in a city: "library
+  books i still need", "favor recipes i don't know", "my class sets", "am i undercut". Advanced mode's hints the same,
+  as its syntax.
 
-## 1.10.1 (in testing)
-
-**Lockboxes and Lockpicking** (`@lockbox`; the player's pick from the addon survey)
-- Every item Pick Lock opens (lockboxes, junkboxes, the locked chests fished up: 24), each with the Lockpicking it
-  needs, drawn in its colour at your skill: red (too hard yet), orange (a skill point every time), yellow (often),
-  green (seldom), grey (never). The rows say how many you carry; the tooltip, your bank's and your alts' too.
-- Enter shows one you carry in your bags, else where to get it (its sources). Shift+Enter picks the lock of one you
-  carry (the game's press: Pick Lock cast on it), or opens it once it's unlocked; it says why when it can't.
-- "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking"; `is:openable`, `is:carried`,
-  `is:skillup`, `is:orange`...`is:red`, `sort:need` (the least skill first). In Simple mode's Crafting.
-- Where it comes from: the client's tables (ItemSparse's locks, Lock's skills, LockType, SpellEffect, SkillLineAbility
-  at 1.60.1.70532), written by `tests/gen_data.py locks`; your rank from the game; the colours by the classic
-  gathering rule (CMaNGOS `Player::UpdateGatherSkill`: the lock's skill +25, +50, +100). New file
-  `Providers/Lockboxes.lua`: a game restart.
+**Fixed**
+- A mouse resting where the list opens no longer picks a row (a CurseForge report: Enter often took the row that came
+  up under the pointer instead of the first). The list opening or changing under a pointer that isn't moving leaves
+  the selection alone; moving the mouse onto a row still selects it.
+- From the review and the pass over the new features: a daily's quest item was "no longer needed" once the daily was
+  done today; "show all minimap buttons" showed buttons other addons keep hidden; "quest items i need" and "do not
+  need" were read wrong; Simple mode wrote Advanced syntax on Enter for a lockbox or a crate; minimap, skyborne,
+  lockpicking and crate no longer narrow a search to those lists ("minimap zoom" finds the keybinding); counts are
+  said one way ("x2 · bank"); kind colours kept apart; footers say "1 item" and no "0 items".
+- `.explain` and "Why is this here?" name the new lists and filters; the speed check (`tests/perf.py`) measures
+  "lockboxes i can open" and "quest items i no longer need".
+- Translations: German, French, Spanish, Russian and Chinese for every new text (96.0%).
+- Five new files: restart the game after updating (a /reload isn't enough).
 
 ## 1.10.0
 
