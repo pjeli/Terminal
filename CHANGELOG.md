@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.10.3 (in testing)
+
+**Waylaid Crates for the Merchant's Favor** (`@crate`, with OneForAll; the player's pick from the addon survey)
+- Every crate: the Favor it gives, its tier and whether it's gathered or crafted, how many you hold, whether one of
+  its bundles is already in your bags and bank ("you can fill it"), and the gold a Favor when the crate and its
+  cheapest bundle are bought (Terminal's prices: TSM first, then Auctionator).
+- Enter lists what fills it (`> bundles`: each material, how many it takes, how many you have, its price, which is
+  cheapest or already enough); Shift+Enter puts its link in the chat box. The tooltip has the same, with your Favor.
+- "waylaid crates", "crates i can fill" (`is:fillable`), "cheapest crate for favor" (by gold a Favor), "plan for 1000
+  favor" (OneForAll's own planner: the crates and bundles, what to buy, the cost, the Shipping Label's first 50; the
+  cheapest crates when its planner isn't there). In Simple mode's Crafting.
+- The crates are OneForAll's (its `FAVOR_CRATES`: tiers, the Favor players report, the bundles as Wowhead's WoW
+  Forever tooltips show them), read while it's installed, never copied; your Favor is the game's (currency 3402).
+  New file `Providers/Integrations/OneForAll/Crates.lua`: a game restart.
+
 ## 1.10.2 (in testing)
 
 **Skyborne Ley Lines and Elemental Convergences** (`@skyborne`, with OneForAll; the player's pick from the addon survey)

@@ -90,6 +90,9 @@ Scan.ANSWERS = {
 	-- "argent dawn rewards", "what can i buy at honored", "my class sets", "pieces of battlegear of might": OneForAll's
 	-- armory, the item sets also AtlasLoot's (Providers/Integrations/OneForAll/Armory.lua; was before the auctions' "what can i buy")
 	Asks("Armory", { over = { "Auctions" }, custom = "a faction's rewards by standing, sets started first, a set's pieces" }),
+	-- "waylaid crates", "crates i can fill", "cheapest crate for favor", "plan for 1000 favor": OneForAll's Waylaid Crates
+	-- (Providers/Integrations/OneForAll/Crates.lua, 1.10.3)
+	Asks("Crates", { custom = "the cheapest by gold a Favor (AH prices of a crate and its cheapest bundle), and OneForAll's plan for an amount" }),
 	-- "favor recipes i don't know", "nearest boat", "zeppelin to orgrimmar", "zone exits": OneForAll's world (World.lua)
 	Asks("OneForAllWorld", { custom = "a boat or zeppelin by where it goes, roads of your map, Merchant's Favor recipes" }),
 	-- "nearest leyline", "leylines in ashenvale", "skyborne spots": OneForAll's Skyborne spots, your faction's kind
