@@ -125,7 +125,7 @@ ns:RegisterProvider("skills", {
 					detail = table.concat(parts, ns.DETAIL_SEP),
 					text = "skill " .. (l.group or "") .. " " .. (l.desc or ""),
 					tip = l.desc,
-					rankText = rank, group = l.group, desc = l.desc,
+					rankText = rank, group = l.group, desc = l.desc, rank = l.rank, bonus = l.bonus, maxRank = l.max, -- (Lockboxes.lua)
 					secure = SKILL_SECURE,
 					isOpen = SkillsOpen,
 					after = ShowSkill,

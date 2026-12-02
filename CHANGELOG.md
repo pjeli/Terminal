@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.10.6 (in testing)
+
+**Review of 1.10.1-1.10.5** (a second reader's pass over the five new features)
+- Quest items: a daily's or repeatable quest's item was "no longer needed" once the daily was done today (the game
+  counts it done until the reset); it's needed now. An item the client hadn't loaded yet was kept as "not a quest
+  item" until a quest changed; it's judged once it loads. Right after login, while Questie's data loads, the search
+  runs again instead of saying Questie is missing. "quest items i need" lists the needed ones; "quest items i no
+  longer need" and "do not need" are read (their "no", "not" were taken as the search's "not").
+- Minimap buttons: "show all" showed every hidden button of other addons too, ones their addon keeps hidden; it
+  shows only those Terminal hid. OneForAll's button with its button collector on is left to the collector.
+- Lockboxes: making the list read every alt's items once a box (24 times); the tooltip alone does now. Your
+  Lockpicking also comes from the Skills list when the game's skill line read gives none (and says what it gave in
+  `.debug log`). "where to train lockpicking" is where to learn it again, not the boxes.
+- Crates: "plan for N favor" counts the Shipping Label's first 50, as OneForAll's own calculator does, and keeps a
+  plan for 30 seconds instead of working it out on every keystroke; prices that came in later are read when the
+  list is over a minute old.
+- Simple mode: minimap, skyborne, lockpicking and crate(s) are no longer words that narrow a search to those lists
+  ("minimap zoom" finds the keybinding again). Skyborne spots in a zone with an apostrophe ("un'goro") are found.
+- The registry's examples now guard the crate and Skyborne questions too.
+
 ## 1.10.5 (in testing)
 
 **Hide all minimap buttons** (the player: "go through each minimap button and hide them; preferably by their add-on

@@ -51,15 +51,16 @@ do
 		AN.Said = function() return "Auctionator" end
 		AN.On = function() return true end
 		_G.C_CurrencyInfo = { GetCurrencyInfo = function(id) if id == 3402 then return { quantity = 1250 } end end }
-		local planned
+		local planned, planLabel
 		_G.OneForAll = {
 			FAVOR_CRATES = {
 				{ id = 248682, tier = 1, kind = "g", favor = 5, bundles = { { 2447, 20 }, { 765, 20 } } },
 				{ id = 248703, tier = 1, kind = "c", favor = 10, bundles = { { 2840, 20 }, { 3576, 20 } } },
 				{ id = "bad", favor = 1, bundles = { { 1, 1 } } },
 			},
-			FavorCalc = { Plan = function(want)
+			FavorCalc = { LabelOpen = function() return true end, Plan = function(want, opts)
 				planned = want
+				planLabel = opts and opts.label
 				return { favor = 1000, cost = 123456, short = false, label = true,
 					crates = { { crate = { id = 248703 }, bundle = { 2840, 20 }, n = 99, own = 0, cost = 990000, mats = 59400 } },
 					buy = { [2840] = { n = 1980, cost = 59400, max = 30 } } }
@@ -87,6 +88,7 @@ do
 
 		-- the questions
 		local Q = CR.Question
+		check(Q("waylaid crates") and Q("which crates can i fill") and Q("favor crates"), "the lines are read (not a nil question's line)")
 		check(CR.Line(Q("waylaid crates")) == "@crate sort:list ", "waylaid crates: " .. tostring(CR.Line(Q("waylaid crates"))))
 		check(CR.Line(Q("which crates can i fill")) == "@crate is:fillable sort:list ", "crates i can fill")
 		check(Q("favor recipes") == nil and Q("favor recipes i dont know") == nil, "\"favor recipes\": World.lua's, not this")
@@ -97,7 +99,12 @@ do
 		q = Q("plan for 1000 favor")
 		check(q and q.plan and q.amount == 1000, "plan for 1000 favor")
 		ans, note = CR.Answer(q)
-		check(planned == 1000 and ans[1].name == L["%d x %s"]:format(99, "Waylaid Crate: Apprentice Ingots") and Names(ans):find("Copper Bar", 1, true)
+		check(planLabel == true, "the Shipping Label still open: counted, as OneForAll's calculator does")
+		planned = nil
+		CR.Answer(q)
+		check(planned == nil, "the same plan asked again at once: kept, not worked out again")
+		CR.ForgetPlan()
+		check(true and ans[1].name == L["%d x %s"]:format(99, "Waylaid Crate: Apprentice Ingots") and Names(ans):find("Copper Bar", 1, true)
 			and note:find(L["with the Shipping Label's 50"], 1, true), "OneForAll's plan: the crates, then what to buy: " .. Names(ans) .. " / " .. note)
 		check(Q("plan for crates") and not Q("plan for crates").plan, "no amount: the list")
 		check(Q("crates for my bank alt") == nil, "words naming no crate: not this question")

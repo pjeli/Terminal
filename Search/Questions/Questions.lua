@@ -98,12 +98,12 @@ Scan.ANSWERS = {
 	Asks("Armory", { over = { "Auctions" }, custom = "a faction's rewards by standing, sets started first, a set's pieces" }),
 	-- "waylaid crates", "crates i can fill", "cheapest crate for favor", "plan for 1000 favor": OneForAll's Waylaid Crates
 	-- (Providers/Integrations/OneForAll/Crates.lua, 1.10.3)
-	Asks("Crates", { custom = "the cheapest by gold a Favor (AH prices of a crate and its cheapest bundle), and OneForAll's plan for an amount" }),
+	Asks("Crates", { examples = { "waylaid crates", "crates i can fill", "cheapest crate for favor", "plan for 1000 favor" }, custom = "the cheapest by gold a Favor (AH prices of a crate and its cheapest bundle), and OneForAll's plan for an amount" }),
 	-- "favor recipes i don't know", "nearest boat", "zeppelin to orgrimmar", "zone exits": OneForAll's world (World.lua)
 	Asks("OneForAllWorld", { custom = "a boat or zeppelin by where it goes, roads of your map, Merchant's Favor recipes" }),
 	-- "nearest leyline", "leylines in ashenvale", "skyborne spots": OneForAll's Skyborne spots, your faction's kind
 	-- (Providers/Integrations/OneForAll/Skyborne.lua, 1.10.2)
-	Asks("Skyborne"),
+	Asks("Skyborne", { examples = { "nearest leyline", "leylines in ashenvale", "skyborne spots" } }),
 	-- "what should i auction": your bag items worth more on the auction house, with TSM or Auctionator (AuctionValues.lua;
 	-- was before the auctions' question: "what can i sell on the ah" isn't about what you've posted)
 	Asks("AuctionatorQ", { over = { "Auctions" }, custom = "bags and bank together, your alts', everywhere: one row per item" }),

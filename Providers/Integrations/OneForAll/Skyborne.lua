@@ -131,7 +131,7 @@ function SK.Rows()
 				skyKind = s.kind, zone = zone, ui = s.ui, px = s.x, py = s.y, icon = k.icon,
 				tooltip = Tooltip, generic = false, pinName = name,
 				detail = (zone or "") .. SEP .. ("%.0f, %.0f"):format(s.x, s.y),
-				text = Lower(k.words .. " " .. L["skyborne"] .. " " .. k.label .. " " .. (zone or "")),
+				text = Lower(k.words .. " " .. L["skyborne"] .. " " .. k.label .. " " .. (zone or "") .. " " .. (zone or ""):gsub("'", "")),
 			}
 			if I.SpotXY then row.wcont, row.wx, row.wy = I.SpotXY(s.ui, { s.x, s.y }) end
 			out[#out + 1] = I.SpotRow(row)

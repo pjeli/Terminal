@@ -608,7 +608,7 @@ for w in ([[log q ui window frame panel token tokens set sets outfit outfits tre
 	languages proficiency map maps instance instances raid raids dungeon dungeons rested exp xp ah token who bnet ssh
 	shared stored syndicator bagnon terminal gmember allspells classabilities classspell classspells spellbook n mob
 	vendor ach achieve flight flights fp taxi corpse dura repaircost lockout raidinfo inbox letters
-	mybank ability abilities skill skills weaponskill]]):gmatch("%S+") do KIND_DENY[w] = true end
+	mybank ability abilities skill skills weaponskill minimap mmb skyborne ley lockpicking lockpick crate crates waylaid]]):gmatch("%S+") do KIND_DENY[w] = true end
 -- (your bags: your items in them)
 local KIND_FILTER = { bag = "in:bags", bags = "in:bags", inventory = "in:bags" }
 -- (words that are a list's and an ordinary word's, "gold map", "10 slot bag", "gear for next level": the list only as

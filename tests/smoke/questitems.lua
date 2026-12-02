@@ -21,6 +21,8 @@ local ITEMS = {
 	[6] = { related = { 105 } }, -- repeatable: needed
 	[8] = { class = 12 }, -- a quest item Questie ties to nothing: can't tell
 	[9] = { start = 100 }, -- starts a quest done: no longer needed
+	[10] = { related = { 106 } }, -- a daily done today: still needed (the game counts it done until the reset)
+	[11] = { related = { 100 }, class = 0, unloaded = true }, -- not loaded yet: not judged now, not kept as "no"
 }
 local NAMES = { [100] = "Wanted: Hogger", [101] = "The Collector", [104] = "Fang of the Raptor" }
 local fakeDB = {
@@ -34,16 +36,16 @@ local fakeDB = {
 }
 QD.DB = function() return fakeDB end
 QR.ForYou = function(q) return q ~= 101 end
-QR.Requires = function(q) if q == 105 then return { repeatable = true } end end
+QR.Requires = function(q) if q == 105 then return { repeatable = true } end if q == 106 then return { daily = true } end end
 QA.Reasons = function(q) if q == 104 then return { { what = "excl", ids = { 99 } } } end return {} end
-local done = { [100] = true }
+local done = { [100] = true, [106] = true }
 _G.C_QuestLog = setmetatable({ IsQuestFlaggedCompleted = function(q) return done[q] == true end,
 	GetLogIndexForQuestID = function(q) if q == 102 then return 3 end end }, { __index = was.log })
 C_Item.GetItemInfoInstant = function(id)
 	local it = ITEMS[id]
 	return id, "x", "y", "", 0, it and it.class or 12, 0
 end
-C_Item.GetItemInfo = function() return "x", "l", 1 end
+C_Item.GetItemInfo = function(id) if ITEMS[id] and ITEMS[id].unloaded then return nil end return "x", "l", 1 end
 QI.Forget()
 
 local function Row(id, kind) return { kind = kind or "items", itemID = id, name = "item " .. id } end
@@ -53,6 +55,12 @@ do -- the verdicts
 	check(V(1) == "gone" and V(4) == "gone" and V(9) == "gone", "done, not for you, shut for good, a started quest done: no longer needed")
 	check(V(2) == "needed" and V(3) == "needed" and V(6) == "needed", "in your log, still to do, repeatable: needed")
 	check(V(5) == "?" and V(8) == "?" and V(77) == "?", "not a quest item, no quest known, unknown to Questie: not judged")
+	-- (review 1.10.6) a daily done today: needed; an item not loaded yet: judged once it is
+	check(V(10) == "needed", "a daily's item, the daily done today: still needed")
+	check(V(11) == "?", "not loaded yet: not judged")
+	ITEMS[11].unloaded = nil
+	ITEMS[11].class = 12
+	check(V(11) == "gone", "loaded since: judged (not kept as \"not a quest item\")")
 	local f, n = F.Parse("is:unneeded"), F.Parse("is:needed")
 	check(F.Pass(Row(1), { f }) and not F.Pass(Row(2), { f }) and not F.Pass(Row(5), { f }) and F.Pass(Row(2), { n }),
 		"is:unneeded, is:needed on your bags")
@@ -89,10 +97,13 @@ end
 
 do -- the question
 	local Q = QI.Question
+	check(Q("quest items i no longer need") and Q("quest items i do not need") and Q("quest items i dont need anymore")
+		and Q("useless quest items") and Q("quest items to delete"), "\"no longer\", \"do not\": read (the search's \"not\" words allowed)")
 	check(QI.Line(Q("quest items i no longer need")):find("is:unneeded sort:name", 1, true) and QI.Line(Q("useless quest items")):find("is:unneeded", 1, true)
 		and QI.Line(Q("quest items to delete")):find("is:unneeded", 1, true), "no longer needed: " .. QI.Line(Q("quest items i no longer need")))
 	check(QI.Line(Q("quest items i still need")):find("is:needed", 1, true) and QI.Line(Q("my quest items")):find("is:quest", 1, true),
 		"still needed; every quest item")
+	check(QI.Line(Q("quest items i need")):find("is:needed", 1, true), "quest items i need: the needed ones")
 	check(Q("quest log") == nil and Q("quest items in stormwind") == nil and Q("items") == nil and Q("hogger quest items") == nil,
 		"other lines: not this question")
 	check(QI.Line(Q("quest items i no longer need")):find("^@item"), "your bags first")

@@ -57,11 +57,13 @@ end
 --- reload), hide(), show() }, by name.
 function MB.Buttons()
 	local out, taken = {}, {}
-	-- OneForAll's own button: its setting (its LibDBIcon one too, with Leatrix Plus: the same setting decides it)
+	-- OneForAll's own button: its setting (its LibDBIcon one too, made with another addon's button bag: the same setting decides it)
 	local OA = ns.OneForAll
 	local ofa = OA and OA.Lib and OA.Lib()
 	local qol = ofa and type(ofa.QoL) == "table" and ofa.QoL
-	if qol and type(qol.Get) == "function" and type(qol.Set) == "function" and (ofa.minimapButton or ofa.ldbIcon) then
+	-- (its button collector on: the button lives in the collector, and the collector wins over mmHide: left alone)
+	if qol and type(qol.Get) == "function" and type(qol.Set) == "function" and (ofa.minimapButton or ofa.ldbIcon)
+		and not Safe(qol.Get, "mmCollect") then
 		local function Refresh() if type(ofa.MinimapCollectorRefresh) == "function" then pcall(ofa.MinimapCollectorRefresh) end end
 		out[#out + 1] = { key = "oneforall", name = "OneForAll", how = "oneforall", lasts = true,
 			shown = not Safe(qol.Get, "mmHide"),
@@ -97,7 +99,7 @@ function MB.Buttons()
 				if owner and owner ~= ns.name then
 					taken[f] = true
 					out[#out + 1] = { key = "frame:" .. fname, name = Title(owner), how = "other", lasts = false,
-						shown = Shown(f),
+						shown = Shown(f), ours = MB.hiddenNow[f] == true, -- (hidden by Terminal: "show all" shows only those)
 						hide = function() pcall(f.Hide, f); MB.hiddenNow[f] = true end,
 						show = function() pcall(f.Show, f); MB.hiddenNow[f] = nil end }
 				end
@@ -108,11 +110,18 @@ function MB.Buttons()
 	return out
 end
 
+--- Does "hide all" (or "show all") change this one? Shown ones are hidden; hidden ones shown, but another addon's
+--- button only when Terminal hid it (one its addon keeps hidden stays so: review 1.10.6).
+function MB.Acts(b, hide)
+	if b.shown ~= hide then return false end
+	return hide or b.how ~= "other" or b.ours == true
+end
+
 --- Hide (or show) every button: how many changed, how many of them only for this session.
 function MB.All(hide)
 	local n, session = 0, 0
 	for _, b in ipairs(MB.Buttons()) do
-		if b.shown == hide then
+		if MB.Acts(b, hide) then
 			if hide then b.hide() else b.show() end
 			n = n + 1
 			if not b.lasts then session = session + 1 end
@@ -239,7 +248,7 @@ function MB.Answer(q)
 	local want = q.hide and true or (q.show and false) or nil
 	if want ~= nil then
 		local n = 0
-		for _, e in ipairs(rows) do if e.shown == want then n = n + 1 end end
+		for _, e in ipairs(rows) do if MB.Acts(e.button, want) then n = n + 1 end end
 		local act = {
 			key = "minimap:all", kind = "minimap", icon = "Interface\\Icons\\Spell_Nature_Invisibilty", staysOpen = true,
 			name = want and L["Hide all %d minimap buttons"]:format(n) or L["Show all %d hidden minimap buttons"]:format(n),

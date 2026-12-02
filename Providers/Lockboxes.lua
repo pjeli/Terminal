@@ -36,13 +36,30 @@ LB.BOXES = {
 
 --- Your Lockpicking: its rank (what skill-ups count), the rank with gear's bonus (what opens a lock), its cap; nil when
 --- this character has none (only rogues learn it).
+local traced
 function LB.Skill()
 	local S = _G.C_SkillInfo
 	local d = S and S.GetSkillLineInfoByID and Safe(S.GetSkillLineInfoByID, LB.SKILL_LINE)
 	if type(d) == "table" then
+		-- (SkillLineAttributes as the client's API documentation names them: rank, modifier, maxRank)
 		local rank, max = Num(d.rank or d.skillRank), Num(d.maxRank or d.skillMaxRank)
 		if rank and (rank > 0 or (max or 0) > 0) then
 			return rank, rank + (Num(d.modifier or d.skillModifier) or 0), max
+		end
+		if not traced then
+			traced = true
+			local keys = {}
+			for k in pairs(d) do keys[#keys + 1] = tostring(k) end
+			table.sort(keys)
+			ns:Trace("lockbox: GetSkillLineInfoByID(633) gave no rank; its fields: " .. table.concat(keys, ","))
+		end
+	end
+	-- (else the Skills list's row for it, as the Skills tab reads it: Skills.lua)
+	local p = ns.providers.skills
+	for _, e in ipairs(p and ns:GetEntries(p) or {}) do
+		if rawget(e, "key") == LB.SKILL_LINE and Num(rawget(e, "rank")) then
+			local rank = Num(rawget(e, "rank"))
+			return rank, rank + (Num(rawget(e, "bonus")) or 0), Num(rawget(e, "maxRank"))
 		end
 	end
 	return nil
@@ -84,10 +101,12 @@ local function Count(id, bank)
 	return n or 0
 end
 
---- How many: in your bags, in your bank, and with your alts too (@stored, when it knows the item).
-function LB.Counts(id)
+--- How many: in your bags, in your bank; with `alts`, your alts' too (@stored, when it knows the item: the tooltip's
+--- alone, review 1.10.6: every row made read the whole of @stored once a box).
+function LB.Counts(id, alts)
 	local bags = Count(id)
 	local bank = math.max(0, Count(id, true) - bags)
+	if not alts then return bags, bank, 0 end
 	local P = ns.Pipes
 	local st = P and P.StoredByID and P.StoredByID()[id]
 	local all = math.max(bags + bank, (st and Num(st.total)) or 0)
@@ -169,7 +188,7 @@ local function Tooltip(e, t)
 	else
 		t:AddLine(L["You have no Lockpicking (rogues pick locks)"], 0.62, 0.62, 0.62)
 	end
-	local bags, bank, alts = LB.Counts(e.itemID)
+	local bags, bank, alts = LB.Counts(e.itemID, true)
 	local have = {}
 	if bags > 0 then have[#have + 1] = L["%d in your bags"]:format(bags) end
 	if bank > 0 then have[#have + 1] = L["%d in your bank"]:format(bank) end
@@ -229,7 +248,7 @@ ns:RegisterProvider("lockbox", {
 local BOX = { lockbox = true, lockboxes = true, junkbox = true, junkboxes = true, lockpicking = true, lockpick = true }
 local CUE = { open = "open", opened = "open", pick = "open", picked = "open", unlock = "open", openable = "open",
 	skillup = "up", skillups = "up", up = "up", ups = "up", level = "up", levelling = "up", leveling = "up", raise = "up",
-	train = "up", grind = "up", points = "up", point = "up",
+	grind = "up", points = "up", point = "up", -- (not "train": "where to train lockpicking" is where to learn it)
 	my = "mine", carry = "mine", carrying = "mine", bags = "mine", bag = "mine", have = "mine", got = "mine", inventory = "mine" }
 local ASK = { i = true, im = true, ["do"] = true, the = true, a = true, an = true, to = true, where = true, are = true,
 	is = true, what = true, which = true, show = true, list = true, me = true, of = true, ["for"] = true, ["in"] = true,

@@ -3811,4 +3811,5 @@ L["minimap button"] = "bouton de la minicarte"
 L["show them"] = "les afficher"
 L["show them again"] = "les réafficher"
 L["shown"] = "affiché"
+L["Questie's data is still loading"] = "Les données de Questie sont encore en chargement"
 --@end-do-not-package@

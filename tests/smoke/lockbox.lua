@@ -87,6 +87,19 @@ do -- the rows
 		"verbs: carried, shown in bags and picked; not carried, where to get it: " .. tostring(enter) .. " / " .. tostring(enter2))
 end
 
+do -- (review 1.10.6) the rows don't read @stored (every alt's items) once a box: the tooltip alone does
+	local P, calls = ns.Pipes, 0
+	local sb = P.StoredByID
+	P.StoredByID = function() calls = calls + 1 return {} end
+	local r = Rows()
+	local after = calls
+	local tip = { lines = {} }
+	function tip:AddLine(s) self.lines[#self.lines + 1] = s end
+	r[4634].tipMore(r[4634], tip)
+	P.StoredByID = sb
+	check(after == 0 and calls == 1, "@stored read by the tooltip only: " .. after .. " / " .. calls)
+end
+
 do -- Shift+Enter: the game's press
 	local r = Rows()
 	check(LB.Macro(r[4634]) == "/cast Pick Lock\n/use 0 3", "locked, Pick Lock known, skill enough: cast on its slot: " .. tostring(LB.Macro(r[4634])))
@@ -114,6 +127,7 @@ do -- the questions
 	check(LB.Line(Q("my lockboxes")) == "@lockbox is:carried sort:need ", "my lockboxes")
 	check(LB.Line(Q("lockpicking")) == "@lockbox sort:need ", "lockpicking alone: every box")
 	check(LB.Line(Q("heavy bronze lockbox lockpicking")) == "@lockbox heavy bronze sort:need ", "a box by name")
+	check(Q("where to train lockpicking") == nil, "where to train lockpicking: where to learn it, not the boxes")
 	check(Q("what lock is on the door") == nil and Q("lockbox xyzzy") == nil and Q("pick up") == nil,
 		"not about lockboxes, or words naming none: not this question")
 	local r = Rows()

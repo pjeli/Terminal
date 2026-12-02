@@ -178,7 +178,7 @@ OA.AddSetup(function()
 		label = L["Waylaid Crate"], color = "ffc6a26b",
 		aliases = { "crate", "crates", "waylaid" }, -- (not "favor": "favor recipes" is World.lua's question)
 		namesOnly = true, -- (a search that doesn't name it: by the crates' names only, Scan.NameMode)
-		lazy = true,
+		lazy = true, refreshOnOpen = 60, -- (auction prices come in with no event: made again when older than a minute)
 		-- (materials gathered, bought, banked; a crate handed in)
 		events = { "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED", "CURRENCY_DISPLAY_UPDATE" }, guard = 1,
 		collect = CR.Rows,
@@ -299,10 +299,21 @@ function CR.Answer(q)
 end
 
 --- OneForAll's plan for `want` Favor, as rows: each crate and the bundle to fill it with, then what to buy.
+local lastPlan = {} -- (the plan for an amount kept 30 s: the answer is read again on a redo, a retry; review 1.10.6)
 function CR.PlanRows(want)
+	local now = GetTime and GetTime() or 0
+	if lastPlan.want == want and lastPlan.at and now - lastPlan.at < 30 then return lastPlan.rows, lastPlan.note end
+	local rows, note = CR.MakePlan(want)
+	lastPlan = { want = want, at = now, rows = rows, note = note }
+	return rows, note
+end
+function CR.ForgetPlan() lastPlan = {} end -- (tests)
+function CR.MakePlan(want)
 	local fc = CR.Calc()
 	local ok, plan = false, nil
-	if fc then ok, plan = pcall(fc.Plan, want, {}) end
+	-- (the first crate ever handed in brings the Shipping Label's 50 more, as OneForAll's own calculator counts it)
+	local label = fc and type(fc.LabelOpen) == "function" and Safe(fc.LabelOpen) or nil
+	if fc then ok, plan = pcall(fc.Plan, want, { label = label or nil }) end
 	local title = L["Plan for %d Merchant's Favor"]:format(want)
 	if not (ok and type(plan) == "table" and type(plan.crates) == "table") then
 		return { ns.NoteRow(L["OneForAll's planner didn't answer"]) }, title

@@ -26,9 +26,11 @@ function lib:Hide(n) self.objects[n]:Hide() end
 function lib:Show(n) self.objects[n]:Show() end
 -- the minimap: another addon's button, Blizzard's tracking button, a map pin, OneForAll's own
 local foo, tracking, pin, ofaButton = Frame("FooMinimapButton"), Frame("MiniMapTrackingButton"), Frame("QuestieFrame12"), Frame("OneForAllMinimapButton")
-local OWNER = { FooMinimapButton = "FooAddon", QuestieFrame12 = "Questie", OneForAllMinimapButton = "OneForAll" }
-local mmHide, refreshed = false, 0
-local fakeOFA = { minimapButton = ofaButton, QoL = { Get = function(k) if k == "mmHide" then return mmHide end end,
+-- (review 1.10.6) another addon's button its addon keeps hidden: "show all" leaves it hidden
+local bar = Frame("BarMinimapButton", false)
+local OWNER = { FooMinimapButton = "FooAddon", QuestieFrame12 = "Questie", OneForAllMinimapButton = "OneForAll", BarMinimapButton = "BarAddon" }
+local mmHide, mmCollect, refreshed = false, false, 0
+local fakeOFA = { minimapButton = ofaButton, QoL = { Get = function(k) if k == "mmHide" then return mmHide end if k == "mmCollect" then return mmCollect end end,
 	Set = function(k, v) if k == "mmHide" then mmHide = v end end },
 	MinimapCollectorRefresh = function() refreshed = refreshed + 1; ofaButton.shown = not mmHide end }
 
@@ -36,7 +38,7 @@ local was = { stub = rawget(_G, "LibStub"), sec = rawget(_G, "issecurevariable")
 	backdrop = rawget(_G, "MinimapBackdrop"), ofa = OA.Lib, meta = C_AddOns and C_AddOns.GetAddOnMetadata, print = ns.Print }
 _G.LibStub = function(name) if name == "LibDBIcon-1.0" then return lib end end
 _G.issecurevariable = function(name) local o = OWNER[name] if o then return false, o end return true end
-_G.Minimap = { GetChildren = function() return foo, tracking, pin, ofaButton, questie end }
+_G.Minimap = { GetChildren = function() return foo, tracking, pin, ofaButton, questie, bar end }
 _G.MinimapBackdrop = nil
 OA.Lib = function() return fakeOFA end
 if C_AddOns then C_AddOns.GetAddOnMetadata = function(a, f) if f == "Title" then return ({ FooAddon = "|cff00ff00Foo|r Addon" })[a] end end end
@@ -52,7 +54,12 @@ do -- the buttons found, and how each is hidden
 		"OneForAll's by its setting; another addon's named button, by its addon's title (no colours)")
 	local n = 0
 	for _ in pairs(by) do n = n + 1 end
-	check(n == 4, "Blizzard's tracking button and a map pin left alone: " .. n)
+	check(n == 5, "Blizzard's tracking button and a map pin left alone: " .. n)
+	mmCollect = true
+	local any = false
+	for _, b in ipairs(MB.Buttons()) do if b.how == "oneforall" then any = true end end
+	check(not any, "OneForAll's collector on: its button is the collector's, left alone")
+	mmCollect = false
 end
 
 do -- hide all, show all
@@ -64,6 +71,7 @@ do -- hide all, show all
 	check(MB.All(true) == 0, "nothing left to hide")
 	n = MB.All(false)
 	check(n == 4 and questieDB.hide == false and questie.shown and mmHide == false and foo.shown, "show all: back, settings too")
+	check(not bar.shown, "show all: a button its addon keeps hidden (not hidden by Terminal) stays hidden")
 end
 
 do -- the rows, the command, the question
@@ -83,13 +91,22 @@ do -- the rows, the command, the question
 	check(MB.Question("minimap") == nil and MB.Question("hide minimap") == nil and MB.Question("questie minimap buttons") == nil,
 		"not about the buttons, or a word of another kind: not this question")
 	local ans = MB.Answer(MB.Question("hide all minimap buttons"))
-	check(ans[1].name == L["Hide all %d minimap buttons"]:format(4) and ans[1].actionVerb == L["hide them"] and #ans == 5, "the answer: the row that does it, then each")
+	check(ans[1].name == L["Hide all %d minimap buttons"]:format(4) and ans[1].actionVerb == L["hide them"] and #ans == 6, "the answer: the row that does it, then each")
 	ans[1].activate(ans[1])
 	check(not questie.shown and said[#said]:find(L["Hid %d minimap buttons."]:format(4), 1, true), "its Enter hides them all")
 	ans = MB.Answer(MB.Question("hide all minimap buttons"))
-	check(#ans == 4 and ans[1].name ~= L["Hide all %d minimap buttons"]:format(0), "none left shown: no row to do it")
+	check(#ans == 5 and ans[1].name ~= L["Hide all %d minimap buttons"]:format(0), "none left shown: no row to do it")
 	MB.All(false)
 	check(MB.ToAdvanced(MB.Question("hide all minimap buttons")) == ".minimap hide", "Alt+`: the command")
+end
+
+do -- (review 1.10.6) the new lists' names aren't Simple mode's kind words: "minimap zoom" is a keybinding's search,
+	-- "skyborne quests" the quests', "lockpicking" the skill's or the boxes' question
+	local E = ns.Easy
+	E.ForgetKinds()
+	check(E.KindWord("minimap") == nil and E.KindWord("skyborne") == nil and E.KindWord("lockpicking") == nil and E.KindWord("crates") == nil,
+		"minimap, skyborne, lockpicking, crates: not kind words")
+	E.ForgetKinds()
 end
 
 _G.LibStub, _G.issecurevariable, _G.Minimap, _G.MinimapBackdrop = was.stub, was.sec, was.minimap, was.backdrop

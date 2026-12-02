@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.10.5", when = "in testing",
+		v = "1.10.6", when = "in testing",
 		items = {
 			"\"Hide all minimap buttons\" (or .minimap hide): every addon's minimap button hidden by its own setting, so it stays hidden; \"show all minimap buttons\" brings them back.",
 			"\"Quest items i no longer need\": your bags' and bank's quest items whose every quest is done or shut to you (is:unneeded); hovering one you hold says whether it's still needed.",

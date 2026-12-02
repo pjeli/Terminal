@@ -3811,4 +3811,5 @@ L["minimap button"] = "小地图按钮"
 L["show them"] = "显示它们"
 L["show them again"] = "重新显示"
 L["shown"] = "已显示"
+L["Questie's data is still loading"] = "Questie的数据仍在加载"
 --@end-do-not-package@

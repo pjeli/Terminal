@@ -29,6 +29,14 @@ local function DB()
 	local QD = ns.QuestieData
 	return QD and QD.DB and QD.DB() or nil
 end
+--- Is Questie's data there but still loading (Questie not ready yet)?
+function QI.Loading()
+	local QD = ns.QuestieData
+	return QD ~= nil and QD.HasQuestie ~= nil and (QD.HasQuestie() or QD.Lib() ~= nil) and not (QD.Ready and QD.Ready())
+end
+local function NoData()
+	return QI.Loading() and L["Questie's data is still loading"] or L["Judging quest items needs Questie or QuestieDB"]
+end
 
 -- what's judged, kept until a quest is taken, turned in or dropped (or the data changes): item id -> verdict
 local kept, keptFrom = {}, nil
@@ -43,7 +51,7 @@ do
 end
 
 --- Is this item a quest item: the game flags it (a bag slot's quest info), it's quest-class, binds as a quest item,
---- or starts a quest?
+--- or starts a quest? nil when the client hasn't loaded the item yet (its binding not known: asked again later).
 function QI.IsQuestItem(id, e, start)
 	if e and rawget(e, "questItem") then return true end
 	if start then return true end
@@ -51,7 +59,8 @@ function QI.IsQuestItem(id, e, start)
 	local class = instant and select(6, Safe(instant, id))
 	if class == ((Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or QUESTITEM) then return true end
 	local info = C_Item and C_Item.GetItemInfo
-	local bind = info and select(14, Safe(info, id))
+	local name, _, _, _, _, _, _, _, _, _, _, _, _, bind = Safe(info or function() end, id)
+	if name == nil then return nil end -- (not loaded: not judged now, not kept as "no")
 	return bind == 4
 end
 
@@ -68,10 +77,11 @@ end
 --- "done" (turned in), "notyours" (not for your race, class or side), "shut" (can't be taken any more).
 function QI.QuestState(q, memo)
 	if InLog(q) then return "log" end
-	if Done(q) then return "done" end
+	-- (a daily or repeatable before "done": the game counts a daily done until the reset, review 1.10.6)
 	local QR = ns.QuestRewards
 	local r = QR and QR.Requires and QR.Requires(q)
 	if r and (r.repeatable or r.daily) then return "repeat" end
+	if Done(q) then return "done" end
 	if QR and QR.ForYou and not QR.ForYou(q) then return "notyours" end
 	local QA = ns.QuestAccess
 	if QA and QA.Reasons then
@@ -88,7 +98,10 @@ QI.NEEDED = { log = true, ["repeat"] = true, todo = true }
 function QI.Judge(id, e)
 	if type(id) ~= "number" then return nil end
 	local db = DB()
-	if not (db and db.QueryItemSingle) then return nil end
+	if not (db and db.QueryItemSingle) then
+		if QI.Loading() then local F = ns.Filters if F then F.loading = true end end -- (searched again once it's in)
+		return nil
+	end
 	if keptFrom ~= db then kept, keptFrom = {}, db end
 	local v = kept[id]
 	if v ~= nil then return v or nil end
@@ -100,7 +113,9 @@ function QI.Judge(id, e)
 		q = Num(q)
 		if q and q > 0 and not seen[q] then seen[q] = true; ids[#ids + 1] = q end
 	end
-	if #ids == 0 or not QI.IsQuestItem(id, e, start and start > 0) then
+	local isQuest = #ids > 0 and QI.IsQuestItem(id, e, start and start > 0)
+	if isQuest == nil then return nil end -- (the item not loaded yet: judged once it is)
+	if not isQuest then
 		kept[id] = false
 		return nil
 	end
@@ -178,16 +193,18 @@ local GONE = { dont = "gone", no = "gone", longer = "gone", useless = "gone", un
 	old = "gone", finished = "gone", completed = "gone", done = "gone", leftover = "gone", leftovers = "gone",
 	obsolete = "gone", delete = "gone", destroy = "gone", throw = "gone", toss = "gone", clean = "gone", cleanup = "gone",
 	trash = "gone", away = "gone", rid = "gone", dead = "gone", outdated = "gone",
-	still = "needed", needed = "needed", keep = "needed" }
+	still = "needed", needed = "needed", keep = "needed", need = "needed", needs = "needed", ["not"] = "gone" }
+-- ("no longer", "do not need": its own words, not the search's "not": ns.QuestionText's allow)
+local ALLOW = { no = true, ["not"] = true }
 local ASK = { i = true, im = true, ["do"] = true, the = true, a = true, an = true, to = true, where = true, are = true,
 	is = true, what = true, which = true, show = true, list = true, me = true, of = true, ["for"] = true, ["in"] = true,
-	at = true, can = true, all = true, my = true, need = true, needs = true, any = true, from = true, bags = true, bag = true,
+	at = true, can = true, all = true, my = true, any = true, from = true, bags = true, bag = true,
 	bank = true, inventory = true, get = true, up = true, that = true, these = true, those = true, have = true, ive = true,
 	got = true, should = true, could = true, out = true, use = true, using = true, anymore = true, more = true }
 
 --- The question: { gone (no longer needed) | needed }, or nil. Every word must be one of its own.
 function QI.Question(text)
-	local t = ns.QuestionText(text)
+	local t = ns.QuestionText(text, ALLOW)
 	if not t then return nil end
 	local quest, item, q = false, false, {}
 	for w in t:gmatch("%S+") do
@@ -213,7 +230,7 @@ end
 QI.ToAdvanced = QI.Line
 
 function QI.Footer(q, rows)
-	if not DB() then return L["Judging quest items needs Questie or QuestieDB"] end
+	if not DB() then return NoData() end
 	if q and q.all then return L["Your quest items"] end
 	if q and q.needed then return L["Quest items still needed"] .. ns.DETAIL_SEP .. L["%d items"]:format(#(rows or {})) end
 	return L["Quest items no longer needed: every quest they're for is done or shut to you"] .. ns.DETAIL_SEP
@@ -221,7 +238,7 @@ function QI.Footer(q, rows)
 end
 
 function QI.None(q)
-	if not DB() then return { ns.NoteRow(L["Judging quest items needs Questie or QuestieDB"]) } end
+	if not DB() then return { ns.NoteRow(NoData()) } end
 	if q and q.needed then return { ns.NoteRow(L["No quest item you hold is still needed"]) } end
 	return { ns.NoteRow(L["No quest item you hold is left over: each is still needed, or Terminal can't tell"]) }
 end
