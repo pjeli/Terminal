@@ -521,7 +521,7 @@ end
 
 -- the last part's rows as the chain shows them: Enter walks on where there's a step; each says what the chain makes
 -- of it (for chat)
-local function FinalRows(rows, stages, base, from, lastRel, lastFrom)
+local function FinalRows(rows, stages, base, from, lastRel, lastFrom, made)
 	local out = {}
 	for i, e in ipairs(rows) do
 		local v = (#stages > 1) and P.WalkView(e, base, from) or e
@@ -529,6 +529,8 @@ local function FinalRows(rows, stages, base, from, lastRel, lastFrom)
 		v._score = 1e6 - i
 		-- (what the chain says this row is, for chat: "Mats for Thorium Belt: 8x [Thorium Bar]", Share.ChainContext)
 		v.pipeRel, v.pipeFrom = lastRel, lastFrom
+		-- (where to learn a recipe: the item it makes, its tooltip shown under each row's, UI/Tooltip.lua)
+		v.pipeMade = made
 		out[#out + 1] = v
 	end
 	return out
@@ -572,7 +574,7 @@ function P.Search(chain)
 	local key = ns.Lower(trail[1])
 	local rows = SeedRows(key, stages)
 	if #rows == 0 then return NoSeedRows(chain, stages, rows, trail) end
-	local from, lastRel, lastFrom
+	local from, lastRel, lastFrom, made
 	-- (walking on from the last part's rows: the chain up to its link word, then the row's name)
 	local base = chain:sub(1, (chain:find(">[^>]*$"))) .. " " .. (stages[#stages].word or "")
 	for i = 2, #stages do
@@ -581,6 +583,16 @@ function P.Search(chain)
 		if not name then return RelationChoices(chain, s, rows, trail) end
 		key = key .. " > " .. name
 		lastRel, lastFrom = name, P.FromName(P.Left(rows), i == 2 and trail[1] or nil)
+		-- (the item the recipe makes, when every row it starts from makes the same one)
+		made = nil
+		if name == "learn" and P.MadeItem then
+			for _, s in ipairs(P.Left(rows)) do
+				local m = P.MadeItem(s)
+				if not m or (made and m ~= made) then made = false break end
+				made = m
+			end
+			made = made or nil
+		end
 		local got = Cached(key)
 		if not got then
 			got = P.Run(name, P.Left(rows))
@@ -598,7 +610,7 @@ function P.Search(chain)
 		end
 		if #rows == 0 then return NothingThere(trail, stages, name, lastFrom) end
 	end
-	return FinalRows(rows, stages, base, from, lastRel, lastFrom), table.concat(trail, " > ")
+	return FinalRows(rows, stages, base, from, lastRel, lastFrom, made), table.concat(trail, " > ")
 end
 
 --- The rows to pass on: real results (not hints or help lines), each once, at most MAX_LEFT.

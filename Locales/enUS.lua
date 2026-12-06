@@ -2365,6 +2365,7 @@ L["What comes after %s"] = true
 L["What fills %s"] = true
 L["What manual page do you want?"] = true
 L["What should .%s run? (.alias %s durability)"] = true
+L["What the recipe makes"] = true
 L["What to train (What's Training or TrainerSpells)"] = true
 L["What uses %s"] = true
 L["What you ran, newest first"] = true

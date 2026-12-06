@@ -3834,4 +3834,5 @@ L["more after these"] = "дальше ещё есть"
 L["one or the other with %s"] = "либо это, либо %s"
 L["optional lead-in"] = "необязательное вступление"
 L["show its chain"] = "показать цепочку"
+L["What the recipe makes"] = "Что создаёт рецепт"
 --@end-do-not-package@

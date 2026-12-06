@@ -313,6 +313,48 @@ do
 	for _, e in ipairs(chain) do if e.name == "Plans Seller" then seller = e end end
 	check(seller and seller.detail:find("limited supply", 1, true), "the plans' vendor: limited supply: " .. tostring(seller and seller.detail))
 
+	-- (1.11.3, the player's report) the plans also a quest's reward and found in a random chest: the quest before the
+	-- chest; neither said "always in stock" (only a seller's window says that); every row knows what the plans make
+	do
+		local field, qrow, oname, spawn = I.ItemField, I.QuestRow, I.ObjectName, I.NearestSpawn
+		I.ItemField = function(id, f)
+			if id ~= 92700 then return nil end
+			return ({ vendors = { 503 }, questRewards = { 601 }, objectDrops = { 701 } })[f]
+		end
+		I.QuestRow = function(id) return id == 601 and { kind = "questie", key = 601, name = "Supplying the Front", detail = "Lv 12" } or nil end
+		I.ObjectName = function(id) return id == 701 and "Battered Chest" or nil end
+		I.NearestSpawn = function() return nil end
+		Pp.ClearSteps()
+		chain = Pp.Search("Thorium Belt > learn")
+		local at = {}
+		for i, e in ipairs(chain) do at[tostring(e.name)] = i end
+		check(at["Supplying the Front"] and at["Battered Chest"] and at["Supplying the Front"] < at["Battered Chest"]
+			and at["Plans Seller"] < at["Supplying the Front"], "the seller, the quest, then the random chest")
+		local q, c = chain[at["Supplying the Front"]], chain[at["Battered Chest"]]
+		check(not tostring(q.detail):find(ns.L["always in stock"], 1, true) and not tostring(c.detail):find(ns.L["always in stock"], 1, true),
+			"a quest and a chest: no \"always in stock\": " .. tostring(q.detail) .. " / " .. tostring(c.detail))
+		check(chain[1].pipeMade == 92406 and c.pipeMade == 92406, "every row: the item the plans make: " .. tostring(chain[1].pipeMade))
+		-- the second tooltip: under the row's, the item it makes; not when the row's tooltip is that item already
+		local inst = C_Item.GetItemInfoInstant
+		C_Item.GetItemInfoInstant = function(id) if id == 92700 then return id, "Recipe", "Blacksmithing", "INVTYPE_NON_EQUIP", 1, 9, 2 end return inst and inst(id) end
+		check(UI.MadeItemOf({ kind = "items", itemID = 92700, name = "Plans: Thorium Belt" }) == 92406
+			and UI.MadeItemOf({ kind = "items", itemID = 92406, name = "Thorium Belt" }) == nil, "a recipe item: what it makes; a plain item: nothing")
+		UI:Open("Thorium Belt > learn"); FlushAll()
+		UI.sel = at["Supplying the Front"]; UI:SelectionChanged()
+		local m = UI.MadeTip()
+		check(m:IsShown() and m.forID == 92406, "a row with no tooltip of its own (a quest, a chest): the made item in its place")
+		UI.sel = at["Plans: Thorium Belt"]; UI:SelectionChanged()
+		check(_G.TerminalTooltip:IsShown() and m:IsShown() and m.forID == 92406, "the plans' row: its own tooltip, the made item under it")
+		UI.results = { { name = "Thorium Belt", kind = "items", itemID = 92406, link = "item:92406", pipeMade = 92406 } }
+		UI.sel = 1; UI:UpdateTooltip()
+		check(not m:IsShown(), "the row's tooltip is that item: no second one")
+		UI:Hide(); FlushAll()
+		check(not m:IsShown(), "closed with the terminal")
+		C_Item.GetItemInfoInstant = inst
+		I.ItemField, I.QuestRow, I.ObjectName, I.NearestSpawn = field, qrow, oname, spawn
+		Pp.ClearSteps()
+	end
+
 	-- learned since the window was read: gone
 	learnedNow[92661] = true
 	ns.providers.missing._dirty = true

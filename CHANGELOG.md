@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.11.3 (in testing)
+
+**What a recipe makes, and quests before random chests** (the player's report, with "where to learn Copper Chain
+Vest" and "recipes i'm missing")
+- A recipe's tooltip shows the item it makes in a second tooltip under it: a recipe you don't know ("recipes i'm
+  missing", `@recipe is:unknown`) or know, a recipe item ("Plans: Copper Chain Vest"), and every row of "where to learn
+  ..." (`> learn`), where you never saw the item's stats before. A row with no tooltip of its own (a chest the recipe
+  is found in) shows the item in its place. Not when the row's tooltip is that item already.
+- "where to learn ..." and "where to get ..." list the quests that reward the recipe or item right after its sellers,
+  before the mobs that drop it and the random chests it's found in (Battered Chest, Hidden Strongbox...): a quest's
+  reward is a sure thing.
+- Fixed: every source of a recipe that isn't a vendor (a chest, a quest, a mob) said "always in stock"; only a
+  seller's window says that now.
+
 ## 1.11.2 (in testing)
 
 **A quest's whole chain, from any step** (the player, after looking at the QuestChain addon: "provide users a list of

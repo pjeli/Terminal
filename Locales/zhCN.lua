@@ -3834,4 +3834,5 @@ L["more after these"] = "之后还有更多"
 L["one or the other with %s"] = "与 %s 二选一"
 L["optional lead-in"] = "可选的引导任务"
 L["show its chain"] = "显示任务链"
+L["What the recipe makes"] = "该配方制作的物品"
 --@end-do-not-package@

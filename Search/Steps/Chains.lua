@@ -758,10 +758,19 @@ P.RECIPE_WORDS = { sells = L["Sells the recipe"], sold = L["the recipe is sold b
 	quest = L["The recipe is a quest's reward"], reward = L["the recipe is a reward from"],
 	theirs = L["Sells the recipe to the other faction only"] }
 
--- an item's sellers and droppers, the veins/herbs/chests it's found in (by name, once each, at the spot nearest you)
--- and the quests rewarding it, from Questie, said in `w`'s words
+-- an item's sellers, the quests rewarding it, its droppers and the veins/herbs/chests it's found in (by name, once
+-- each, at the spot nearest you), from Questie, said in `w`'s words. (A quest's reward is a sure thing: listed before
+-- the mobs and the random chests it may drop from, 1.11.3, the player: "when recipes or items come from quests it
+-- should have higher priority than random chests")
 local function AddQuestie(out, I, id, w)
 	AddNpcs(out, I, id, "vendors", w.sells, 15, w.sold, true, w.theirs) -- (only those who'd sell to you)
+	local quests = I.ItemField(id, "questRewards")
+	if type(quests) == "table" and I.QuestRow then
+		for _, qid in ipairs(quests) do
+			local q = type(qid) == "number" and I.QuestRow(qid)
+			if q then out[#out + 1] = View(q, w.quest .. ns.DETAIL_SEP .. tostring(q.detail or ""), nil, w.reward) end
+		end
+	end
 	AddNpcs(out, I, id, "npcDrops", w.drops, 15, w.dropped)
 	local objs = I.ItemField(id, "objectDrops")
 	if type(objs) == "table" and I.ObjectName then AddObjects(out, I, objs, w.found, w.gathered) end
@@ -772,13 +781,6 @@ local function AddQuestie(out, I, id, w)
 			if k > 15 then break end
 			local r = type(bid) == "number" and bid ~= id and NpcItemRow(bid, w.contains, w.foundIn)
 			if r then out[#out + 1] = r end
-		end
-	end
-	local quests = I.ItemField(id, "questRewards")
-	if type(quests) == "table" and I.QuestRow then
-		for _, qid in ipairs(quests) do
-			local q = type(qid) == "number" and I.QuestRow(qid)
-			if q then out[#out + 1] = View(q, w.quest .. ns.DETAIL_SEP .. tostring(q.detail or ""), nil, w.reward) end
 		end
 	end
 end

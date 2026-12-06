@@ -3834,4 +3834,5 @@ L["more after these"] = "danach noch mehr"
 L["one or the other with %s"] = "entweder diese oder %s"
 L["optional lead-in"] = "optionaler Einstieg"
 L["show its chain"] = "Questreihe zeigen"
+L["What the recipe makes"] = "Was das Rezept herstellt"
 --@end-do-not-package@

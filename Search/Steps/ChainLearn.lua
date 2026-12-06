@@ -57,6 +57,17 @@ function P.LearnOf(e)
 	return nil
 end
 
+--- The item a recipe makes: a recipe you know or don't (its row), a recipe item ("Plans: Copper Chain Vest", AtlasLoot's
+--- craft for it), a crafted item (itself); nil when nothing says, or the craft makes no item (an enchant).
+function P.MadeItem(e)
+	local spell, made = P.LearnOf(e)
+	if made then return made end
+	if not spell then return nil end
+	local _, Pr = AtlasRecipes()
+	local data = Pr and Pr.GetProfessionData and Safe(Pr.GetProfessionData, spell)
+	return type(data) == "table" and tonumber(data[1]) or nil
+end
+
 -- a profession's name in the game's words (the English one when the client doesn't say)
 local function ProfName(prof)
 	local f = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
@@ -150,7 +161,10 @@ local function AddRecipeItem(out, rid, prof, need, stored)
 	for k = from, #out do
 		local v = out[k]
 		local nid = v.pipeHow == P.RECIPE_WORDS.sold and (v.npcID or rawget(v, "key") or v.key)
-		local lim = nid and MR and MR.Limited(rid, nid)
+		-- (only a seller: "nid and MR.Limited(...)" gave false, not nil, for a chest or a quest, and every one said
+		-- "always in stock", 1.11.3)
+		local lim
+		if nid and MR then lim = MR.Limited(rid, nid) end
 		if lim ~= nil then
 			local say = ns.DETAIL_SEP .. (lim and L["limited supply"] or L["always in stock"])
 			rawset(v, "detail", v.detail .. say)

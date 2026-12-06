@@ -93,6 +93,46 @@ end
 --- An item's link as the game names it, else "item:<id>" (the game takes either).
 local function ItemLink(id) return ns.ItemLink(id) or ("item:" .. id) end
 
+-- What a recipe makes, in a second tooltip under the row's (1.11.3, the player: "if I am looking up a recipe I don't
+-- have, I should be able to see a side tooltip of the item it would craft ... in a 2nd tooltip popout below the one here
+-- with requirements and recipe source"): a recipe you know or don't, a recipe item (Plans: ...), and every row of
+-- "where to learn <it>" (its chain's pipeMade, ChainRun.lua). The item drawn by the game, waited for when not loaded.
+local made
+local function MadeTip()
+	if not made then
+		made = CreateFrame("GameTooltip", "TerminalTooltipMade", UIParent, "GameTooltipTemplate")
+		made.supportsItemComparison = false
+		made:SetFrameStrata("TOOLTIP")
+		if ns.Zen then ns.Zen.Made(made) end
+	end
+	return made
+end
+UI.MadeTip = MadeTip -- (tests)
+local RECIPE_CLASS = 9 -- (Enum.ItemClass.Recipe)
+
+--- The item the row's recipe makes, or nil: its chain's, a recipe's, a recipe item's.
+function UI.MadeItemOf(e)
+	if type(e) ~= "table" or e.noActivate then return nil end
+	local m = tonumber(e.pipeMade)
+	if m then return m end
+	local P = ns.Pipes
+	if not (P and P.MadeItem) then return nil end
+	if e.kind == "missing" or e.kind == "recipes" then return tonumber((P.MadeItem(e))) end
+	-- (a recipe item: its class, read without loading it, before asking AtlasLoot)
+	local id = tonumber(e.itemID)
+	if id and C_Item and C_Item.GetItemInfoInstant then
+		local ok, _, _, _, _, _, class = pcall(C_Item.GetItemInfoInstant, id)
+		if ok and class == RECIPE_CLASS then return tonumber((P.MadeItem(e))) end
+	end
+	return nil
+end
+
+function UI.HideMadeTip()
+	if made then made:Hide(); made.forID, made.entry = nil, nil end
+end
+
+UI.MADE_RETRY, UI.MADE_TRIES = 0.5, 8
+
 -- Match the terminal: same background and border (light themes keep the game's dark tooltip,
 -- since item text is drawn for a dark background).
 local function StyleTip(t)
@@ -136,6 +176,35 @@ end
 
 UI.PlaceTip = PlaceTip -- (a prompt badge's pop-out takes this same place: Prompt.lua)
 
+--- The second tooltip for `e`, under `t` (the row's, shown): the item its recipe makes, unless `t` shows that item already.
+--- `alone`: the row has no tooltip of its own (a chest a recipe is found in): it takes the first one's place.
+local function ShowMade(t, e, shownID, alone)
+	local id = UI.MadeItemOf(e)
+	if not id or id == shownID then UI.HideMadeTip() return end
+	local m = MadeTip()
+	m:SetOwner(UI.frame, "ANCHOR_NONE")
+	m:ClearAllPoints()
+	if alone then PlaceTip(m) else m:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4) end
+	if not pcall(m.SetHyperlink, m, ItemLink(id)) then UI.HideMadeTip() return end
+	m:AddLine(" ")
+	m:AddLine(L["What the recipe makes"], 0.6, 0.6, 0.6)
+	m.forID, m.entry = id, e
+	m:Show()
+	StyleTip(m)
+	-- (not loaded yet: "Retrieving item information" until it is; drawn again then, while it's the row's)
+	if UI.ItemCached and not UI.ItemCached(id) then
+		if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+		local tries = 0
+		local function Again()
+			if not (made and made.entry == e and made.forID == id and made:IsShown()) then return end
+			tries = tries + 1
+			if UI.ItemCached(id) then ShowMade(t, e, shownID, alone) return end
+			if tries < UI.MADE_TRIES then C_Timer.After(UI.MADE_RETRY, Again) end
+		end
+		C_Timer.After(UI.MADE_RETRY, Again)
+	end
+end
+
 function UI:UpdateTooltip()
 	local frame = UI.frame
 	local t = Tip()
@@ -146,6 +215,7 @@ function UI:UpdateTooltip()
 	-- the same row still selected and its tooltip still up: nothing to redraw (only kept beside the
 	-- terminal, which may have been dragged)
 	if e and t.entry == e and t:IsShown() then PlaceTip(t) return end
+	UI.HideMadeTip()
 	-- (the same row with nothing to show: worked out once, not on every keystroke and every frame of a spread search.
 	-- Redraw and ForgetTooltip clear it)
 	if e and t.noneFor == e then return end
@@ -168,6 +238,7 @@ function UI:UpdateTooltip()
 		-- asked for, and drawn once it's in
 		UI.WaitForTipData(t, e, nil)
 		t.noneFor = e -- (nothing yet: its data arriving draws it, Redraw)
+		ShowMade(t, e, nil, true) -- (a recipe's source with nothing of its own to show: what the recipe makes, alone)
 		return
 	end
 	t:SetOwner(frame, "ANCHOR_NONE")
@@ -176,6 +247,7 @@ function UI:UpdateTooltip()
 	if e.tooltip then -- the entry draws its own (stored items: who has how many)
 		shown = pcall(e.tooltip, e, t)
 	end
+	local drawnByRow = shown -- (the row's own drawing: a missing recipe's needs and sources)
 	if link and not shown then
 		shown = pcall(t.SetHyperlink, t, link)
 	end
@@ -243,6 +315,9 @@ function UI:UpdateTooltip()
 		HideComparisons(t)
 		StyleTip(t)
 		UI.WaitForTipData(t, e, link, cmpID)
+		-- (the item its recipe makes, under it; not when the row's tooltip is that item already)
+		local shownID = not drawnByRow and type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+		ShowMade(t, e, shownID)
 	end
 end
 
@@ -420,6 +495,7 @@ function UI:HideTooltip()
 	-- (noneFor too: a row whose data hadn't come yet stayed "nothing to show" after a close and reopen)
 	if tip then tip:Hide(); tip.entry, tip.noneFor = nil, nil; HideComparisons(tip) end
 	UI.StopTipWait(tip)
+	UI.HideMadeTip()
 end
 
 --- The tooltip drawn again the next time it's asked for (ApplyTheme: its colours changed).
