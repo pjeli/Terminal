@@ -1,39 +1,13 @@
 # Changelog
 
-## 1.11.5 (in testing)
+## 1.12.0
 
-**Release review: the quest chain hint**
-- "Quests that reward ..." said in its footer that "quest chain for <quest>" lists the quests before it; since 1.11.2
-  that's the whole chain, and the footer says so ("quests before ..." lists the ones before it alone).
-- Translations: German, French, Spanish, Russian and Chinese for the 2 reworded texts.
+Terminal 1.12: a quest's whole chain from any step, and "my quest chains"; the item a recipe makes in a second
+tooltip; quests listed before random chests where to get or learn something; `@conv` for `@convergence`. With the
+fixes of a bug, quality, consistency and speed pass.
 
-## 1.11.4 (in testing)
-
-**Release review: the tooltip of what a recipe makes**
-- Shown alone, for a row with no tooltip of its own (a quest or a chest a recipe comes from), it went away at the
-  list's next redraw; it stays while the row is selected.
-- Not shown twice: when the row's own tooltip has the made item in it already (the game may draw a recipe item's
-  tooltip with the item inside), no second one.
-- Near the bottom of the screen, with no room under the row's tooltip, it goes beside it, away from the terminal.
-
-## 1.11.3 (in testing)
-
-**What a recipe makes, and quests before random chests** (the player's report, with "where to learn Copper Chain
-Vest" and "recipes i'm missing")
-- A recipe's tooltip shows the item it makes in a second tooltip under it: a recipe you don't know ("recipes i'm
-  missing", `@recipe is:unknown`) or know, a recipe item ("Plans: Copper Chain Vest"), and every row of "where to learn
-  ..." (`> learn`), where you never saw the item's stats before. A row with no tooltip of its own (a chest the recipe
-  is found in) shows the item in its place. Not when the row's tooltip is that item already.
-- "where to learn ..." and "where to get ..." list the quests that reward the recipe or item right after its sellers,
-  before the mobs that drop it and the random chests it's found in (Battered Chest, Hidden Strongbox...): a quest's
-  reward is a sure thing.
-- Fixed: every source of a recipe that isn't a vendor (a chest, a quest, a mob) said "always in stock"; only a
-  seller's window says that now.
-
-## 1.11.2 (in testing)
-
-**A quest's whole chain, from any step** (the player, after looking at the QuestChain addon: "provide users a list of
-the quest chain from any step in the chain")
+**A quest's whole chain, from any step** (with Questie's data: Questie or QuestieDB; the player, after looking at the
+QuestChain addon: "provide users a list of the quest chain from any step in the chain")
 - "quest chain for kobold mines" (`<quest> > chain`, also "kobold mines quest chain", "questline for ...", "where does
   ... lead") lists the whole chain the quest is a step of: the quests before it, it, and every quest it leads to on
   and on, yours only (your race, class and side), in the order they open up. Asked of the first step, a middle one or
@@ -47,16 +21,33 @@ the quest chain from any step in the chain")
 - "my quest chains", "quest chains in my log": each quest in your log that's a step of a chain, "step 2 of 6", how
   many are done and what it ends with, nearest to finishing first; Enter shows its whole chain. A "try:" hint offers it.
 - The quests before one alone, what "quest chain for" listed until now, are "quests before ...", "what leads to ...",
-  "prereqs for ..." (`<quest> > leadup`). Where the data comes from: Questie's (QuestieDB's prerequisites, breadcrumbs,
-  exclusive quests, read while it's installed, with WoW Forever's corrections); nothing copied from QuestChain.
-- Translations: German, French, Spanish, Russian and Chinese for the 15 new texts.
+  "prereqs for ...", "what do i need before ..." (`<quest> > leadup`); "quests that reward ..." says in its footer
+  which is which. Where the data comes from: Questie's (QuestieDB's prerequisites, breadcrumbs, exclusive quests, read
+  while it's installed, with WoW Forever's corrections); nothing copied from QuestChain.
 
-## 1.11.1 (in testing)
+**What a recipe makes, and quests before random chests** (the player's report, with "where to learn Copper Chain
+Vest" and "recipes i'm missing")
+- A recipe's tooltip shows the item it makes in a second tooltip under it: a recipe you don't know ("recipes i'm
+  missing", `@recipe is:unknown`) or know, a recipe item ("Plans: Copper Chain Vest"), and every row of "where to learn
+  ..." (`> learn`), where you never saw the item's stats before. A row with no tooltip of its own (a quest or a chest
+  the recipe comes from) shows the item in its place. Not when the row's tooltip is that item already or has it inside;
+  near the bottom of the screen it goes beside the first one.
+- "where to learn ..." and "where to get ..." list the quests that reward the recipe or item right after its sellers,
+  before the mobs that drop it and the random chests it's found in (Battered Chest, Hidden Strongbox...): a quest's
+  reward is a sure thing.
 
 **`@conv` reaches `@convergence`** (the player: "allow `@convergence` as an alias to `@leyline`")
 - `@convergence` and `@convergences` already named the Ley Lines and Convergences; typed in part (`@conv`) they found
   nothing, as a list was found by the start of its own name only (`@ley`). Now, when no list's own name starts with
   what's typed, the start of one of its other names finds it, the same way (`@loo` stays `@loot`).
+
+**Fixed**
+- Every source of a recipe that isn't a vendor (a chest, a quest, a mob) said "always in stock"; only a seller's
+  window says that now.
+- From the review: the made item's tooltip, shown alone for a quest's or a chest's row, went away at the list's next
+  redraw; "quests that reward ..." still said a quest chain lists the quests before it.
+- Translations: German, French, Spanish, Russian and Chinese for every new text (96.0%).
+- No new files: a /reload is enough after updating.
 
 ## 1.11.0
 
