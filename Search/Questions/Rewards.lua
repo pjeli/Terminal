@@ -7,8 +7,9 @@ local L = ns.L
 --   reward is that item (a close spelling counts: saber, sabre). Only when the words name a quest reward and no quest is
 --   called that ("hogger quest" stays a search).
 -- - Advanced mode: @questie reward:outlaw_sabre (Alt+` writes it); the item's name, part of it or a close spelling.
--- - Chains: <quest> > chain lists the quests that lead up to it, first to last, the quest itself at the end; Simple
---   mode: "quest chain for the missing diplomat", "quest chain for outlaw sabre" (the chain of the quest rewarding it).
+-- - Chains: QR.Chain, the quests that lead up to one, first to last, the quest itself at the end: <quest> > leadup
+--   ("quests before the missing diplomat", QuestFacts.lua) and the first part of its whole chain, <quest> > chain ("quest
+--   chain for outlaw sabre": the chain of the quest rewarding it; QuestAccess.lua's QA.ChainRows, 1.11.2).
 --
 -- What rewards what is Questie's: each item lists the quests rewarding it (its "questRewards"), read once per session
 -- into a list of the items some quest rewards (a cold read of every item, as sells: does: tens of ms, timed in .debug).
@@ -379,7 +380,8 @@ function QR.Answer(q)
 		return { ns.NoteRow(L["No quest Questie knows of rewards it"]) }, note
 	end
 	local simple = ns.Easy and ns.Easy.On and ns.Easy.On()
-	return rows, note .. ns.DETAIL_SEP .. (simple and L["quest chain for <quest>: the quests before it"] or L["<quest> > chain: the quests before it"])
+	-- (the whole chain since 1.11.2: the footer said "the quests before it" until 1.11.5, release review)
+	return rows, note .. ns.DETAIL_SEP .. (simple and L["quest chain for <quest>: its whole chain"] or L["<quest> > chain: its whole chain"])
 end
 
 -- (QuestUpgrades.lua's and QuestFacts.lua's: read once those files load)

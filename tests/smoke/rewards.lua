@@ -101,6 +101,8 @@ do
 	check(res[1] and res[1].name == "Seeking the Blade" and res[1].detail:find("^Rewards Outlaw Sabre") and #res == 1,
 		"outlaw saber quest: the quest rewarding it: " .. Names(res) .. " / " .. tostring(res[1] and res[1].detail))
 	check(tostring(UI.status:GetText()):find("Quests that reward Outlaw Sabre", 1, true), "the footer says so: " .. tostring(UI.status:GetText()))
+	-- (1.11.5, release review) its hint names what a quest chain is since 1.11.2: the whole chain, not the quests before
+	check(tostring(UI.status:GetText()):find(ns.L["quest chain for <quest>: its whole chain"], 1, true), "the footer's hint: the whole chain: " .. tostring(UI.status:GetText()))
 	check(ns.Easy.ToAdvanced("outlaw saber quest") == "@questie reward:outlaw_sabre ", "Alt+`: " .. ns.Easy.ToAdvanced("outlaw saber quest"))
 	UI:Hide(); FlushAll()
 

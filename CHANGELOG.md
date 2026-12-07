@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.5 (in testing)
+
+**Release review: the quest chain hint**
+- "Quests that reward ..." said in its footer that "quest chain for <quest>" lists the quests before it; since 1.11.2
+  that's the whole chain, and the footer says so ("quests before ..." lists the ones before it alone).
+- Translations: German, French, Spanish, Russian and Chinese for the 2 reworded texts.
+
 ## 1.11.4 (in testing)
 
 **Release review: the tooltip of what a recipe makes**
