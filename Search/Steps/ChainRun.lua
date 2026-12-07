@@ -586,8 +586,8 @@ function P.Search(chain)
 		-- (the item the recipe makes, when every row it starts from makes the same one)
 		made = nil
 		if name == "learn" and P.MadeItem then
-			for _, s in ipairs(P.Left(rows)) do
-				local m = P.MadeItem(s)
+			for _, seed in ipairs(P.Left(rows)) do
+				local m = P.MadeItem(seed)
 				if not m or (made and m ~= made) then made = false break end
 				made = m
 			end

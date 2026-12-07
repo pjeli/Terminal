@@ -176,11 +176,27 @@ end
 
 UI.PlaceTip = PlaceTip -- (a prompt badge's pop-out takes this same place: Prompt.lua)
 
+--- Whether tooltip `t` has item `id` in it already, below its first line: a recipe item's, which the game may draw with
+--- the item it makes inside (1.11.4, release review: not twice). By its name on a line of its own.
+local function TipHasItem(t, id)
+	local ok, name = pcall(C_Item.GetItemNameByID, id)
+	if not ok or type(name) ~= "string" or name == "" or ns.Secret(name) then return false end
+	local base, n = t:GetName(), t:NumLines()
+	if type(base) ~= "string" or type(n) ~= "number" then return false end
+	for i = 2, n do
+		local fs = _G[base .. "TextLeft" .. i]
+		local s = fs and fs:GetText()
+		if type(s) == "string" and not ns.Secret(s) and s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == name then return true end
+	end
+	return false
+end
+UI.TipHasItem = TipHasItem -- (tests)
+
 --- The second tooltip for `e`, under `t` (the row's, shown): the item its recipe makes, unless `t` shows that item already.
 --- `alone`: the row has no tooltip of its own (a chest a recipe is found in): it takes the first one's place.
 local function ShowMade(t, e, shownID, alone)
 	local id = UI.MadeItemOf(e)
-	if not id or id == shownID then UI.HideMadeTip() return end
+	if not id or id == shownID or (not alone and TipHasItem(t, id)) then UI.HideMadeTip() return end
 	local m = MadeTip()
 	m:SetOwner(UI.frame, "ANCHOR_NONE")
 	m:ClearAllPoints()
@@ -190,6 +206,14 @@ local function ShowMade(t, e, shownID, alone)
 	m:AddLine(L["What the recipe makes"], 0.6, 0.6, 0.6)
 	m.forID, m.entry = id, e
 	m:Show()
+	-- (no room under the row's, near the bottom of the screen: beside it, away from the terminal; 1.11.4)
+	local bottom, h = t:GetBottom(), m:GetHeight()
+	if not alone and type(bottom) == "number" and type(h) == "number" and bottom - 4 - h < 0 then
+		m:ClearAllPoints()
+		local ok, roomRight = pcall(RoomRight)
+		if ok and roomRight == false then m:SetPoint("TOPRIGHT", t, "TOPLEFT", -4, 0)
+		else m:SetPoint("TOPLEFT", t, "TOPRIGHT", 4, 0) end
+	end
 	StyleTip(m)
 	-- (not loaded yet: "Retrieving item information" until it is; drawn again then, while it's the row's)
 	if UI.ItemCached and not UI.ItemCached(id) then
@@ -215,10 +239,11 @@ function UI:UpdateTooltip()
 	-- the same row still selected and its tooltip still up: nothing to redraw (only kept beside the
 	-- terminal, which may have been dragged)
 	if e and t.entry == e and t:IsShown() then PlaceTip(t) return end
-	UI.HideMadeTip()
 	-- (the same row with nothing to show: worked out once, not on every keystroke and every frame of a spread search.
-	-- Redraw and ForgetTooltip clear it)
+	-- Redraw and ForgetTooltip clear it. What its recipe makes, shown alone in its place, stays: 1.11.4, it went at the
+	-- next redraw)
 	if e and t.noneFor == e then return end
+	UI.HideMadeTip()
 	t.noneFor = nil
 	t:Hide()
 	HideComparisons(t)

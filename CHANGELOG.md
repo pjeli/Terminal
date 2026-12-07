@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.4 (in testing)
+
+**Release review: the tooltip of what a recipe makes**
+- Shown alone, for a row with no tooltip of its own (a quest or a chest a recipe comes from), it went away at the
+  list's next redraw; it stays while the row is selected.
+- Not shown twice: when the row's own tooltip has the made item in it already (the game may draw a recipe item's
+  tooltip with the item inside), no second one.
+- Near the bottom of the screen, with no room under the row's tooltip, it goes beside it, away from the terminal.
+
 ## 1.11.3 (in testing)
 
 **What a recipe makes, and quests before random chests** (the player's report, with "where to learn Copper Chain

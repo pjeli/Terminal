@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.11.3", when = "in testing",
+		v = "1.11.4", when = "in testing",
 		items = {
 			"A recipe's tooltip shows the item it makes in a second tooltip below, in \"recipes i'm missing\" and on every row of \"where to learn ...\"; a quest that rewards a recipe or an item is listed before the random chests it's found in.",
 			"\"Quest chain for <quest>\" shows the whole chain from any step: the quests before it and after it, each saying whether it's done, in your log, one you can take now, or what it waits for; how far you are and the best upgrade ahead. \"My quest chains\": where each quest in your log stands in its chain.",

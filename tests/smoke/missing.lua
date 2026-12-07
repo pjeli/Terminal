@@ -343,8 +343,29 @@ do
 		UI.sel = at["Supplying the Front"]; UI:SelectionChanged()
 		local m = UI.MadeTip()
 		check(m:IsShown() and m.forID == 92406, "a row with no tooltip of its own (a quest, a chest): the made item in its place")
+		-- (1.11.4, release review) kept up while the row stays selected: the next redraw put it away
+		UI:UpdateTooltip(); UI:UpdateTooltip()
+		check(m:IsShown() and m.forID == 92406, "the made item alone: still up after a redraw")
 		UI.sel = at["Plans: Thorium Belt"]; UI:SelectionChanged()
 		check(_G.TerminalTooltip:IsShown() and m:IsShown() and m.forID == 92406, "the plans' row: its own tooltip, the made item under it")
+		-- (1.11.4) no room under it, near the bottom of the screen: beside it
+		local tt = _G.TerminalTooltip
+		tt.GetBottom, m.GetHeight = function() return 50 end, function() return 200 end
+		UI:HideTooltip(); UI:UpdateTooltip()
+		local pt = m.lastPoint or {}
+		check(m:IsShown() and pt[2] == tt and pt[3] ~= "BOTTOMLEFT", "no room under the row's tooltip: beside it: " .. tostring(pt[1]) .. " " .. tostring(pt[3]))
+		tt.GetBottom, m.GetHeight = nil, nil
+		-- (1.11.4) the game drew the item inside the plans' tooltip already (a recipe's tooltip may): not twice
+		local nameOf = C_Item.GetItemNameByID
+		C_Item.GetItemNameByID = function(id) if id == 92406 then return "Thorium Belt" end return nameOf and nameOf(id) end
+		tt.NumLines = function() return 3 end
+		_G.TerminalTooltipTextLeft2 = { GetText = function() return "|cff1eff00Thorium Belt|r" end }
+		UI:HideTooltip(); UI:UpdateTooltip()
+		check(tt:IsShown() and not m:IsShown(), "the plans' tooltip shows the belt already: no second one")
+		_G.TerminalTooltipTextLeft2 = { GetText = function() return "Use: Teaches you how to make a Thorium Belt." end }
+		UI:HideTooltip(); UI:UpdateTooltip()
+		check(m:IsShown(), "only named in a sentence: the second one shows")
+		tt.NumLines, _G.TerminalTooltipTextLeft2, C_Item.GetItemNameByID = nil, nil, nameOf
 		UI.results = { { name = "Thorium Belt", kind = "items", itemID = 92406, link = "item:92406", pipeMade = 92406 } }
 		UI.sel = 1; UI:UpdateTooltip()
 		check(not m:IsShown(), "the row's tooltip is that item: no second one")
