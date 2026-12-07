@@ -524,6 +524,14 @@ function UI:HideTooltip()
 end
 
 --- The tooltip drawn again the next time it's asked for (ApplyTheme: its colours changed).
+--- The row's tooltip drawn again when it's the one up (a boat's time counting down, List.lua's LiveTick).
+function UI:RefreshTooltipFor(e)
+	if tip and e and tip.entry == e and tip:IsShown() then
+		tip.entry = nil
+		self:UpdateTooltip()
+	end
+end
+
 function UI:ForgetTooltip()
 	if tip then tip.entry, tip.noneFor = nil, nil end
 end

@@ -234,6 +234,60 @@ do
 		for _, e in ipairs(tr) do if e.way == "road" then roads = roads + 1 end end
 		check(roads == 2, "a road into a zone not known: left out: " .. roads)
 
+		-- (1.12.1) when a boat leaves or comes in: OneForAll's TransportTime, its answer only; none without it
+		local auber, tram, road = tn[L["Boat to %s"]:format("Auberdine, Darkshore")], tn[L["Tram to %s"]:format("Ironforge")], tn[L["Road to %s"]:format("Arathi Highlands")]
+		check(W.TimeOf(auber) == nil and W.TimeText(tram) == nil, "a OneForAll without TransportTime: no times")
+		local asked = {}
+		local leave = 83.4
+		OneForAll.TransportTime = function(map, dest)
+			asked[#asked + 1] = map .. ":" .. tostring(dest)
+			if map == 1437 and dest == "Auberdine, Darkshore" then return "dock", leave, 4 end
+			if map == 1453 and dest == "Ironforge" then return "away", 245, 2 end
+			if map == 1439 then error("boom") end
+			return "dock", 10, 1
+		end
+		check(W.TimeText(auber) == L["leaves in %s"]:format("1:23") and W.TimeText(tram) == L["arrives in %s"]:format("4:05"),
+			"its answer, as minutes and seconds: " .. tostring(W.TimeText(auber)) .. " / " .. tostring(W.TimeText(tram)))
+		check(asked[1] == "1437:Auberdine, Darkshore", "asked with the dock's map and where it goes, as OneForAll names them: " .. tostring(asked[1]))
+		check(W.TimeText(road) == nil and road.liveDetail == nil, "a road: no time")
+		check(W.TimeText(tn[L["Boat to %s"]:format("Stormwind Harbor, Stormwind City")]) == nil, "its error: no time, no error")
+		local tl = {}
+		check(pcall(auber.tooltip, auber, setmetatable({ AddLine = function(_, s) tl[#tl + 1] = s end, SetText = function() end }, { __index = function() return function() end end })),
+			"the tooltip draws")
+		tl = table.concat(tl, "\n")
+		check(tl:find(L["leaves in %s"]:format("1:23"), 1, true) and tl:find(L["OneForAll's times: up to about %d seconds off"]:format(4), 1, true),
+			"the tooltip: when, and how far off: " .. tl)
+		local il = table.concat(ns.commands.integrations.run(""), "\n")
+		check(il:find(L["when the boats and zeppelins leave"], 1, true), ".integrations says it has the times: " .. il)
+		-- the row says it, counting down while it shows; the tick stops with the terminal
+		UI:Open("@transport auberdine"); FlushAll()
+		local rr = UI.rows[1]
+		local d1 = rr and rr.detail:GetText() or ""
+		check(UI.Results()[1] == auber and d1:find(L["leaves in %s"]:format("1:23"), 1, true) == 1 and d1:find("Wetlands", 1, true),
+			"the row's detail starts with when it leaves: " .. d1)
+		leave = 82.2
+		UI.LiveTick()
+		local d2 = rr.detail:GetText() or ""
+		check(d2:find(L["leaves in %s"]:format("1:22"), 1, true) == 1 and d2:find("Wetlands", 1, true) and not d2:find("1:23", 1, true),
+			"a second later, the row says so: " .. d2)
+		check(not tostring(auber.detail):find(":2", 1, true), "the row's own detail stays without the time: " .. tostring(auber.detail))
+		local ticks, after = 0, C_Timer.After
+		C_Timer.After = function(d, f) if f == UI.LiveTick then ticks = ticks + 1 end return after(d, f) end
+		UI.LiveTick()
+		check(ticks == 1, "open: the next second asked for: " .. ticks)
+		UI:Hide(); FlushAll()
+		ticks = 0
+		UI.LiveTick()
+		check(ticks == 0, "closed: the tick stops")
+		UI:Open("@transport road arathi"); FlushAll()
+		check(UI.rows[1].live == nil and ticks == 0, "only roads: nothing ticks: " .. ticks)
+		UI:Hide(); FlushAll()
+		C_Timer.After = after
+		-- ("when does the next boat to auberdine leave": the boat to Auberdine, not "auberdine leave")
+		local tq = W.Question("when does the next boat to auberdine leave")
+		check(tq and tq.to == "auberdine" and #tq.words == 0, "when does the next boat to auberdine leave: " .. tostring(tq and tq.to))
+		OneForAll.TransportTime = nil
+
 		-- the questions
 		for _, s in ipairs({ "favor recipes", "merchant's favor recipes", "alchemy favor recipes", "favor recipes i don't know",
 			"nearest boat", "boat to auberdine", "where is the tram", "zone exits", "boats" }) do

@@ -854,8 +854,22 @@ local function SetIcon(r, e)
 end
 UI.SetIcon = SetIcon -- (tests)
 
+--- A row's detail with what it says right now in front (a boat's "leaves in 1:23", World.lua's W.TimeText): the
+--- row's liveDetail, a function shared by its rows. The row remembers it, and LiveTick redraws it every second.
+local LIVE_SEP = ns.DETAIL_SEP
+local function WithLive(r, e, text)
+	local f = e.liveDetail
+	r.live, r.liveBase = nil, nil
+	if type(f) ~= "function" then return text end
+	local ok, now = pcall(f, e)
+	if not (ok and type(now) == "string" and now ~= "") then return text end
+	r.live, r.liveBase = e, text
+	return text ~= "" and (now .. LIVE_SEP .. text) or now
+end
+
 local function FillRow(self, r, e, light)
 	r:Show()
+	r.live, r.liveBase = nil, nil
 	if e.raw then
 		r.label:SetText(Theme.FixColors(e.name))
 	else
@@ -892,7 +906,7 @@ local function FillRow(self, r, e, light)
 			r.detailW = "dist"
 		end
 		r.detail:SetJustifyH("LEFT")
-		r.detail:SetText(rest)
+		r.detail:SetText(WithLive(r, e, rest))
 	else
 		if r.distShown then
 			r.distShown, r.distRest = nil, nil
@@ -907,10 +921,41 @@ local function FillRow(self, r, e, light)
 			-- Rewards.lua)
 			local how = self.showField and not e.raw and ns.FIELD_DETAIL[self.showField]
 			local d = how and how(e, self.showField)
-			r.detail:SetText(d or e.detail or "")
+			r.detail:SetText(e.raw and (d or e.detail or "") or WithLive(r, e, d or e.detail or ""))
 		end
 		FitDetail(r)
 	end
+end
+
+-- (1.12.1) Rows whose detail says a time (a boat's "leaves in 1:23"): redrawn once a second while one shows, the
+-- selected one's tooltip too; nothing runs once none does or the terminal is closed.
+local liveDue = false
+local function LiveTick()
+	liveDue = false
+	if not UI:IsShown() then return end
+	local any = false
+	for i = 1, MAX_ROWS do
+		local r = rows[i]
+		local e = r.live
+		if e and r:IsShown() and not r.leaving then
+			local base = r.liveBase or ""
+			r.detail:SetText(WithLive(r, e, base))
+			if r.live then any = true end
+			if r.distShown == nil then FitDetail(r) end
+		end
+	end
+	if not any then return end
+	local sel = UI.results and UI.results[UI.sel]
+	if sel and UI.RefreshTooltipFor then UI:RefreshTooltipFor(sel) end
+	UI.StartLive()
+end
+UI.LiveTick = LiveTick -- (tests)
+
+--- The once-a-second redraw started (once: a tick already waiting goes on).
+function UI.StartLive()
+	if liveDue or not (C_Timer and C_Timer.After) then return end
+	liveDue = true
+	C_Timer.After(1, LiveTick)
 end
 
 ----------------------------------------------------------------------
@@ -980,6 +1025,7 @@ function UI:Render()
 		local r = rows[i]
 		local idx = UI.offset + i
 		local e = (i <= LY.ROWS) and UI.results[idx] or nil
+		if not e then r.live = nil end -- (a row going or gone says no time)
 		if e then
 			entering = EnterRow(r, animated, now, entering)
 			FillRow(self, r, e, light)
@@ -997,6 +1043,9 @@ function UI:Render()
 	end
 	self:FitHeight()
 	ShowSelection(self)
+	for i = 1, LY.ROWS do
+		if rows[i] and rows[i].live then UI.StartLive() break end
+	end
 end
 
 --- The selection moved to another row that's already on screen: only what shows the selection is

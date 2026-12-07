@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.12.1 (in testing)
+
+**When the boats and zeppelins leave** (with OneForAll; the player: "tied to having OneForAll")
+- A boat's, zeppelin's, airship's or the Deeprun Tram's row (`@transport`, "boat to auberdine", "nearest boat") says
+  when it leaves ("leaves in 1:23", while it's at the dock) or comes in ("arrives in 4:05"), first in its detail,
+  counting down every second while it shows; its tooltip says it too, and how many seconds off OneForAll says it can be.
+- "when does the next boat to auberdine leave", "zeppelin to orgrimmar times": the boat or zeppelin asked for, with its
+  time.
+- The times are OneForAll's own answer (its `TransportTime`, from the server's clock), asked while it's installed:
+  nothing of it copied. Without OneForAll, or with one older than its times, no times (and no `@transport`).
+  `.integrations` says when it has them.
+- No new files: a /reload is enough.
+
 ## 1.12.0
 
 Terminal 1.12: a quest's whole chain from any step, and "my quest chains"; the item a recipe makes in a second

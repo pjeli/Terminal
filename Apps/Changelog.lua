@@ -14,6 +14,12 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.12.1", when = "in testing",
+		items = {
+			"With OneForAll: a boat's, zeppelin's, airship's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport): OneForAll's own times.",
+		},
+	},
+	{
 		v = "1.12.0", when = "released December 2026",
 		items = {
 			"\"Quest chain for <quest>\" shows the whole chain from any step: the quests before it and after it, each saying whether it's done, in your log, one you can take now, or what it waits for; how far you are and the best upgrade ahead. \"Quests before <quest>\" lists the ones before it alone.",
@@ -42,16 +48,6 @@ CL.LOG = {
 			"Ask \"what biome am i in\" or \"what biome is duskwood\" (any zone, subzone or dungeon): its area types, from the game's own lists; a dungeon and the building outside it named alike are told apart.",
 			"\"gear with a bonus here\" (bonus:here) finds your gear whose bonus grows where you stand; \"forest biome\" finds gear with a Forest bonus.",
 			".zen: your right, middle and side mouse buttons work outside Terminal (turn the camera, auto run); only a left-click closes it.",
-		},
-	},
-	{
-		v = "1.9.0", when = "released November 2026",
-		items = {
-			"Find gear by its bonus: where it grows (\"haunted bonus\", bonus:swamp) or what it's against (\"against undead\", bonus:troll), read from its tooltip; with the rest of a search too (\"reputation rewards that deal 2x damage to trolls\"); | group by bonus.",
-			"@loot's thousands of items are read for bonuses in the background, the footer counting them down, and remembered for next time.",
-			".pick: someone of your group picked at random, with a roll of names on screen and the pick said in group chat as it lands (.pick quiet: only you; .pick tacos, pizza, sushi: one of those).",
-			"\"what layer am i on\" says WoW Forever hides your layer since its November 20 hotfix, and nothing relies on the realm name it no longer gives.",
-			"Fixed: @xp listing nothing after an alt forgotten before, a Battle.net friend twice on the map, and the fixes of a review.",
 		},
 	},
 }

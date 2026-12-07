@@ -8,6 +8,8 @@ local OA = ns.OneForAll
 -- Loot.lua's rows), the recipes the Merchant's Favor buys (a way to learn the ones you don't know: MissingRecipes.lua's
 -- rows) and @transport (the boats, zeppelins, airships and the tram, and where each zone's roads cross into the next).
 -- "favor recipes i don't know", "nearest boat", "zeppelin to orgrimmar", "zone exits" ask for them (Simple mode).
+-- (1.12.1, the player: "tied to having OneForAll") A boat's, zeppelin's, airship's or the tram's row says when it leaves
+-- or comes in, counting down: OneForAll's own answer (its TransportTime), never worked out here; without it, none.
 
 local W = {}
 OA.World = W
@@ -237,9 +239,42 @@ function W.Transports()
 	end)
 end
 
+--- When it leaves or comes in, as OneForAll says (its TransportTime, from the server's clock): "dock" (it's here), the
+--- seconds until it leaves and how many seconds off that can be; or "away", the seconds until it arrives, how far off.
+--- nil without OneForAll, a road, a way it has no time for, or a OneForAll without times (older than 6.9).
+function W.TimeOf(e)
+	if not (e and e.way ~= "road" and Num(e.ui) and type(e.to) == "string") then return nil end
+	local lib = OA.Lib()
+	local f = lib and rawget(lib, "TransportTime")
+	if type(f) ~= "function" then return nil end
+	local ok, state, secs, q = pcall(f, e.ui, e.to)
+	if not ok or (state ~= "dock" and state ~= "away") then return nil end
+	secs = Num(secs)
+	if not secs then return nil end
+	return state, math.max(0, secs), Num(q)
+end
+
+--- Seconds as minutes and seconds: 83 -> "1:23".
+local function Clock(s)
+	s = math.floor(s + 0.5)
+	return ("%d:%02d"):format(math.floor(s / 60), s % 60)
+end
+
+--- A row's time, as its detail starts and its tooltip says it: "leaves in 1:23", "arrives in 4:05"; nil without one.
+--- (Shared by every row as its liveDetail: List.lua redraws it every second while such a row shows.)
+function W.TimeText(e)
+	local state, secs = W.TimeOf(e)
+	if not state then return nil end
+	return (state == "dock" and L["leaves in %s"] or L["arrives in %s"]):format(Clock(secs))
+end
+
 local function TransportTooltip(e, t)
 	t:SetText(e.name, 1, 0.82, 0)
 	if e.zone then t:AddLine(e.zone .. "  " .. ("%.1f, %.1f"):format(e.px, e.py), 1, 1, 1) end
+	local state, _, q = W.TimeOf(e)
+	if state == "dock" then t:AddLine(W.TimeText(e), 0.45, 1, 0.45)
+	elseif state then t:AddLine(W.TimeText(e), 0.75, 0.75, 0.75) end
+	if state and q then t:AddLine(L["OneForAll's times: up to about %d seconds off"]:format(q), 0.5, 0.5, 0.5) end
 	if e.sides == "A" then t:AddLine(L["Alliance only"], 0.4, 0.6, 1) elseif e.sides == "H" then t:AddLine(L["Horde only"], 1, 0.4, 0.4) end
 	t:AddLine(L["Ways from OneForAll"], 0.5, 0.5, 0.5)
 end
@@ -256,7 +291,7 @@ function W.TransportRows()
 				sides = w.sides, zone = zone, ui = w.ui, px = w.x, py = w.y, target = w.target, order = (w.way == "road" and 10000 or 0) + i,
 				icon = (w.way == "road" and "Interface\\Icons\\INV_Misc_Map_01") or (w.way == "tram" and "Interface\\Icons\\INV_Misc_Gear_01")
 					or "Interface\\Icons\\Ability_Mount_RidingHorse",
-				tooltip = TransportTooltip, generic = false, pinName = name,
+				tooltip = TransportTooltip, generic = false, pinName = name, liveDetail = w.way ~= "road" and W.TimeText or nil,
 				detail = (zone or "") .. ((w.sides == "A" and (SEP .. L["Alliance only"])) or (w.sides == "H" and (SEP .. L["Horde only"])) or ""),
 				text = Lower(table.concat({ WAY_WORDS[w.way], L["transport"], w.to, zone or "" }, " ")),
 			}
@@ -288,6 +323,8 @@ OA.AddStatus(function()
 	local f, t = W.FavorData(), W.Transports()
 	if f then parts[#parts + 1] = L["%d Merchant's Favor recipes (on the recipes you don't know)"]:format(#f.recipes) end
 	if t then parts[#parts + 1] = L["%d ways (@transport)"]:format(#t) end
+	local lib = t and OA.Lib()
+	if lib and type(rawget(lib, "TransportTime")) == "function" then parts[#parts + 1] = L["when the boats and zeppelins leave"] end
 	if W.DropChances() then parts[#parts + 1] = L["drop chances on @loot"] end
 	if W.WeaponMasters() then parts[#parts + 1] = L["weapon masters"] end
 	return #parts > 0 and table.concat(parts, ", ") or nil
@@ -308,6 +345,10 @@ local ASK = { i = true, im = true, ["do"] = true, the = true, a = true, an = tru
 	which = true, show = true, list = true, me = true, of = true, ["for"] = true, ["in"] = true, at = true, can = true, get = true,
 	my = true, all = true, yet = true, merchants = true, merchant = true, recipes = true, recipe = true, with = true, buy = true,
 	take = true, catch = true, here = true, zone = true, out = true, ways = true, way = true, from = true, this = true }
+-- ("when does the next boat to auberdine leave": its row says when, 1.12.1; said anywhere, never part of where it goes)
+local TIMEW = { when = true, does = true, next = true, leave = true, leaves = true, leaving = true, depart = true,
+	departs = true, arrive = true, arrives = true, come = true, comes = true, time = true, times = true, timer = true,
+	timers = true, schedule = true, due = true }
 
 --- The question: { what = "favor" (prof, unknown, known) | "way" (way, to, near, here) }, or nil.
 function W.Question(text)
@@ -357,7 +398,7 @@ function W.Question(text)
 		end
 		for i, w in ipairs(words) do
 			if NEAR[w] then q.near = true
-			elseif WAYW[w] or (toAt and i == toAt) then -- (said)
+			elseif WAYW[w] or TIMEW[w] or (toAt and i == toAt) then -- (said)
 			elseif toAt and i > toAt then q.to = (q.to and (q.to .. " ") or "") .. w
 			elseif not ASK[w] then q.words[#q.words + 1] = w end
 		end
