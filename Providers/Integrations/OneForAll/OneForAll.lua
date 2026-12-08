@@ -19,8 +19,8 @@ local I = ns.Integrations
 --   GearValue, GearIndex                  is:upgrade judged by OneForAll's gear value, its suggested gear (Upgrades.lua)
 --   UI.panels, OpenPanel                  its window's tabs as @panel rows (below): through its public API where
 --                                         it has one (GetTabs, OpenTab; 1.12.3), its list only for their names
---   OneForAll_API                         its public API (6.10+): Terminal's own page in its window (Page.lua),
---                                         its tabs (above), its "thank who buffs you" option (Core/Thanks.lua)
+--   OneForAll_API                         its public API (6.10+): its tabs (above), its "thank who buffs you" option
+--                                         (Core/Thanks.lua)
 
 local OA = {}
 ns.OneForAll = OA

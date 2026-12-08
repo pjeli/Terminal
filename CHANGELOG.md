@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.4 (in testing)
+
+**Terminal's page in OneForAll's window removed** (the player: "I don't think it works that well")
+- The "Terminal" page in OneForAll's plugins tab (1.12.2) is gone, and with it the terminal's docked mode: it opens
+  where you put it, as before. 1.12.3's use of OneForAll's public API (`@panel`'s tabs, its thanking option) stays.
+- A file removed: restart the game (a /reload isn't enough).
+
 ## 1.12.3 (in testing)
 
 **OneForAll's public API first**

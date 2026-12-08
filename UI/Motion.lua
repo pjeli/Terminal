@@ -26,13 +26,6 @@ local function Anchor(dy)
 	local frame = UI.frame
 	local pt = ns.db and ns.db.point
 	frame:ClearAllPoints()
-	local d = UI.dock
-	if d then -- (docked in OneForAll's page: at its top, its margin above; UI.FitDock)
-		local s = frame:GetScale()
-		s = (type(s) == "number" and s > 0) and s or 1
-		frame:SetPoint("TOP", d, "TOP", 0, -UI.DOCK_PAD / s + (dy or 0))
-		return
-	end
 	if pt then
 		frame:SetPoint(pt[1], UIParent, pt[2], pt[3], pt[4] + (dy or 0))
 	else

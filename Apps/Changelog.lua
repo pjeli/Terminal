@@ -14,9 +14,8 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.12.3", when = "in testing",
+		v = "1.12.4", when = "in testing",
 		items = {
-			"With OneForAll: Terminal has a page in its window (the jigsaw tab at the right, \"Terminal\"): opened there, the search sits in the page, as wide as it is; Enter and Esc work as always, and a click on the bar brings it back.",
 			"With OneForAll: a boat's, zeppelin's, airship's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport): OneForAll's own times.",
 		},
 	},

@@ -156,7 +156,6 @@ do
 			UI:Disarm()
 			LetGo()
 			if ns.Zen then ns.Zen.Closed() end -- (.zen: the interface comes back, unless one of Terminal's apps took its place)
-			UI.dock = nil -- (docked for that run only: the next opens where it rests, UI.FitDock)
 			-- closed by the game (a window it opened, Esc): the click catcher and the row menu go too, a frame later (a
 			-- click on either may be what's closing it, and its PostClick still needs its entry to finish)
 			C_Timer.After(0, function()
@@ -579,46 +578,12 @@ end
 -- Theme
 ----------------------------------------------------------------------
 
-----------------------------------------------------------------------
--- Docked (1.12.2): the terminal inside another window's page, OneForAll's plugin page (Providers/Integrations/
--- OneForAll/Page.lua). UI.dock is that page's frame for one run: set before UI:Open, gone when the terminal closes
--- (its OnHide). While docked the frame is the page's child (raised and hidden with its window), as wide as the page
--- less its margins, its rows as many as fit; it isn't dragged and .zen leaves the interface as it is.
-----------------------------------------------------------------------
-
-UI.DOCK_PAD = 12 -- the page's margin round the terminal
-
-local function DockScale(t)
-	local s = t and t.scale
-	return (type(s) == "number" and s > 0) and s or 1
-end
-
---- The frame's width: the theme's, or docked the page's less its margins (in the frame's own scale).
-function UI.FrameWidth(t)
-	local d = UI.dock
-	local w = d and d:GetWidth()
-	if type(w) == "number" and w > 0 then return math.max(200, (w - 2 * UI.DOCK_PAD) / DockScale(t)) end
-	return t.width
-end
-
---- Docked: how many rows fit in the page (its height less the margins, the prompt, the footer and room for the tabs'
---- strip and the bar); nil when not docked.
-function UI.DockRows(t)
-	local d = UI.dock
-	local h = d and d:GetHeight()
-	if type(h) ~= "number" or h <= 0 then return nil end
-	local room = (h - 2 * UI.DOCK_PAD) / DockScale(t) - LY.HEADER_H - FOOTER_H - 60
-	return math.floor(room / LY.ROW_H)
-end
-
 --- The layout numbers, from the theme (every file reads them through UI.layout).
 local function ApplyLayout(t)
 	LY.ROWS = math.max(1, math.min(MAX_ROWS, t.rows))
 	LY.ROW_H = math.max(22, t.fontSize + 12)
 	LY.HEADER_H = math.max(50, t.fontSize + 36)
 	LY.LINE_H = t.fontSize + 6
-	local fit = UI.DockRows(t)
-	if fit then LY.ROWS = math.max(1, math.min(LY.ROWS, fit)) end
 	UI.linesKey = nil -- (fonts changed: the prompt's lines are measured again)
 end
 
@@ -808,7 +773,7 @@ function UI:ApplyTheme()
 
 	ApplyLayout(t)
 	ApplyFooterLayout(t)
-	frame:SetWidth(UI.FrameWidth(t))
+	frame:SetWidth(t.width)
 	self.snapNext = true -- a new layout: no growing into it
 	self:FitHeight()
 	frame:SetScale(t.scale)
@@ -1025,7 +990,6 @@ do
 	end
 
 	function UI:DragStart(f)
-		if self.dock then return end -- (docked in a page: it stays there)
 		local left, top = f:GetLeft(), f:GetTop()
 		if type(left) ~= "number" or type(top) ~= "number" or not GetCursorPosition then
 			f:StartMoving() -- (no position to work from: the game moves it, unsnapped)
@@ -1044,7 +1008,6 @@ do
 
 	function UI:DragStop(f)
 		local d = self.drag
-		if self.dock and not d then return end -- (docked: never dragged, the page's spot isn't kept as its own)
 		if d and not d.plain then self:DragTick() end
 		self.drag = nil
 		if d and d.guides then
@@ -1069,26 +1032,6 @@ end
 
 --- Opens the terminal on `text` (nil: as you left it, the tab you were on with tabs). `opts`: the category to open in
 --- (`category`), whether this run is foreign to the tabs (`foreign`: RestoreState's, kept by SaveState).
---- Parent, layer and size as UI.dock says (docked in a page, or back where it rests): from UI:Open, before it shows.
-function UI.FitDock()
-	local d = UI.dock
-	if not frame then return end
-	if d then
-		if UI.dockedIn ~= d then frame:SetParent(d) end
-		UI.dockedIn = d -- (the page it's the child of, until it rests on the screen again)
-		local ok, strata = pcall(d.GetFrameStrata, d)
-		frame:SetFrameStrata(ok and type(strata) == "string" and strata or "DIALOG")
-		local lvl = d:GetFrameLevel()
-		frame:SetFrameLevel((type(lvl) == "number" and lvl or 1) + 10)
-		UI:ApplyTheme() -- (the page's width, the rows that fit: it may have been resized since)
-	elseif UI.dockedIn then
-		UI.dockedIn = nil
-		frame:SetParent(UIParent)
-		frame:SetFrameStrata("DIALOG")
-		UI:ApplyTheme()
-	end
-end
-
 function UI:Open(text, opts)
 	Build()
 	self.tabKept, self.searchKept = nil, nil
@@ -1136,7 +1079,6 @@ function UI:Open(text, opts)
 	-- still fading out, the fading rows go at once too)
 	UI.results, UI.sel, UI.offset = {}, 1, 0
 	self.searchJob, self.mode, self.sendTo = nil, "search", nil
-	UI.FitDock() -- (docked in a page or back on the screen: before it shows, the last rows gone)
 	self.snapNext = true
 	self:FitHeight(text or "")
 	frame:Show()
