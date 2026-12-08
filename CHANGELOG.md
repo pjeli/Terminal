@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.3 (in testing)
+
+**OneForAll's public API first**
+- OneForAll now has a public API (`OneForAll_API`), the one part of it other addons are asked to rely on. Where it
+  covers what Terminal reads, Terminal asks it first: its window's tabs in `@panel` (which tabs there are, opened
+  through it; their names and order still from its own list when that's readable, else the tab's key), and its "Thank
+  players who buff you" option (`.set thankBuffs` leaves the thanking to OneForAll while that's on).
+- Everything else Terminal shows from OneForAll (Library Books, hunter pets, Waylaid Crates, Ley Lines, boats and
+  their times, gear value, reputation rewards, item sets, drop chances, bosses, enchants) isn't in its API yet: read
+  from its tables as before, each checked, and said in chat if it changes shape.
+- No new files: a /reload is enough.
+
 ## 1.12.2 (in testing)
 
 **Terminal in OneForAll's window** (with OneForAll 6.10 or later; the player: "implement Terminal into here for better

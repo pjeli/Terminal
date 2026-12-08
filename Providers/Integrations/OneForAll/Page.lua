@@ -14,15 +14,6 @@ OA.PAGE_KEY = "terminal"
 local ICON = "Interface\\Icons\\INV_Misc_Spyglass_03" -- (Terminal's own, its TOC's IconTexture)
 local DESC = "Search everything with Terminal: items, quests, spells, NPCs, places, recipes and OneForAll's own lists."
 
---- OneForAll's public API (version 1 or later), or nil.
-function OA.API()
-	local api = rawget(_G, "OneForAll_API")
-	if type(api) ~= "table" then return nil end
-	local v = rawget(api, "version")
-	if type(v) ~= "number" or v < 1 then return nil end
-	return api
-end
-
 local page -- the page's frame (OneForAll's panel), once it was made
 
 --- Terminal opened docked in the page, when the page is in sight. True when it is (opened now, or already).
@@ -85,11 +76,11 @@ function OA.BuildPage(panel)
 end
 
 OA.AddSetup(function()
-	local api = OA.API()
-	if not api or OA.pageAdded or type(rawget(api, "RegisterPanel")) ~= "function" then return end
+	local register = OA.ApiFn("RegisterPanel")
+	if not register or OA.pageAdded then return end
 	local desc = L[DESC]
 	if #desc > 120 then desc = DESC end -- (its limit; a translation longer than that would refuse the page)
-	local ok, added, why = pcall(api.RegisterPanel, { addon = "Terminal", key = OA.PAGE_KEY, label = "Terminal",
+	local ok, added, why = pcall(register, { addon = "Terminal", key = OA.PAGE_KEY, label = "Terminal",
 		desc = desc, icon = ICON, create = OA.BuildPage })
 	if ok and added then
 		OA.pageAdded = true

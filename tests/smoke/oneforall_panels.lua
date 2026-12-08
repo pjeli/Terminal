@@ -13,7 +13,7 @@ end
 
 io.write("[oneforall: its window's tabs in @panel]\n")
 do
-	local save = { lib = rawget(_G, "OneForAll"), failed = I.failed, on = OA.on, print = ns.Print, extras = ns.PanelExtras, added = OA.panelsAdded,
+	local save = { api = rawget(_G, "OneForAll_API"), lib = rawget(_G, "OneForAll"), failed = I.failed, on = OA.on, print = ns.Print, extras = ns.PanelExtras, added = OA.panelsAdded,
 		providers = ns.providers, order = ns.providerOrder }
 	local said = {}
 	ns.Print = function(_, m) said[#said + 1] = m end
@@ -71,12 +71,33 @@ do
 		local s = false
 		for _, m in ipairs(said) do if m:find(L["Its window's tabs (in @panel) are unavailable."], 1, true) then s = true end end
 		check(s, "said in chat: " .. tostring(said[1]))
+		-- (1.12.3) its public API first: the tabs it names (GetTabs), opened through it (OpenTab); their names and order
+		-- from its own list when that's there, else each key as its name, A-Z
+		local viaApi = {}
+		_G.OneForAll = { UI = { panels = { { key = "dungeons", label = "Dungeons & Raids" }, { key = "armory", label = "Armory" } } } }
+		_G.OneForAll_API = { version = 1, GetTabs = function() return { "armory", "dungeons", "plugins" } end,
+			OpenTab = function(k) viaApi[#viaApi + 1] = k; return true end }
+		Fresh()
+		mine = Panels()
+		check(Names(mine) == "OneForAll: Dungeons & Raids | OneForAll: Armory | OneForAll: Plugins",
+			"its API's tabs, named and ordered by its list, the rest after: " .. Names(mine))
+		mine[2].activate(mine[2])
+		check(viaApi[1] == "armory", "Enter: opened through its API: " .. tostring(viaApi[1]))
+		_G.OneForAll = {}
+		Fresh()
+		mine = Panels()
+		check(Names(mine) == "OneForAll: Armory | OneForAll: Dungeons | OneForAll: Plugins", "no list of its own: the keys, A-Z: " .. Names(mine))
+		_G.OneForAll_API = { version = 0, GetTabs = function() return { "armory" } end, OpenTab = function() return true end }
+		Fresh()
+		mine = Panels()
+		check(#mine == 0, "an API older than version 1: not asked")
+		_G.OneForAll_API = nil
 		_G.OneForAll = nil
 		Fresh()
 		mine = Panels()
 		check(#mine == 0, "without OneForAll: none")
 	end)
-	_G.OneForAll = save.lib
+	_G.OneForAll, _G.OneForAll_API = save.lib, save.api
 	ns.providers, ns.providerOrder = save.providers, save.order
 	ns:AliasesChanged()
 	I.failed, OA.on, ns.Print, ns.PanelExtras, OA.panelsAdded = save.failed, save.on, save.print, save.extras, save.added

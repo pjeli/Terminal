@@ -23,12 +23,17 @@ local last = {} -- (a player's name -> when they were last thanked, GetTime)
 local function Yes(v) return v ~= nil and not Secret(v) and v == true end
 local function Now() return (GetTime and GetTime()) or 0 end
 
---- Is OneForAll's own "Thank players who buff you" on? As it is now, while it's loaded: its own reading (QoL.Get), else
---- its live settings (OneForAllDB.qol: a profile is copied into them at login and back at logout, so the profile's own
---- copy is the last session's; 1.5.8, review).
+--- Is OneForAll's own "Thank players who buff you" on? As it is now, while it's loaded: its public API's answer
+--- (GetOption, 1.12.3: nil is off), else its own reading (QoL.Get), else its live settings (OneForAllDB.qol: a profile
+--- is copied into them at login and back at logout, so the profile's own copy is the last session's; 1.5.8, review).
 function TH.OneForAllThanks()
 	local OA = ns.OneForAll
 	if not (OA and OA.Loaded and OA.Loaded()) then return false end
+	local get = OA.ApiFn and OA.ApiFn("GetOption")
+	if get then
+		local ok, v = pcall(get, "thanksBuff")
+		if ok and not Secret(v) then return v == true end
+	end
 	local lib = OA.Lib and OA.Lib()
 	local Q = type(lib) == "table" and type(lib.QoL) == "table" and lib.QoL
 	if Q and type(Q.Get) == "function" then

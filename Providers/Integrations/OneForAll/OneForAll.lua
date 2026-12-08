@@ -17,8 +17,10 @@ local I = ns.Integrations
 --   FAVOR_CRATES, FavorCalc               @crate: the Waylaid Crates, "> bundles", its plan for an amount of Favor (Crates.lua)
 --   SKYBORNE_SPOTS                        @leyline: the Ley Lines and Elemental Convergences (Skyborne.lua)
 --   GearValue, GearIndex                  is:upgrade judged by OneForAll's gear value, its suggested gear (Upgrades.lua)
---   UI.panels, OpenPanel                  its window's tabs as @panel rows (below)
---   OneForAll_API.RegisterPanel           its public API (6.10+): Terminal's own page in its window (Page.lua)
+--   UI.panels, OpenPanel                  its window's tabs as @panel rows (below): through its public API where
+--                                         it has one (GetTabs, OpenTab; 1.12.3), its list only for their names
+--   OneForAll_API                         its public API (6.10+): Terminal's own page in its window (Page.lua),
+--                                         its tabs (above), its "thank who buffs you" option (Core/Thanks.lua)
 
 local OA = {}
 ns.OneForAll = OA
@@ -134,8 +136,55 @@ end
 -- new version is there too. Opening a tab hidden in its settings shows it again, as its own buttons do.
 ----------------------------------------------------------------------
 
+--- OneForAll's public API (OneForAll_API, version 1 or later; its API.md), or nil. The one part of it other addons may
+--- rely on: what it has is asked there first, its own tables only for what it doesn't have.
+function OA.API()
+	if not OA.Loaded() then return nil end
+	local api = rawget(_G, "OneForAll_API")
+	if type(api) ~= "table" then return nil end
+	local v = rawget(api, "version")
+	if type(v) ~= "number" or v < 1 then return nil end
+	return api
+end
+
+--- One of its API's functions, or nil.
+function OA.ApiFn(name)
+	local api = OA.API()
+	local f = api and rawget(api, name)
+	return type(f) == "function" and f or nil
+end
+
+--- Its tabs from its API (GetTabs: their keys): named and ordered as its own list has them when that's readable,
+--- else each key as its name ("armory" -> "Armory"), A-Z. Nil when its API has no tabs.
+local function ApiTabs()
+	local get, open = OA.ApiFn("GetTabs"), OA.ApiFn("OpenTab")
+	if not (get and open) then return nil end
+	local ok, keys = pcall(get)
+	if not ok or type(keys) ~= "table" then return nil end
+	local named, order = {}, {}
+	local lib = OA.Lib()
+	local ui = lib and rawget(lib, "UI")
+	local panels = type(ui) == "table" and rawget(ui, "panels")
+	for i, spec in ipairs(type(panels) == "table" and panels or {}) do
+		if type(spec) == "table" and OA.Text(spec.key) then named[spec.key], order[spec.key] = OA.Text(spec.label), i end
+	end
+	local out = {}
+	for _, k in ipairs(keys) do
+		if OA.Text(k) then out[#out + 1] = { key = k, label = named[k] or ns.UpperFirst(k), api = true } end
+	end
+	if #out == 0 then return nil end
+	table.sort(out, function(a, b)
+		local x, y = order[a.key] or math.huge, order[b.key] or math.huge
+		if x ~= y then return x < y end
+		return a.key < b.key
+	end)
+	return out
+end
+
 --- Its tabs, checked: { { key, label } } in its order, or nil.
 function OA.Tabs()
+	local viaApi = ApiTabs()
+	if viaApi then return viaApi end
 	return OA.Part("tabs", "UI", L["Its window's tabs (in @panel) are unavailable."], function(raw, lib)
 		if type(lib.OpenPanel) ~= "function" then return nil, "OneForAll.OpenPanel is " .. type(lib.OpenPanel) end
 		local out = {}
@@ -148,6 +197,12 @@ function OA.Tabs()
 end
 
 local function OpenTab(e)
+	local open = OA.ApiFn("OpenTab")
+	if open then
+		local ok, done = pcall(open, e.oneForAllTab)
+		if not (ok and done) then ns:Trace("oneforall: OpenTab " .. tostring(e.oneForAllTab) .. " failed: " .. tostring(done)) end
+		return
+	end
 	local lib = OA.Lib()
 	if not (lib and type(lib.OpenPanel) == "function") then return ns:Trace("oneforall: OpenPanel is gone") end
 	local ok, err = pcall(lib.OpenPanel, lib, e.oneForAllTab)

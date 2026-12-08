@@ -123,6 +123,15 @@ local ok, err = pcall(function()
 	_G.OneForAll = {} -- (no QoL to ask: its live settings)
 	_G.OneForAllDB = { qol = { thanksBuff = true }, profiles = { Raid = { qol = { thanksBuff = false } } } }
 	check(TH.OneForAllThanks(), "its live settings read when its reading isn't there")
+	-- (1.12.3) its public API's answer first (GetOption): nil is off, its own tables not read then
+	local apiSave = rawget(_G, "OneForAll_API")
+	local asked
+	_G.OneForAll_API = { version = 1, GetOption = function(k) asked = k; return live[k] end }
+	live.thanksBuff = true
+	check(TH.OneForAllThanks() and asked == "thanksBuff", "its API asked: on")
+	live.thanksBuff = nil
+	check(not TH.OneForAllThanks(), "its API's nil: off (its live settings, on, not read)")
+	_G.OneForAll_API = apiSave
 	loaded.OneForAll = false
 	check(not TH.OneForAllThanks() and TH.On(), "OneForAll not loaded: its saved option doesn't count")
 
