@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.12.2 (in testing)
+
+**Terminal in OneForAll's window** (with OneForAll 6.10 or later; the player: "implement Terminal into here for better
+searching")
+- OneForAll's "3rd party plugins" tab (the jigsaw at the right of its tabs) has a page "Terminal". Opened, Terminal's
+  own search opens inside the page: as wide as the page, as many rows as fit, everything working as it does on its own
+  (Simple and Advanced mode, the bar, tabs, Enter, the row menu).
+- It closes as it always does (Enter on most rows, Esc); a click on the bar at the top of the page opens it again.
+  Closing OneForAll's window or picking another of its tabs closes it too. The next time it opens with its key, it's
+  back where you put it.
+- In combat it doesn't open by itself when the page shows (it takes the keyboard): a click on the bar opens it.
+- While it's in the page it can't be dragged, and `.zen` doesn't fade the interface.
+- Made through OneForAll's public API (`OneForAll_API.RegisterPanel`); `.integrations` says when the page is there.
+  Without OneForAll, or with one older than its plugins tab, nothing changes.
+- A new file: restart the game (a /reload isn't enough).
+
 ## 1.12.1 (in testing)
 
 **When the boats and zeppelins leave** (with OneForAll; the player: "tied to having OneForAll")

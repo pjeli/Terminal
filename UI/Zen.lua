@@ -338,6 +338,7 @@ end
 --- Terminal opened: the interface fades away, the screen dims. Not in combat, and only with .zen on.
 function Z.Opened()
 	if not On() or (InCombatLockdown and InCombatLockdown()) then return false end
+	if ns.UI and ns.UI.dock then return false end -- (docked in OneForAll's page: its window stays as it is)
 	if uiAlpha == nil and Z.Can() then
 		local ok, a = pcall(UIParent.GetAlpha, UIParent)
 		uiAlpha = ok and type(a) == "number" and a or 1

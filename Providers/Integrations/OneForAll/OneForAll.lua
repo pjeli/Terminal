@@ -18,6 +18,7 @@ local I = ns.Integrations
 --   SKYBORNE_SPOTS                        @leyline: the Ley Lines and Elemental Convergences (Skyborne.lua)
 --   GearValue, GearIndex                  is:upgrade judged by OneForAll's gear value, its suggested gear (Upgrades.lua)
 --   UI.panels, OpenPanel                  its window's tabs as @panel rows (below)
+--   OneForAll_API.RegisterPanel           its public API (6.10+): Terminal's own page in its window (Page.lua)
 
 local OA = {}
 ns.OneForAll = OA
