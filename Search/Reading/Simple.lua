@@ -84,7 +84,7 @@ E.CATEGORIES = {
 	{ id = "legacy", label = L["Legacy"], kinds = { "legacy", "legacyreward", "legacyperk", "pvprank" },
 		icon = "Interface\\Icons\\INV_Misc_Coin_17" },
 	{ id = "character", label = L["Character"],
-		kinds = { "gold", "experience", "layer", "lockouts", "durability", "mail", "auctions", "reputation", "currency", "skills", "equipmentset", "itemset" },
+		kinds = { "gold", "experience", "layer", "lockouts", "durability", "mail", "auctions", "reputation", "currency", "skills", "equipmentset", "itemset", "bis" },
 		icon = "Interface\\Icons\\INV_Misc_Book_09" },
 	{ id = "calendar", label = L["Calendar"], kinds = { "calendar" }, icon = "Interface\\Icons\\INV_Misc_Note_06" },
 	{ id = "windows", label = L["Windows"], kinds = { "panels" }, icon = "Interface\\Icons\\INV_Misc_Book_11" },
@@ -312,6 +312,7 @@ E.VERBS = {
 	addons = AddonVerbs,
 	camp = { L["show recipe"], L["make / use"] },
 	crate = { L["what fills it"], L["link in chat"] }, -- (OneForAll's Waylaid Crates: Crates.lua)
+	bis = { L["link in chat"] }, -- (OneForAll's BiS lists: Bis.lua)
 	minimap = function(e) return rawget(e, "shown") and L["hide"] or L["show"] end, -- (an addon's minimap button: MinimapButtons.lua) -- (OneForAll's Waylaid Crates: Crates.lua)
 	-- (Lockboxes.lua: one you carry shown in your bags, else where to get it; Shift+Enter picks its lock, or opens it)
 	lockbox = function(e)

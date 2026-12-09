@@ -760,6 +760,8 @@ KEYS.slot = function(v)
 		return loc ~= "" and SlotIs(loc, want, flat)
 	end
 	return function(e)
+		-- a BiS list's row (@bis): the list's own slot (Providers/Integrations/OneForAll/Bis.lua)
+		if rawget(e, "bisSlot") then return ns.Bis ~= nil and ns.Bis.SlotFits(e, v) == true end
 		-- an enchant option (OneForAll's, @enchant): the slot types it goes on
 		local locs = e.enchantSlots
 		if locs then

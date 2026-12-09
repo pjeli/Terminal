@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.12.6 (in testing)
+
+**BiS lists from OneForAll** (`@bis`; the player: "check against AtlasLoot and OFA and see if you can find their BiS
+lists", then "build it")
+- OneForAll (6.10 or later) shares its pre-raid BiS lists through its public API (wowtbc.gg's lists for WoW Forever: 9
+  classes, 30 specs). Terminal reads them there while it's installed, never copies them. AtlasLoot's BiS add-on
+  (AtlasBIStooltips) holds no items, so it isn't used.
+- `@bis` lists your class's specs, a row per item: its spec, its slot (the two rings and the two trinkets one slot
+  each: both picks first, then the alternatives once), "BiS" or "alternative N", where it comes from (`@loot`'s boss
+  and instance, or OneForAll's planner), and "worn" or "yours". Enter links it in chat; `is:done` / `is:todo`: whether
+  you have it.
+- Your spec: the tree picked in `.weights` (bear is Feral Tank, cat Feral DPS), else your talents'; neither: every spec
+  of your class. `is:bis` keeps the items on your spec's list, on `@bis` and on any item list (`@loot is:bis`);
+  `spec:fury` another of your specs; `slot:trinket` on `@bis` reads the list's own slot.
+- Questions: "my bis", "bis for my spec", "bis i'm missing", "bis trinkets", "best in slot rings", "bis for arms",
+  and another class's lists, "bis for fire mage", "bis for mages" (their own answer: `@bis` holds your class's).
+- A new file (Providers/Integrations/OneForAll/Bis.lua): restart the game, a /reload isn't enough.
+
 ## 1.12.5 (in testing)
 
 **`@guild` lists the guild again** (the player's report: "Guild: couldn't read the list: ... bad argument #1 to 'ipairs'

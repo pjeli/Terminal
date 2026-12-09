@@ -17,7 +17,7 @@ local KIND_NOUN = { npc = L["NPCs"], items = L["items"], gear = L["gear you wear
 	mail = L["mail"], auctions = L["auctions"], lootlog = L["loot you saw drop"], combatlog = L["combat log lines"],
 	history = L["lines you ran"], buyback = L["items you sold to vendors"], mailbox = L["mailboxes"], forge = L["forges"], anvil = L["anvils"],
 	cookingfire = L["cooking fires"], moonwell = L["moonwells"], flight = L["flight paths"], book = L["Library Books"],
-	itemset = L["item sets"],
+	itemset = L["item sets"], bis = L["BiS lists"],
 	transport = L["boats, zeppelins and the tram"],
 	lockbox = L["lockboxes"], leyline = L["Ley Lines and Convergences"], crate = L["Waylaid Crates"], minimap = L["minimap buttons"],
 	recipes = L["recipes"], professions = L["professions"], stored = L["your alts' and bank's items"], bank = L["your bank"],

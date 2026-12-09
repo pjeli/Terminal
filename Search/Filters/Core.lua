@@ -172,6 +172,8 @@ P.KEYS, P.IS = KEYS, IS
 KEYS.is = function(v)
 	-- (worn item levels are read once per filter: a new one per search)
 	if v == "upgrade" or v == "upgrades" then return F.GearFit() end
+	-- (your spec read once per filter too: OneForAll's BiS lists, Providers/Integrations/OneForAll/Bis.lua)
+	if v == "bis" and ns.Bis then return ns.Bis.Filter() end
 	return IS[v]
 end
 

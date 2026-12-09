@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.12.5", when = "in testing",
+		v = "1.12.6", when = "in testing",
 		items = {
+			"With OneForAll: its pre-raid BiS lists (@bis): \"my bis\", \"bis i'm missing\", \"bis trinkets\", \"bis for fire mage\"; each item says its slot, whether it's the pick or an alternative, where it drops and whether you have it. Your spec is the one picked in .weights, else your talents'; is:bis keeps any list's items on yours (\"@loot is:bis\").",
 			"With OneForAll: a boat's, zeppelin's, airship's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport): OneForAll's own times.",
 			"Fixed: @guild lists your guild again (it stopped with \"couldn't read the list\" since the game began keeping the guild's member roster from addons).",
 		},
