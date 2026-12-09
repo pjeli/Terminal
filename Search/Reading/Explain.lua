@@ -147,7 +147,9 @@ local function FilterSay(key, val)
 	elseif key == "count" or key == "qty" then return { after = L["%s of them"]:format(RangeSay(v)) }
 	elseif key == "type" then return { noun = v }
 	elseif key == "slot" then return { after = L["for the %s slot"]:format(v) }
-	elseif key == "stat" or key == "stats" then return { after = L["with %s"]:format(v) }
+	elseif key == "stat" or key == "stats" then
+		local gear = ns.Bonus and ns.Bonus.SayGear(v:match("^[^<>=]+") or v) -- (stat:expertise, stat:daggerskill)
+		return { after = gear or L["with %s"]:format(v) }
 	elseif (key == "bonus" or key == "bonuses" or key == "biome") and ns.Bonus then return { after = ns.Bonus.Say(v) }
 	elseif key == "in" or key == "zone" or key == "where" then return { after = L["in %s"]:format(v) }
 	elseif key == "on" or key == "who" then return { after = L["on %s"]:format(v) }

@@ -80,6 +80,17 @@ function Scan.SaysBonus(q)
 	end
 	return false
 end
+--- Does a Simple-mode line say a gear effect (stat:expertise, stat:daggerskill: Bonus.lua)?
+function Scan.SaysGear(q)
+	for _, spec in pairs(q.specOf or {}) do
+		if type(spec) == "string" then
+			for v in (" " .. spec):gmatch("[%s|!%-]stat:([%w_]+)") do
+				if ns.Bonus.GearWord(v) then return true end
+			end
+		end
+	end
+	return false
+end
 
 --- tokens.short[i]: the full names of word i when it's a shorthand ("brd", "strat", "sw").
 function Scan.FillShorthand(tokens)
@@ -779,10 +790,16 @@ function Scan.Prepare(self, q)
 	-- kind was what was said)
 	if q.simple and #tokens > 0 then tokens = Scan.DropStop(tokens, q.softs or q.strictWords or q.trainerAsked or q.kindCat) end
 	-- (a bonus said, "dungeon loot that deals 2x damage to trolls": the words it was said with go too, Bonus.lua)
-	if q.simple and #tokens > 0 and ns.Bonus and Scan.SaysBonus(q) then
-		local kept = {}
-		for _, w in ipairs(tokens) do if not ns.Bonus.FILLER[w] then kept[#kept + 1] = w end end
-		tokens = kept
+	-- (a gear effect said, "gear that reduces the chance to be dodged or parried": its words go too, 1.12.7)
+	if q.simple and #tokens > 0 and ns.Bonus then
+		local bonus, gear = Scan.SaysBonus(q), Scan.SaysGear(q)
+		if bonus or gear then
+			local kept = {}
+			for _, w in ipairs(tokens) do
+				if not ((bonus and ns.Bonus.FILLER[w]) or (gear and ns.Bonus.GEAR_FILLER[w])) then kept[#kept + 1] = w end
+			end
+			tokens = kept
+		end
 	end
 	tokens.exact = q.exact -- ("quoted phrases": as they are; DropStop's list is a new one)
 	-- "brd", "strat", "sw": also the place's full name (Shorthand.lua), looked up once per search (before

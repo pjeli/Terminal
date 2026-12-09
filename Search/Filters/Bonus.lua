@@ -151,10 +151,62 @@ function BN.ReadLine(text, areas, foes)
 	end
 end
 
+-- Gear effects read from the same tooltips (1.12.7, the player: "searching for 'reduces chance to be dodged and parried'
+-- style gear, and also for gear that gives weapon skill bonuses"): stat:expertise, stat:weaponskill, stat:daggerskill.
+-- Forever's items give them as Equip and set lines, not item stats: "Reduces the chance for your attacks to be dodged or
+-- parried by 2%.", "Increased Daggers +7.", "Increased Two-handed Swords +4." English wording only, as bonus:.
+BN.SKILLS = { -- a skill's key -> how a tooltip names it
+	dagger = "Daggers", sword = "Swords", ["2hsword"] = "Two-handed Swords", axe = "Axes", ["2haxe"] = "Two-handed Axes",
+	mace = "Maces", ["2hmace"] = "Two-handed Maces", polearm = "Polearms", staff = "Staves", fist = "Fist Weapons",
+	bow = "Bows", gun = "Guns", crossbow = "Crossbows", thrown = "Thrown", wand = "Wands",
+}
+-- a tooltip's name for a skill, lowercase without spaces or dashes ("twohandedswords"; "+5 Dagger skill": singular) -> key
+local SKILL_OF = {}
+for key, name in pairs(BN.SKILLS) do
+	local flat = Lower(name):gsub("[%s%-]", "")
+	SKILL_OF[flat] = key
+	SKILL_OF[(flat:gsub("twohanded", "twohand"))] = key
+end
+for flat, key in pairs({ dagger = "dagger", sword = "sword", twohandedsword = "2hsword", axe = "axe", twohandedaxe = "2haxe",
+	mace = "mace", twohandedmace = "2hmace", polearm = "polearm", staff = "staff", fistweapon = "fist", bow = "bow", gun = "gun",
+	crossbow = "crossbow", wand = "wand" }) do SKILL_OF[flat] = key end
+local function SkillOf(name) return SKILL_OF[(name:gsub("[%s%-]", ""))] end
+
+--- What one tooltip line gives of these: fx.x (less chance to be dodged or parried, the percent; 0 when it says none)
+--- and fx.s (skill key -> points).
+function BN.ReadGear(text, fx)
+	if type(text) ~= "string" or text == "" then return end
+	-- (most lines have none of these words: not lowercased and read)
+	if not (text:find("odged", 1, true) or text:find("arried", 1, true) or text:find("xpertise", 1, true)
+		or text:find("ncreased", 1, true) or text:find("kill", 1, true)) then return end
+	local low = Lower(Plain(text))
+	if low:find('^%s*"') then return end -- (flavour text)
+	-- your attacks dodged or parried less often (not "when you are parried or dodged, heals you": an enchant's proc)
+	if (low:find("dodged", 1, true) or low:find("parried", 1, true)) and low:find("reduces", 1, true) and low:find("attack", 1, true) then
+		local n = tonumber(low:match("by (%d+%.?%d*)%s*%%")) or tonumber(low:match("(%d+%.?%d*)%s*%%"))
+		fx.x = (fx.x or 0) + (n or 0)
+	elseif low:find("expertise", 1, true) then -- ("Increases your expertise rating by 8": a client that says it so)
+		local n = tonumber(low:match("expertise%D-(%d+)")) or tonumber(low:match("(%d+)%D-expertise"))
+		fx.x = (fx.x or 0) + (n or 0)
+	end
+	-- weapon skills: "Increased Daggers +7.", "+5 Dagger skill"
+	local function Skill(name, n)
+		local key = name and SkillOf(name)
+		n = tonumber(n)
+		if key and n then
+			fx.s = fx.s or {}
+			fx.s[key] = (fx.s[key] or 0) + n
+		end
+	end
+	for name, n in low:gmatch("increased ([%a%s%-]-) %+(%d+)") do Skill(name, n) end
+	for n, name in low:gmatch("%+(%d+) ([%a%s%-]-) skill") do Skill(name, n) end
+end
+
 -- item id -> its bonuses ({ { key = "haunted", area = true }, { key = "undead" } ... }), or false: none. Kept for good
 -- (a tooltip's text doesn't change); an item still loading isn't kept. Only gear, weapons and consumables are read (a
 -- tooltip per item: AtlasLoot's thousands of recipes and materials never have one).
 local kept = {}
+local gear = {} -- item id -> its gear effects ({ x = 2, s = { dagger = 7 } }: BN.ReadGear), or false: none; kept with kept
 local labels = {} -- a creature key -> how its first tooltip wrote it ("Undead", "Trolls")
 local READ = { [0] = true, [2] = true, [4] = true } -- (Consumable, Weapon, Armor)
 
@@ -175,9 +227,9 @@ local dirty = false -- (something read or cleared since the saved file was read:
 BN.wantedText = nil -- (the prompt the search with a bonus filter was made for (UI:Search clears it): run again as items
                     -- come in while it's still typed)
 
-F.ClearBonuses = function() kept, skipped = {}, {} end
+F.ClearBonuses = function() kept, gear, skipped = {}, {}, {} end
 function BN.ForgetForTests()
-	kept, labels, gaveUp, skipped, dirty = {}, {}, {}, {}, false
+	kept, gear, labels, gaveUp, skipped, dirty = {}, {}, {}, {}, {}, false
 	queue, head, queued, waiting, nWaiting, pumping = {}, 1, {}, {}, 0, false
 	redoAt, redoWaiting = 0, false
 	BN.wantedText, BN.loaded = nil, nil
@@ -185,40 +237,58 @@ function BN.ForgetForTests()
 end
 --- .saved clear bonuses: what was read this session goes too (else written back at logout; 1.8.8, review).
 function BN.Clear()
-	kept, skipped = {}, {}
+	kept, gear, skipped = {}, {}, {}
 	BN.loaded = true -- (nothing kept to read back: cleared)
 	dirty = false -- (the saved file's copy went with .saved clear: nothing to write back)
 end
 
--- (kept across sessions: "<build>" and the items read as "id=" (none) or "id=haunted,f:undead:Undead", one string; a new
--- client build reads them all again: a hotfix may reword a tooltip)
+-- (kept across sessions: "<build>/<format>" and the items read as "id=" (none) or "id=haunted,f:undead:Undead,x:2,k:dagger:7",
+-- one string; a new client build reads them all again: a hotfix may reword a tooltip. Format 2 (1.12.7): gear effects too,
+-- so what an older one kept is read again)
+local FORMAT = 2
 local function Build()
 	local v, b = _G.GetBuildInfo and GetBuildInfo()
-	return tostring(v or "?") .. "." .. tostring(b or "?")
+	return tostring(v or "?") .. "." .. tostring(b or "?") .. "/" .. FORMAT
 end
 BN.Build = Build
---- What an item's bonuses are written as, kept: "" (none), "haunted,f:undead:Undead".
-local function Pack(list)
-	if not list then return "" end
+--- What an item's bonuses and gear effects are written as, kept: "" (none), "haunted,f:undead:Undead,x:2,k:dagger:7".
+local function Pack(list, fx)
 	local out = {}
-	for _, b in ipairs(list) do
+	for _, b in ipairs(list or {}) do
 		out[#out + 1] = b.area and b.key or ("f:" .. b.key .. ":" .. (labels[b.key] or b.key):gsub("[,:;=]", ""))
+	end
+	if fx then
+		if fx.x then out[#out + 1] = ("x:%g"):format(fx.x) end
+		local ks = {}
+		for k in pairs(fx.s or {}) do ks[#ks + 1] = k end
+		table.sort(ks)
+		for _, k in ipairs(ks) do out[#out + 1] = ("k:%s:%d"):format(k, fx.s[k]) end
 	end
 	return table.concat(out, ",")
 end
+--- A kept string back: its bonuses (a list, or false) and its gear effects (or false).
 local function Unpack(s)
-	if s == "" then return false end
-	local out = {}
+	if s == "" then return false, false end
+	local out, fx = {}, nil
 	for part in s:gmatch("[^,]+") do
 		local key, label = part:match("^f:([^:]+):(.*)$")
+		local x = part:match("^x:([%d%.]+)$")
+		local skill, n = part:match("^k:([^:]+):(%d+)$")
 		if key then
 			out[#out + 1] = { key = key }
 			if label ~= "" and not labels[key] then labels[key] = label end
+		elseif x then
+			fx = fx or {}
+			fx.x = tonumber(x)
+		elseif skill and BN.SKILLS[skill] then
+			fx = fx or {}
+			fx.s = fx.s or {}
+			fx.s[skill] = tonumber(n)
 		elseif AREA_BY_KEY[part] then
 			out[#out + 1] = { key = part, area = true }
 		end
 	end
-	return #out > 0 and out or false
+	return #out > 0 and out or false, fx or false
 end
 --- The items read in an earlier session of this build, back into the cache (once, when first asked).
 function BN.LoadKept()
@@ -230,7 +300,7 @@ function BN.LoadKept()
 	if type(x) ~= "table" or x.build ~= Build() or type(x.items) ~= "string" then return end
 	for id, s in x.items:gmatch("(%d+)=([^;]*)") do
 		id = tonumber(id)
-		if id and kept[id] == nil then kept[id] = Unpack(s) end
+		if id and kept[id] == nil then kept[id], gear[id] = Unpack(s) end
 	end
 end
 --- Write what was read for the next session (at logout).
@@ -240,7 +310,7 @@ function BN.SaveKept()
 	                                       -- logout and /reload cost tens of milliseconds with thousands kept)
 	BN.LoadKept() -- (an earlier session's, not read this session, kept too)
 	local parts = {}
-	for id, c in pairs(kept) do if not skipped[id] then parts[#parts + 1] = id .. "=" .. Pack(c or nil) end end
+	for id, c in pairs(kept) do if not skipped[id] then parts[#parts + 1] = id .. "=" .. Pack(c or nil, gear[id] or nil) end end
 	db.bonusIndex = #parts > 0 and { build = Build(), items = table.concat(parts, ";") } or nil
 	dirty = false
 end
@@ -264,7 +334,7 @@ function BN.Of(id)
 	if get then
 		local ok, iid, _, _, _, _, classID = pcall(get, id)
 		if ok and iid == id and type(classID) == "number" and not READ[classID] then
-			kept[id], skipped[id] = false, true
+			kept[id], gear[id], skipped[id] = false, false, true
 			return false
 		end
 	end
@@ -289,7 +359,7 @@ function BN.Read(id)
 	local c
 	local lines = Lines(id)
 	if not lines then return false end
-	local areas, foes = {}, {}
+	local areas, foes, fx = {}, {}, {}
 	for i, l in ipairs(lines) do
 		local t = type(l) == "table" and l.leftText
 		if type(t) == "string" and not Secret(t) then
@@ -298,7 +368,7 @@ function BN.Read(id)
 				F.loading = true
 				return nil
 			end
-			if i > 1 then BN.ReadLine(t, areas, foes) end
+			if i > 1 then BN.ReadLine(t, areas, foes); BN.ReadGear(t, fx) end
 		end
 	end
 	local out = {}
@@ -311,9 +381,18 @@ function BN.Read(id)
 	table.sort(fk)
 	for _, key in ipairs(fk) do out[#out + 1] = { key = key } end
 	c = #out > 0 and out or false
-	kept[id] = c
+	kept[id], gear[id] = c, next(fx) ~= nil and fx or false
 	dirty = true
 	return c
+end
+
+--- An item's gear effects ({ x = 2, s = { dagger = 7 } }, or false: none), or nil while it's still being read (BN.Of:
+--- asked for, the search runs again).
+function BN.GearOf(id)
+	if BN.Of(id) == nil then return nil end
+	local g = gear[id]
+	if g == nil then return false end -- (an id that isn't a number, or kept by hand: none)
+	return g
 end
 
 -- the search shown, run again once items came in (not more often than BN.REDO), while its line is still typed
@@ -365,6 +444,7 @@ local function Done(id, c)
 		if nWaiting == 0 then BN.Listen() end
 	end
 	if c ~= nil then kept[id], dirty = c, true end
+	if c == false then gear[id] = false end
 end
 
 Pump = function()
@@ -534,6 +614,68 @@ KEYS.bonus = function(v)
 end
 KEYS.bonuses = KEYS.bonus
 KEYS.biome = KEYS.bonus
+
+-- stat: words for gear effects (KEYS.stat asks first): "expertise" (also dodge/parry said together), "weaponskill" or
+-- "skill" (any), a weapon's skill ("daggerskill", "swordsskill", "twohandswordskill": a skill a word names, BASE)
+local BASE = { dagger = { "dagger" }, sword = { "sword", "2hsword" }, axe = { "axe", "2haxe" }, mace = { "mace", "2hmace" },
+	polearm = { "polearm" }, staff = { "staff" }, stave = { "staff" }, fist = { "fist" }, fistweapon = { "fist" },
+	bow = { "bow" }, gun = { "gun" }, crossbow = { "crossbow" }, thrown = { "thrown" }, wand = { "wand" } }
+local EXPERTISE = { expertise = true, dodgeparry = true, parrydodge = true }
+-- (the words a gear effect is said with in Simple mode, dropped once one was said: Query.lua)
+BN.GEAR_FILLER = {}
+for w in ([[reduces reduce reduced reducing lowers lower less chance chances to be being get gets getting your my attacks
+	attack melee ranged gives give giving increases increase increased raises raise improves improve bonus bonuses with that
+	which has have the a an of for]]):gmatch("%S+") do BN.GEAR_FILLER[w] = true end
+--- What a stat: word asks of gear effects: "x" (expertise), true (any weapon skill), a set of skill keys, or nil (not one).
+function BN.GearWord(word)
+	if type(word) ~= "string" then return nil end
+	word = Lower(word):gsub("[%s_%-]", "")
+	if EXPERTISE[word] then return "x" end
+	local base = word:match("^(.-)skills?$")
+	if not base then return nil end
+	if base == "" or base == "weapon" or base == "weapons" then return true end
+	local two = false
+	for _, lead in ipairs({ "twohanded", "twohand", "2handed", "2hand", "2h" }) do
+		if base:sub(1, #lead) == lead then two, base = true, base:sub(#lead + 1) break end
+	end
+	local list = BASE[base] or BASE[(base:gsub("es$", ""))] or BASE[(base:gsub("s$", ""))]
+	if base == "staves" then list = BASE.staff end
+	if not list then return nil end
+	local set = {}
+	for _, k in ipairs(list) do
+		if not two or k:sub(1, 2) == "2h" then set[k] = true end
+	end
+	return next(set) and set or nil
+end
+--- stat:<word> for gear effects, with cmp (a number's test) or none: a row's test, or nil when the word isn't one.
+function BN.GearTest(word, cmp)
+	local want = BN.GearWord(word)
+	if not want then return nil end
+	Wanted()
+	return function(e)
+		local id = F.ItemOf(e)
+		local fx = id and BN.GearOf(id)
+		if not fx then return false end
+		if want == "x" then return fx.x ~= nil and (not cmp or cmp(fx.x)) end
+		for key, n in pairs(fx.s or {}) do
+			if (want == true or want[key]) and (not cmp or cmp(n)) then return true end
+		end
+		return false
+	end
+end
+--- How a stat: word for gear effects is said ("with less chance to be dodged or parried", "with Daggers skill"), or nil.
+function BN.SayGear(word)
+	local want = BN.GearWord(word)
+	if want == "x" then return L["with less chance to be dodged or parried"] end
+	if want == true then return L["with a weapon skill bonus"] end
+	if type(want) ~= "table" then return nil end
+	local names = {}
+	for _, k in ipairs({ "dagger", "sword", "2hsword", "axe", "2haxe", "mace", "2hmace", "polearm", "staff", "fist", "bow",
+		"gun", "crossbow", "thrown", "wand" }) do
+		if want[k] then names[#names + 1] = BN.SKILLS[k] end
+	end
+	return L["with %s skill"]:format(table.concat(names, "/"))
+end
 IS.bonus = function(e)
 	if not BN.wantedText then Wanted() end
 	return BN.OfRow(e) ~= nil
@@ -607,4 +749,5 @@ do
 	for i, h in ipairs(F.HELP) do if h[1] == "stat:stamina" then at = i + 1 break end end
 	table.insert(F.HELP, at, { "bonus:haunted", L["gear whose bonus grows in an area type (forest swamp wasteland haunted mountainous snowy desert stronghold cavern volcanic; bonus:area: any) or against a creature (bonus:undead, bonus:beast, bonus:troll; bonus:creature: any); is:bonus: either. Read from the game's own tooltip text (English); | group by bonus"] })
 	table.insert(F.HELP, at + 1, { "bonus:here", L["gear with a bonus for an area type where you are (\"what biome am i in\" says which)"] })
+	table.insert(F.HELP, at, { "stat:expertise", L["gear that makes your attacks dodged or parried less often (\"Reduces the chance for your attacks to be dodged or parried\"), or that raises a weapon skill: stat:weaponskill (any), stat:daggerskill, stat:swordskill, stat:twohandswordskill...; with a number: stat:daggerskill>=5, stat:expertise>=2 (percent). Read from the game's own tooltip text (English)"] })
 end

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.12.7 (in testing)
+
+**Searching gear for "dodged or parried" and weapon skills** (the player: "searching for 'reduces chance to be dodged and
+parried' style gear, and also for gear that gives weapon skill bonuses")
+- WoW Forever's items give these as Equip and set lines, not item stats ("Reduces the chance for your attacks to be
+  dodged or parried by 2%.", "Increased Daggers +7."), so they're read from each item's own tooltip, with the area and
+  creature bonuses `bonus:` already reads: the same background reading of `@loot`, kept between sessions (what an
+  older version kept is read once more).
+- `stat:expertise` (with a number, the percent: `stat:expertise>=2`); `stat:weaponskill` any weapon skill;
+  `stat:daggerskill`, `stat:swordskill` (one- and two-handed), `stat:twohandswordskill`, `stat:axeskill`... with a
+  number, the points: `stat:daggerskill>=5`. Set bonuses count, as the tooltip shows them on each piece.
+- Simple mode: "dodged or parried", "dodge and parry", "expertise", "weapon skill", "dagger skill", "sword skill"...;
+  the words of a whole sentence ("helm that reduces the chance to be dodged or parried") aren't looked for in names.
+- English tooltip wording only, as for `bonus:`.
+
 ## 1.12.6 (in testing)
 
 **BiS lists from OneForAll** (`@bis`; the player: "check against AtlasLoot and OFA and see if you can find their BiS

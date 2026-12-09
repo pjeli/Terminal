@@ -35,6 +35,14 @@ E.WORDS = {
 	["attack power"] = "stat:ap", ["spell power"] = "stat:sp", ["spell damage"] = "stat:sp", ["mana regen"] = "stat:mp5",
 	["healing power"] = "stat:healing", crit = "stat:crit", mp5 = "stat:mp5",
 	["weapon damage"] = "stat:weapondamage",
+	-- gear effects (Bonus.lua): "gear that reduces the chance to be dodged or parried", "dagger skill gear"
+	expertise = "stat:expertise", ["dodged or parried"] = "stat:expertise", ["dodged and parried"] = "stat:expertise",
+	["parried or dodged"] = "stat:expertise", ["dodge and parry"] = "stat:expertise", ["dodge or parry"] = "stat:expertise",
+	["weapon skill"] = "stat:weaponskill", ["dagger skill"] = "stat:daggerskill", ["sword skill"] = "stat:swordskill",
+	["axe skill"] = "stat:axeskill", ["mace skill"] = "stat:maceskill", ["polearm skill"] = "stat:polearmskill",
+	["staff skill"] = "stat:staffskill", ["fist skill"] = "stat:fistskill", ["bow skill"] = "stat:bowskill",
+	["gun skill"] = "stat:gunskill", ["crossbow skill"] = "stat:crossbowskill", ["thrown skill"] = "stat:thrownskill",
+	["wand skill"] = "stat:wandskill",
 	-- bonuses by where you are (an area type: "biome") or what you fight; the area types' own words as phrases below
 	biome = "bonus:area", biomes = "bonus:area", ["biome bonus"] = "bonus:area", ["biome bonuses"] = "bonus:area",
 	["area bonus"] = "bonus:area", ["area bonuses"] = "bonus:area", ["creature bonus"] = "bonus:creature",

@@ -121,6 +121,126 @@ do -- the filter
 	BN.ForgetForTests()
 end
 
+do -- (1.12.7, the player: "searching for 'reduces chance to be dodged and parried' style gear, and also for gear that gives
+	-- weapon skill bonuses") gear effects from the same tooltips: stat:expertise, stat:weaponskill, stat:daggerskill
+	local function Gear(line)
+		local fx = {}
+		BN.ReadGear(line, fx)
+		local out = {}
+		if fx.x then out[#out + 1] = "x" .. fx.x end
+		local ks = {}
+		for k, n in pairs(fx.s or {}) do ks[#ks + 1] = k .. n end
+		table.sort(ks)
+		for _, k in ipairs(ks) do out[#out + 1] = k end
+		return table.concat(out, ",")
+	end
+	local CASES = {
+		{ "Equip: Reduces the chance for your attacks to be dodged or parried by 2%.", "x2" },
+		{ "(4) Set: Reduces the chance for your melee attacks to be Dodged or Parried by 1.2%.", "x1.2" },
+		{ "Equip: Increased Daggers +7.", "dagger7" },
+		{ "Equip: Increased Two-handed Swords +4.", "2hsword4" },
+		{ "Equip: Increased Fist Weapons +5.", "fist5" },
+		{ "Equip: +5 Dagger skill.", "dagger5" },
+		{ "Equip: Increased Defense +7.", "" },
+		{ "Permanently enchants a melee weapon. When you are parried or dodged, heals you for 5% of your maximum health.", "" },
+		{ "Equip: Increases your chance to dodge an attack by 1%.", "" },
+		{ "\"Increased Daggers +7, they say.\"", "" },
+	}
+	for _, c in ipairs(CASES) do
+		local got = Gear(c[1])
+		check(got == c[2], "gear read of \"" .. c[1] .. "\": " .. got .. " (wanted " .. c[2] .. ")")
+	end
+	BN.ForgetForTests()
+	TIPS[510] = { "Edgemaster's Handguards", "Equip: Increased Axes +7.", "Equip: Increased Daggers +7.", "Equip: Increased Swords +7." }
+	TIPS[511] = { "Glory Helm", "(4) Set: Reduces the chance for your melee attacks to be Dodged or Parried by 1.2%." }
+	TIPS[512] = { "Hand of Edward", "Equip: Increased Two-handed Swords +4." }
+	TIPS[513] = { "Deep Gloves", "Equip: Reduces the chance for your attacks to be dodged or parried by 2%. This effect is doubled in Haunted areas." }
+	local mine = {}
+	for _, id in ipairs({ 505, 510, 511, 512, 513 }) do mine[#mine + 1] = Row(id) end
+	local function Ids(word)
+		local f = F.Parse(word)
+		if not f then return "(no filter)" end
+		local out = {}
+		for _, e in ipairs(mine) do if F.Pass(e, { f }) then out[#out + 1] = e.itemID end end
+		return table.concat(out, ",")
+	end
+	check(Ids("stat:expertise") == "511,513", "stat:expertise: " .. Ids("stat:expertise"))
+	check(Ids("stat:expertise>=2") == "513", "stat:expertise>=2 (percent): " .. Ids("stat:expertise>=2"))
+	check(Ids("stat:weaponskill") == "510,512", "stat:weaponskill: any: " .. Ids("stat:weaponskill"))
+	check(Ids("stat:skill") == "510,512", "stat:skill: any: " .. Ids("stat:skill"))
+	check(Ids("stat:daggerskill") == "510", "stat:daggerskill: " .. Ids("stat:daggerskill"))
+	check(Ids("stat:swordskill") == "510,512", "stat:swordskill: one- and two-handed: " .. Ids("stat:swordskill"))
+	check(Ids("stat:twohandswordskill") == "512", "stat:twohandswordskill: two-handed only: " .. Ids("stat:twohandswordskill"))
+	check(Ids("stat:swordsskill>=5") == "510", "stat:swordsskill>=5 (plural, a number): " .. Ids("stat:swordsskill>=5"))
+	check(Ids("stat:stamina") ~= "(no filter)", "stat:stamina still a stat")
+	check(Ids("bonus:haunted") == "513", "the bonus on the same line still read: " .. Ids("bonus:haunted"))
+	check(F.Parse("stat:bananaskill") ~= nil and Ids("stat:bananaskill") == "", "not a weapon: nothing found")
+	-- kept for the next session with the bonuses
+	local dbWas = ns.db.bonusIndex
+	BN.SaveKept()
+	local items = ns.db.bonusIndex and ns.db.bonusIndex.items or ""
+	check(items:find("510=k:axe:7,k:dagger:7,k:sword:7", 1, true) and items:find("513=haunted,x:2", 1, true),
+		"kept: " .. items)
+	BN.ForgetForTests()
+	reads = 0
+	check(Ids("stat:daggerskill") == "510" and Ids("stat:expertise>=2") == "513" and reads == 0,
+		"the next session: from what was kept, no tooltip read: " .. reads)
+	-- what an older Terminal kept (no gear effects in it): read again
+	ns.db.bonusIndex = { build = (BN.Build():gsub("/%d+$", "")), items = "510=" }
+	BN.ForgetForTests()
+	check(Ids("stat:daggerskill") == "510", "an older saved format: read again, found: " .. Ids("stat:daggerskill"))
+	ns.db.bonusIndex = dbWas
+	-- said, and Simple mode's words
+	local E = ns.Easy
+	local said = tostring(E.Explain("@items stat:daggerskill"))
+	check(said:find("with Daggers skill", 1, true), "said: " .. said)
+	said = tostring(E.Explain("@items stat:expertise>=2"))
+	check(said:find("dodged or parried", 1, true), "said: " .. said)
+	check(E.WORDS["dodged or parried"] == "stat:expertise" and E.WORDS["dagger skill"] == "stat:daggerskill"
+		and E.WORDS["weapon skill"] == "stat:weaponskill", "Simple mode's words")
+	for id = 510, 513 do TIPS[id] = nil end
+	BN.ForgetForTests()
+end
+
+do -- (1.12.7) said as a sentence in Simple mode: the words it was said with aren't looked for in names
+	BN.ForgetForTests()
+	local UI = ns.UI
+	local lists = { providers = ns.providers, order = ns.providerOrder, easy = ns.db.easyMode }
+	ns.providers, ns.providerOrder = {}, {}
+	TIPS[7400] = { "Glory Helm", "(4) Set: Reduces the chance for your melee attacks to be Dodged or Parried by 1.2%." }
+	TIPS[7401] = { "Edgemaster's Helm", "Equip: Increased Daggers +7." }
+	TIPS[7402] = { "Plain Helm", "Equip: +5 Stamina." }
+	ns:RegisterProvider("loot", { label = "Loot", aliases = { "loot" }, collect = function()
+		local list = {}
+		for id = 7400, 7402 do list[#list + 1] = { name = TIPS[id][1], itemID = id, key = "l" .. id } end
+		return list
+	end })
+	ns:AliasesChanged() -- ("loot" read as this list's name)
+	ns.db.easyMode = true; UI:EasyChanged()
+	local function Ids(line)
+		UI.lastScan = nil
+		UI:Open(line); FlushAll()
+		local t = {}
+		for _, e in ipairs(UI.Results()) do if e.itemID then t[#t + 1] = e.itemID end end
+		table.sort(t)
+		UI:Hide(); FlushAll()
+		return table.concat(t, ",")
+	end
+	-- ("gear" is what you wear in Simple mode: not said here)
+	local got = Ids("helm that reduces the chance to be dodged or parried")
+	check(got == "7400", "\"helm that reduces the chance to be dodged or parried\": " .. got)
+	got = Ids("reduces your chance to be dodged or parried")
+	check(got == "7400", "\"reduces your chance to be dodged or parried\": " .. got)
+	got = Ids("helm with dagger skill")
+	check(got == "7401", "\"helm with dagger skill\": " .. got)
+	ns.db.easyMode = lists.easy; UI:EasyChanged()
+	ns.providers, ns.providerOrder = lists.providers, lists.order
+	ns:AliasesChanged()
+	UI.lastScan = nil
+	for id = 7400, 7402 do TIPS[id] = nil end
+	BN.ForgetForTests()
+end
+
 do -- (1.8.5) thousands of them (AtlasLoot's): a batch at a time, the search shown run again as they come in, the
 	-- footer saying how many are left; kept for the next session of this client build
 	BN.ForgetForTests(); F.ResetAsks()

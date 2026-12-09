@@ -205,7 +205,7 @@ local STAT_WORDS = {
 }
 F.STATS = { "stamina", "strength", "agility", "intellect", "spirit", "armor", "ap", "rap", "sp", "healing",
 	"crit", "hit", "haste", "dodge", "parry", "block", "defense", "mp5", "dps", "fire", "frost",
-	"nature", "shadow", "arcane", "holy", "weapondamage" }
+	"nature", "shadow", "arcane", "holy", "weapondamage", "expertise", "weaponskill" }
 
 -- a stat word's part, where the part alone also names other stats in the game's keys. Upgrades.lua's STAT_KINDS tells
 -- them apart the same way.
@@ -712,6 +712,9 @@ KEYS.stat = function(v)
 	if not word then return nil end
 	local cmp = op and Range(op .. n)
 	if op and not cmp then return nil end
+	-- gear effects only a tooltip says (stat:expertise, stat:daggerskill: Bonus.lua reads them with the bonuses)
+	local gearTest = ns.Bonus and ns.Bonus.GearTest(word, cmp)
+	if gearTest then return gearTest end
 	local names -- (how effect texts name it: worked out once, when first needed)
 	return function(e)
 		-- an enchant option (OneForAll's, @enchant): the stats it gives; one with none (a proc), its text
