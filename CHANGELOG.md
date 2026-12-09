@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.8 (in testing)
+
+**`@bis` lists the picks first** (the player: "sort them in order by their alternatives rankings, bis > alt1 > alt2")
+- Each spec's rows: every slot's BiS pick first, then every first alternative, then the second, and so on; the slots
+  in the character window's order within each. The specs stay apart, one after another.
+
 ## 1.12.7 (in testing)
 
 **Searching gear for "dodged or parried" and weapon skills** (the player: "searching for 'reduces chance to be dodged and

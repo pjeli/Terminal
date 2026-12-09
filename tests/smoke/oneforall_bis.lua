@@ -71,17 +71,25 @@ do
 		check(#rows == 15, "the warrior's three specs, every item a row: " .. #rows)
 		local fury = {}
 		for _, e in ipairs(rows) do if e.bisSpec == "Fury" then fury[#fury + 1] = e end end
-		check(Ids(fury) == "100 101 200 203 201 202 204 300 301", "the slots in order, a pair's two picks first, its alternatives once: " .. Ids(fury))
-		check(fury[3].bisRank == 1 and fury[4].bisRank == 1 and fury[5].bisRank == 2 and fury[3].bisSlot == "finger",
+		-- (1.12.8, the player: "sort them in order by their alternatives rankings, bis > alt1 > alt2") every BiS pick
+		-- first, then the first alternatives, then the second, the slots in order within each; a pair's alternatives once
+		check(Ids(fury) == "100 200 203 300 301 101 201 202 204", "BiS, then alternative 1, then 2, slots in order: " .. Ids(fury))
+		local ranks = {}
+		for _, e in ipairs(rows) do if e.bisSpec == "Fury" then ranks[#ranks + 1] = e.bisRank end end
+		check(table.concat(ranks, " ") == "1 1 1 1 1 2 2 3 3", "ranks in order: " .. table.concat(ranks, " "))
+		check(Ids(rows):find("^110 500 111 ") ~= nil, "each spec kept together, Arms first: " .. Ids(rows))
+		local byId = {}
+		for _, e in ipairs(fury) do byId[e.itemID] = e end
+		check(byId[200].bisRank == 1 and byId[203].bisRank == 1 and byId[201].bisRank == 2 and byId[200].bisSlot == "finger",
 			"both rings' picks rank 1 (one slot, Ring)")
-		check(fury[1].have == "equipped" and fury[1].isDone and fury[1].detail:find(ns.L["worn"], 1, true) and fury[5].have == "bags"
-			and not fury[2].isDone, "what you wear and carry: " .. fury[1].detail)
-		check(fury[1].detail:find("Fury", 1, true) and fury[1].detail:find(ns.L["BiS"], 1, true) and fury[2].detail:find(ns.L["alternative %d"]:format(1), 1, true),
-			"its spec and rank said: " .. fury[2].detail)
+		check(byId[100].have == "equipped" and byId[100].isDone and byId[100].detail:find(ns.L["worn"], 1, true) and byId[201].have == "bags"
+			and not byId[101].isDone, "what you wear and carry: " .. byId[100].detail)
+		check(byId[100].detail:find("Fury", 1, true) and byId[100].detail:find(ns.L["BiS"], 1, true) and byId[101].detail:find(ns.L["alternative %d"]:format(1), 1, true),
+			"its spec and rank said: " .. byId[101].detail)
 
 		-- your spec: your talents', is:bis
 		check(Ids(UI:Search("@bis is:bis sort:list")) == Ids(fury), "is:bis: your talents' spec (Fury): " .. Ids(UI:Search("@bis is:bis sort:list")))
-		check(Ids(UI:Search("@bis is:bis is:todo sort:list")) == "101 200 203 202 204 300 301", "is:todo: the ones you don't have")
+		check(Ids(UI:Search("@bis is:bis is:todo sort:list")) == "200 203 300 301 101 202 204", "is:todo: the ones you don't have: " .. Ids(UI:Search("@bis is:bis is:todo sort:list")))
 		check(Ids(UI:Search("@bis spec:prot sort:list")) == "120 600 601", "spec:prot: another of your specs")
 		check(Ids(UI:Search("@bis is:bis slot:trinket sort:list")) == "300 301", "slot:trinket: the list's own slot")
 		local f = B.Filter()

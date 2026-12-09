@@ -238,7 +238,8 @@ local function Owned(id)
 	return A and A.Owned and A.Owned(id) or nil
 end
 
---- A class's rows (every spec), in the lists' order: spec, slot, rank.
+--- A class's rows (every spec): each spec's BiS picks first, then its first alternatives, its second... (1.12.8, the
+--- player: "sort them in order by their alternatives rankings, bis > alt1 > alt2"), the slots in order within each.
 function B.Rows(class)
 	local out = {}
 	if not class then return out end
@@ -259,7 +260,7 @@ function B.Rows(class)
 					key = class .. ":" .. spec .. ":" .. slot .. ":" .. id, kind = "bis", name = name, _lname = Lower(name),
 					itemID = id, icon = C and C.GetItemIconByID and ns.Safe(C.GetItemIconByID, id) or nil, quality = ns.ItemQuality(id),
 					bisClass = class, bisSpec = spec, bisSlot = slot, bisRank = rank, where = from, have = have, isDone = have ~= nil,
-					classFiles = { [class] = true }, order = si * 10000 + oi * 100 + k, tooltip = Tooltip, generic = false,
+					classFiles = { [class] = true }, order = si * 1000000 + rank * 10000 + oi * 100 + k, tooltip = Tooltip, generic = false,
 					secure = LINK_CHATBOX, isOpen = ns.ChatBoxNeverOpen, activate = LinkIt,
 					detail = ns.Detail(spec, say, B.RankSay(rank), from, have and (have == "equipped" and L["worn"] or L["yours"])),
 					text = Lower(table.concat({ L["best in slot"], "bis best in slot", spec, cname, class, say, B.SLOT_WORDS[slot],
@@ -268,6 +269,7 @@ function B.Rows(class)
 			end
 		end
 	end
+	table.sort(out, function(a, b) return a.order < b.order end)
 	return out
 end
 
