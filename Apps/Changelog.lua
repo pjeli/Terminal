@@ -14,9 +14,10 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.12.4", when = "in testing",
+		v = "1.12.5", when = "in testing",
 		items = {
 			"With OneForAll: a boat's, zeppelin's, airship's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport): OneForAll's own times.",
+			"Fixed: @guild lists your guild again (it stopped with \"couldn't read the list\" since the game began keeping the guild's member roster from addons).",
 		},
 	},
 	{

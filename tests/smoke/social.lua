@@ -348,6 +348,37 @@ do
 	check(c.ranks == true and hammer and hammer.detail:find("Blacksmithing 265, Mining", 1, true) and not hammer.detail:find("Mining 1", 1, true),
 		"matching numbers are used (but never a 1): " .. tostring(hammer and hammer.detail))
 	CLUB[3].profession1Rank, CLUB[1].profession1Rank = 1, 1
+	-- the member list secret (seen in game, 1.12.5: "bad argument #1 to 'ipairs' (table expected, got secret)" and no
+	-- @guild at all): not walked, the older list read instead; an error inside the roster costs nothing either
+	do
+		local SECRET_IDS, realMembers, realInfo, wasSecret = { 1, 2, 3 }, _G.C_Club.GetClubMembers, _G.C_Club.GetMemberInfo, _G.issecretvalue
+		_G.issecretvalue = function(v) return v == SECRET_IDS or v == "SECRET" end
+		_G.C_Club.GetClubMembers = function() return SECRET_IDS end
+		expanded = {}
+		SO.ForgetCrafts()
+		c = SO.Crafts()
+		check(c.stats.secret and c.stats.members == 0 and c.stats.club == 0 and #expanded == 2 and c.members.hammer
+			and c.members.hammer.skills[164] == 265, "a secret member list: not walked, the older list read: "
+			.. c.stats.members .. " " .. #expanded)
+		ns.providers.guild._dirty = true
+		check(names(UI:Search("@guild anvil")) == "Anvil", "@guild still lists the guild: " .. names(UI:Search("@guild anvil")))
+		-- a member's yes/no secret: read as no, never tested
+		_G.C_Club.GetClubMembers = realMembers
+		CLUB[3].isSelf, CLUB[3].profession1Rank = "SECRET", 186
+		SO.ForgetCrafts()
+		c = SO.Crafts()
+		check(c.stats.club == 4 and next(c.selfSaid) == nil, "a secret isSelf: not you")
+		CLUB[3].isSelf, CLUB[3].profession1Rank = true, 1
+		-- a member whose info errors when read: the older list, and the guild still listed
+		_G.C_Club.GetMemberInfo = function() return setmetatable({}, { __index = function() error("secret field") end }) end
+		expanded = {}
+		SO.ForgetCrafts()
+		local okRead, cr = pcall(SO.Crafts)
+		check(okRead and cr and cr.stats.club == 0 and #expanded == 2 and cr.members.hammer and cr.members.hammer.skills[164] == 265,
+			"the roster erroring: the older list read: " .. tostring(cr))
+		_G.C_Club.GetMemberInfo, _G.issecretvalue = realInfo, wasSecret
+		SO.ForgetCrafts()
+	end
 	_G.C_Club = nil
 
 	-- nothing anywhere yet: the server asked, the loading ring until it answers (5 s), then asked again

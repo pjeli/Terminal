@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.5 (in testing)
+
+**`@guild` lists the guild again** (the player's report: "Guild: couldn't read the list: ... bad argument #1 to 'ipairs'
+(table expected, got secret)")
+- The game now hands the guild's club roster (`C_Club.GetClubMembers`) to addons as a secret value, and walking it
+  stopped `@guild` from reading anything. A secret roster is no longer walked: the guild's professions come from the
+  older profession list instead (online members), and the members themselves from the guild roster as always.
+- Whatever the club roster hands back, an error inside it no longer costs the guild list; a member's yes/no values
+  (online, "this is you") read as no when secret instead of being tested.
+- New shared helpers `ns.Bool` and `ns.Readable` (Core/Util.lua). No new files: a /reload is enough.
+
 ## 1.12.4 (in testing)
 
 **Terminal's page in OneForAll's window removed** (the player: "I don't think it works that well")

@@ -11,7 +11,7 @@ local L = ns.L
 local SO = {}
 ns.Social = SO
 
-local Safe, Str, Num = ns.Safe, ns.Str, ns.Num
+local Safe, Str, Num, Bool, Readable = ns.Safe, ns.Str, ns.Num, ns.Bool, ns.Readable
 
 local OFFLINE_HEX = "|cff808080"
 
@@ -194,13 +194,13 @@ end
 local function ListRow(i)
 	local r = { Safe(_G.GetGuildTradeSkillInfo, i) }
 	local header = Str(r[4])
-	if header then return { header = header, id = Num(r[1]), folded = r[2] and true or false, players = Num(r[7]) or 0 } end
+	if header then return { header = header, id = Num(r[1]), folded = Bool(r[2]), players = Num(r[7]) or 0 } end
 	local name = Str(r[8])
 	if not name then return nil end
 	if type(r[13]) == "number" then
-		return { name = name, full = Str(r[9]), online = r[11] and true or false, zone = Str(r[12]), skill = Num(r[13]), class = Str(r[14]) }
+		return { name = name, full = Str(r[9]), online = Bool(r[11]), zone = Str(r[12]), skill = Num(r[13]), class = Str(r[14]) }
 	elseif type(r[12]) == "number" then
-		return { name = name, online = r[10] and true or false, zone = Str(r[11]), skill = Num(r[12]), class = Str(r[13]) }
+		return { name = name, online = Bool(r[10]), zone = Str(r[11]), skill = Num(r[12]), class = Str(r[13]) }
 	end
 	return { name = name, full = Str(r[9]) }
 end
@@ -259,14 +259,16 @@ local function ReadClub(c)
 	local C = C_Club
 	local club = C and C.GetGuildClubId and Safe(C.GetGuildClubId)
 	local ids = club and C.GetClubMembers and Safe(C.GetClubMembers, club)
-	if type(ids) ~= "table" then return end
 	local st = c.stats
+	if type(ids) == "table" and not Readable(ids) then st.secret = true end
+	ids = Readable(ids)
+	if not ids then return end -- (secret, 1.12.5: the older list is read instead)
 	for _, mid in ipairs(ids) do
-		local info = Safe(C.GetMemberInfo, club, mid)
-		local who = type(info) == "table" and Str(info.name)
+		local info = Readable(Safe(C.GetMemberInfo, club, mid))
+		local who = info and Str(info.name)
 		if who then
 			st.members = st.members + 1
-			local m = Member(c, who, { online = PRESENT[Num(info.presence)] or false, zone = Str(info.zone),
+			local m = Member(c, who, { online = PRESENT[Num(info.presence) or 0] or false, zone = Str(info.zone),
 				class = ClassFile(Num(info.classID)) })
 			local any = false
 			for k = 1, 2 do
@@ -274,7 +276,7 @@ local function ReadClub(c)
 				if id or prof then
 					local rank = Num(info["profession" .. k .. "Rank"])
 					AddSkill(c, m, id, prof, rank)
-					if info.isSelf and id and rank then c.selfSaid[id] = rank end
+					if Bool(info.isSelf) and id and rank then c.selfSaid[id] = rank end
 					any = true
 				end
 			end
@@ -311,8 +313,13 @@ function SO.Crafts()
 	if crafts and not crafts.stale and now - crafts.at < SO.CRAFTS_FRESH then return crafts end
 	local c = { at = now, members = {}, profs = {}, selfSaid = {},
 		stats = { headers = 0, players = 0, opened = 0, listed = 0, members = 0, club = 0 } }
-	ReadClub(c)
+	-- (whatever the club roster hands back, it never costs the guild list: an error there reads the older list)
+	local ok, err = pcall(ReadClub, c)
 	local st = c.stats
+	if not ok then
+		ns:Trace("guild professions: the club roster couldn't be read: " .. tostring(err))
+		c.members, c.profs, c.selfSaid, st.members, st.club = {}, {}, {}, 0, 0
+	end
 	if st.club == 0 then ReadList(c) end -- (the club roster says nothing: the older list, online members only)
 	CheckRanks(c)
 	local ask = _G.QueryGuildRecipes
@@ -325,8 +332,8 @@ function SO.Crafts()
 	local profs = 0
 	for _ in pairs(c.profs) do profs = profs + 1 end
 	local ch = c.check
-	ns:Trace(("guild professions: the club roster: %d of %d members with professions; %s; %s; %d professions known"):format(st.club,
-		st.members, st.club > 0 and "the guild's profession list: not read (the club roster has them)"
+	ns:Trace(("guild professions: the club roster%s: %d of %d members with professions; %s; %s; %d professions known"):format(
+		st.secret and " (kept from addons: secret)" or "", st.club, st.members, st.club > 0 and "the guild's profession list: not read (the club roster has them)"
 		or ("the guild's profession list: %d professions, %d players, %d folded ones opened, %d members read"):format(st.headers,
 		st.players, st.opened, st.listed),
 		ch and ("your %s: the guild says %s, the game %s: %s"):format(tostring(ch.name), tostring(ch.said), tostring(ch.real),
@@ -403,7 +410,7 @@ function SO.GuildRows()
 		name = Str(name)
 		if name then
 			rank, classShown, zone, note, officerNote = Str(rank), Str(classShown), Str(zone), Str(note), Str(officerNote)
-			level, online = Num(level), online and true or false
+			level, online = Num(level), Bool(online)
 			local shown = Short(name)
 			local m = c and c.members[CraftKey(name)]
 			local skills = m and SkillsText(c, m)

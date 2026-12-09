@@ -19,6 +19,22 @@ function ns.Secret(v)
 	return issecretvalue and issecretvalue(v) or false
 end
 
+--- A yes/no the game said, as true or false: a secret one is false (testing a secret value is an error on this client).
+function ns.Bool(v)
+	if issecretvalue and issecretvalue(v) then return false end
+	return v and true or false
+end
+
+--- A table the game handed back that can be read: not secret, not one this client keeps from addons (1.12.5: the
+--- guild's member list came back secret, and walking it was an error); else nil.
+function ns.Readable(t)
+	if type(t) ~= "table" then return nil end
+	if issecretvalue and issecretvalue(t) then return nil end
+	if issecrettable and issecrettable(t) then return nil end
+	if canaccesstable and not canaccesstable(t) then return nil end
+	return t
+end
+
 --- A usable string: not empty, not secret; else nil. (Secret first: comparing a secret value, even with "", is an
 --- error on this client.)
 function ns.Str(v)
