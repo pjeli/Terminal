@@ -43,6 +43,11 @@ E.WORDS = {
 	["staff skill"] = "stat:staffskill", ["fist skill"] = "stat:fistskill", ["bow skill"] = "stat:bowskill",
 	["gun skill"] = "stat:gunskill", ["crossbow skill"] = "stat:crossbowskill", ["thrown skill"] = "stat:thrownskill",
 	["wand skill"] = "stat:wandskill",
+	-- (1.12.9) procs, Use: effects, moving faster: "trinkets with a proc", "boots that increase run speed"
+	proc = "is:proc", procs = "is:proc", ["chance on hit"] = "is:proc", ["when struck"] = "is:proc", onuse = "is:onuse",
+	["on use"] = "is:onuse", ["use effect"] = "is:onuse", ["use effects"] = "is:onuse", ["movement speed"] = "is:speed",
+	["run speed"] = "is:speed", ["running speed"] = "is:speed", ["mount speed"] = "is:speed", ["move faster"] = "is:speed",
+	["run faster"] = "is:speed",
 	-- bonuses by where you are (an area type: "biome") or what you fight; the area types' own words as phrases below
 	biome = "bonus:area", biomes = "bonus:area", ["biome bonus"] = "bonus:area", ["biome bonuses"] = "bonus:area",
 	["area bonus"] = "bonus:area", ["area bonuses"] = "bonus:area", ["creature bonus"] = "bonus:creature",

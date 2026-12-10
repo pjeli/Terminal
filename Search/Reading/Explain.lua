@@ -134,6 +134,8 @@ local function FilterSay(key, val)
 	local v = val:gsub('"', ""):gsub("_", " ")
 	if key == "is" then
 		if IS_SAY[v] then return { noun = IS_SAY[v] } end
+		local gear = ns.Bonus and ns.Bonus.SayIs(v) -- (is:proc, is:onuse, is:speed: after the noun)
+		if gear then return { after = gear } end
 		return { adj = IS_ADJ[v] or v }
 	elseif key == "q" or key == "quality" then
 		local plus = v:find("%+$")

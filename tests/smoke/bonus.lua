@@ -241,6 +241,119 @@ do -- (1.12.7) said as a sentence in Simple mode: the words it was said with are
 	BN.ForgetForTests()
 end
 
+do -- (1.12.9, the player: "build for all of those") procs, Use: effects and moving faster, from the same tooltips:
+	-- is:proc, is:onuse, is:speed
+	local function Gear(line)
+		local fx = {}
+		BN.ReadGear(line, fx)
+		local out = {}
+		if fx.p then out[#out + 1] = "p" end
+		if fx.u then out[#out + 1] = "u" end
+		if fx.m then out[#out + 1] = "m" .. fx.m end
+		return table.concat(out, ",")
+	end
+	local CASES = {
+		{ "Chance on hit: Blasts your enemy with lightning, dealing 50 Nature damage.", "p" },
+		{ "Equip: Chance on melee attack to restore 20 Energy.", "p" },
+		{ "Equip: When struck in combat has a 2% chance of freezing the attacker in place.", "p" },
+		{ "Equip: 2% chance on hit to gain 1 extra attack.", "p" },
+		{ "Equip: Your spells have a chance to restore 120 mana.", "p" },
+		{ "Equip: When struck in combat, has a 5% chance to increase your movement speed by 30% for 6 sec.", "p,m30" },
+		{ "Use: Increases run speed by 40% for 10 sec.", "u,m40" },
+		{ "Equip: Increases run speed by 8%.", "m8" },
+		{ "Equip: Minor Mount Speed Increase", "m0" },
+		{ "Equip: Increases your movement speed by 15% while in Bear, Cat, or Travel Form.", "m15" },
+		{ "Chance on hit: Wounds the target for 20 damage and reduces movement speed by 50% for 9 sec.", "p" },
+		{ "Equip: Improves your chance to hit by 1%.", "" },
+		{ "Equip: Increases your chance to dodge an attack by 1%.", "" },
+		{ "Equip: Reduces the chance for your attacks to be dodged or parried by 2%.", "" },
+		{ "Equip: Increases your attack speed by 5%.", "" },
+		{ "\"Use: it runs fast, they say.\"", "" },
+	}
+	for _, c in ipairs(CASES) do
+		local got = Gear(c[1])
+		check(got == c[2], "gear read of \"" .. c[1] .. "\": " .. got .. " (wanted " .. c[2] .. ")")
+	end
+	BN.ForgetForTests()
+	TIPS[520] = { "Thunder Blade", "Chance on hit: Blasts your enemy with lightning, dealing 50 Nature damage." }
+	TIPS[521] = { "Nifty Watch", "Use: Increases run speed by 40% for 10 sec." }
+	TIPS[522] = { "Swift Boots", "Equip: Increases run speed by 8%." }
+	TIPS[523] = { "Swiftness Potion", "Use: Increases run speed by 50% for 15 sec." } -- (a consumable: a Use: of course)
+	TIPS[524] = { "Shadow Oil", "Use: When applied to a melee weapon it gives a 15% chance of casting Shadow Bolt." }
+	CLASS[523], CLASS[524] = 0, 0
+	local mine = {}
+	for _, id in ipairs({ 505, 520, 521, 522, 523, 524 }) do mine[#mine + 1] = Row(id) end
+	local function Ids(word)
+		local f = F.Parse(word)
+		if not f then return "(no filter)" end
+		local out = {}
+		for _, e in ipairs(mine) do if F.Pass(e, { f }) then out[#out + 1] = e.itemID end end
+		return table.concat(out, ",")
+	end
+	check(Ids("is:proc") == "520", "is:proc (not a consumable's chance): " .. Ids("is:proc"))
+	check(Ids("is:onuse") == "521", "is:onuse: gear's Use:, not a potion's: " .. Ids("is:onuse"))
+	check(Ids("is:speed") == "521,522,523", "is:speed (a potion of it too): " .. Ids("is:speed"))
+	check(Ids("-is:proc") == "505,521,522,523,524", "-is:proc: " .. Ids("-is:proc"))
+	-- kept for the next session
+	local dbWas = ns.db.bonusIndex
+	BN.SaveKept()
+	local items = ns.db.bonusIndex and ns.db.bonusIndex.items or ""
+	check(items:find("520=p", 1, true) and items:find("521=u,m:40", 1, true) and items:find("523=m:50", 1, true), "kept: " .. items)
+	BN.ForgetForTests()
+	reads = 0
+	check(Ids("is:proc") == "520" and Ids("is:onuse") == "521" and Ids("is:speed") == "521,522,523" and reads == 0,
+		"the next session: from what was kept, no tooltip read: " .. reads)
+	ns.db.bonusIndex = dbWas
+	-- said, and Simple mode's words
+	local E = ns.Easy
+	local said = tostring(E.Explain("@items is:proc"))
+	check(said:find("with a proc", 1, true), "said: " .. said)
+	said = tostring(E.Explain("@items is:speed"))
+	check(said:find("move faster", 1, true), "said: " .. said)
+	check(E.WORDS["chance on hit"] == "is:proc" and E.WORDS.procs == "is:proc" and E.WORDS["run speed"] == "is:speed"
+		and E.WORDS["on use"] == "is:onuse", "Simple mode's words")
+	for id = 520, 524 do TIPS[id], CLASS[id] = nil, nil end
+	BN.ForgetForTests()
+end
+
+do -- (1.12.9) said as a sentence in Simple mode
+	BN.ForgetForTests()
+	local UI = ns.UI
+	local lists = { providers = ns.providers, order = ns.providerOrder, easy = ns.db.easyMode }
+	ns.providers, ns.providerOrder = {}, {}
+	TIPS[7410] = { "Thunder Helm", "Chance on hit: Blasts your enemy with lightning." }
+	TIPS[7411] = { "Swift Helm", "Equip: Increases run speed by 8%." }
+	TIPS[7412] = { "Watch Helm", "Use: Restores 100 health." }
+	ns:RegisterProvider("loot", { label = "Loot", aliases = { "loot" }, collect = function()
+		local list = {}
+		for id = 7410, 7412 do list[#list + 1] = { name = TIPS[id][1], itemID = id, key = "l" .. id } end
+		return list
+	end })
+	ns:AliasesChanged()
+	ns.db.easyMode = true; UI:EasyChanged()
+	local function Ids(line)
+		UI.lastScan = nil
+		UI:Open(line); FlushAll()
+		local t = {}
+		for _, e in ipairs(UI.Results()) do if e.itemID then t[#t + 1] = e.itemID end end
+		table.sort(t)
+		UI:Hide(); FlushAll()
+		return table.concat(t, ",")
+	end
+	local got = Ids("helm with a proc")
+	check(got == "7410", "\"helm with a proc\": " .. got)
+	got = Ids("helm that increases run speed")
+	check(got == "7411", "\"helm that increases run speed\": " .. got)
+	got = Ids("helm with a use effect")
+	check(got == "7412", "\"helm with a use effect\": " .. got)
+	ns.db.easyMode = lists.easy; UI:EasyChanged()
+	ns.providers, ns.providerOrder = lists.providers, lists.order
+	ns:AliasesChanged()
+	UI.lastScan = nil
+	for id = 7410, 7412 do TIPS[id] = nil end
+	BN.ForgetForTests()
+end
+
 do -- (1.8.5) thousands of them (AtlasLoot's): a batch at a time, the search shown run again as they come in, the
 	-- footer saying how many are left; kept for the next session of this client build
 	BN.ForgetForTests(); F.ResetAsks()

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.9 (in testing)
+
+**Gear with procs, Use: effects and run speed** (the player: "build for all of those")
+- `is:proc`: gear with a chance on hit or when struck ("Chance on hit: ...", "When struck in combat has a 2% chance
+  of ...", "2% chance on hit to ...", "Your spells have a chance to ..."). `is:onuse`: gear with a "Use:" effect.
+  `is:speed`: gear that makes you move faster (run, mount or swim speed, always or on use or as a proc; not attack or
+  casting speed, nor a proc that slows a foe).
+- Read from each item's own tooltip with `bonus:` and `stat:expertise`: the same background reading of `@loot`, kept
+  between sessions (what an older version kept is read once more). A potion's Use: or an oil's chance isn't counted;
+  a potion that makes you faster is.
+- Simple mode: "proc", "chance on hit", "when struck", "on use", "use effect", "run speed", "movement speed", "mount
+  speed", "move faster": "trinkets with a proc", "boots that increase run speed".
+- English tooltip wording only, as for `bonus:`.
+
 ## 1.12.8 (in testing)
 
 **`@bis` lists the picks first** (the player: "sort them in order by their alternatives rankings, bis > alt1 > alt2")

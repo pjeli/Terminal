@@ -80,12 +80,15 @@ function Scan.SaysBonus(q)
 	end
 	return false
 end
---- Does a Simple-mode line say a gear effect (stat:expertise, stat:daggerskill: Bonus.lua)?
+--- Does a Simple-mode line say a gear effect (stat:expertise, stat:daggerskill, is:proc: Bonus.lua)?
 function Scan.SaysGear(q)
 	for _, spec in pairs(q.specOf or {}) do
 		if type(spec) == "string" then
 			for v in (" " .. spec):gmatch("[%s|!%-]stat:([%w_]+)") do
 				if ns.Bonus.GearWord(v) then return true end
+			end
+			for v in (" " .. spec):gmatch("[%s|!%-]is:([%w_]+)") do
+				if ns.Bonus.GEAR_IS[v] then return true end
 			end
 		end
 	end

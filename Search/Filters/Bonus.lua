@@ -172,15 +172,41 @@ for flat, key in pairs({ dagger = "dagger", sword = "sword", twohandedsword = "2
 	crossbow = "crossbow", wand = "wand" }) do SKILL_OF[flat] = key end
 local function SkillOf(name) return SKILL_OF[(name:gsub("[%s%-]", ""))] end
 
---- What one tooltip line gives of these: fx.x (less chance to be dodged or parried, the percent; 0 when it says none)
---- and fx.s (skill key -> points).
+-- (1.12.9, the player: "build for all of those") is:proc (a chance on hit, when struck), is:onuse (a Use: effect on
+-- gear), is:speed (makes you move faster: run, mount, swim speed; not attack or casting speed, nor a proc that slows a foe)
+local SPEED = { run = true, running = true, movement = true, mount = true, mounted = true, riding = true, walk = true,
+	walking = true, swim = true, swimming = true }
+
+--- What one tooltip line gives of these: fx.x (less chance to be dodged or parried, the percent; 0 when it says none),
+--- fx.s (skill key -> points), fx.p (a proc), fx.u (a Use: effect), fx.m (moving faster, the percent; 0: none said).
 function BN.ReadGear(text, fx)
 	if type(text) ~= "string" or text == "" then return end
 	-- (most lines have none of these words: not lowercased and read)
 	if not (text:find("odged", 1, true) or text:find("arried", 1, true) or text:find("xpertise", 1, true)
-		or text:find("ncreased", 1, true) or text:find("kill", 1, true)) then return end
+		or text:find("ncreased", 1, true) or text:find("kill", 1, true) or text:find("hance", 1, true)
+		or text:find("truck", 1, true) or text:find("peed", 1, true) or text:find("Use:", 1, true)) then return end
 	local low = Lower(Plain(text))
 	if low:find('^%s*"') then return end -- (flavour text)
+	-- a proc: "Chance on hit: ...", "Chance on melee attack to ...", "When struck in combat has a 2% chance of ...",
+	-- "2% chance on hit to ...", "Your spells have a chance to ..." (not "Increases your chance to dodge", a stat)
+	if low:find("chance on %a") or low:find("when struck", 1, true) or low:find("%d%% chance [ot][of] ")
+		or low:find("ha[sv]e? a chance to ") or low:find(": chance [ot][of] ") then
+		fx.p = true
+	end
+	if low:find("^%s*use:") then fx.u = true end
+	-- moving faster: "Increases run speed by 8%.", "Minor Mount Speed Increase", "When struck ... a chance to increase
+	-- your movement speed" (not "reduces movement speed by 50%": a foe slowed)
+	for at, word in low:gmatch("()(%a+) speed") do
+		if SPEED[word] then
+			local before = low:sub(1, at - 1)
+			if (low:find("increas", 1, true) or low:find("faster", 1, true))
+				and not (before:find("reduc", 1, true) or before:find("slow", 1, true) or before:find("decreas", 1, true)) then
+				local n = tonumber(low:match("speed by (%d+%.?%d*)%s*%%")) or 0
+				fx.m = math.max(fx.m or 0, n)
+			end
+			break
+		end
+	end
 	-- your attacks dodged or parried less often (not "when you are parried or dodged, heals you": an enchant's proc)
 	if (low:find("dodged", 1, true) or low:find("parried", 1, true)) and low:find("reduces", 1, true) and low:find("attack", 1, true) then
 		local n = tonumber(low:match("by (%d+%.?%d*)%s*%%")) or tonumber(low:match("(%d+%.?%d*)%s*%%"))
@@ -244,8 +270,8 @@ end
 
 -- (kept across sessions: "<build>/<format>" and the items read as "id=" (none) or "id=haunted,f:undead:Undead,x:2,k:dagger:7",
 -- one string; a new client build reads them all again: a hotfix may reword a tooltip. Format 2 (1.12.7): gear effects too,
--- so what an older one kept is read again)
-local FORMAT = 2
+-- so what an older one kept is read again; 3 (1.12.9): "p" a proc, "u" a Use: effect, "m:8" moving faster)
+local FORMAT = 3
 local function Build()
 	local v, b = _G.GetBuildInfo and GetBuildInfo()
 	return tostring(v or "?") .. "." .. tostring(b or "?") .. "/" .. FORMAT
@@ -263,6 +289,9 @@ local function Pack(list, fx)
 		for k in pairs(fx.s or {}) do ks[#ks + 1] = k end
 		table.sort(ks)
 		for _, k in ipairs(ks) do out[#out + 1] = ("k:%s:%d"):format(k, fx.s[k]) end
+		if fx.p then out[#out + 1] = "p" end
+		if fx.u then out[#out + 1] = "u" end
+		if fx.m then out[#out + 1] = ("m:%g"):format(fx.m) end
 	end
 	return table.concat(out, ",")
 end
@@ -274,7 +303,14 @@ local function Unpack(s)
 		local key, label = part:match("^f:([^:]+):(.*)$")
 		local x = part:match("^x:([%d%.]+)$")
 		local skill, n = part:match("^k:([^:]+):(%d+)$")
-		if key then
+		local m = part:match("^m:([%d%.]+)$")
+		if part == "p" or part == "u" then
+			fx = fx or {}
+			fx[part] = true
+		elseif m then
+			fx = fx or {}
+			fx.m = tonumber(m)
+		elseif key then
 			out[#out + 1] = { key = key }
 			if label ~= "" and not labels[key] then labels[key] = label end
 		elseif x then
@@ -323,6 +359,14 @@ local function Lines(id)
 	return info.lines
 end
 
+--- An item's class (0 consumable, 2 weapon, 4 armor...), or nil.
+local function ClassOf(id)
+	local get = C_Item and C_Item.GetItemInfoInstant
+	if not get then return nil end
+	local ok, iid, _, _, _, _, classID = pcall(get, id)
+	if ok and iid == id and type(classID) == "number" then return classID end
+end
+
 --- An item's bonuses (a list, or false for none), or nil while the game is still loading it (asked for; F.loading set,
 --- the search runs again once it's in).
 function BN.Of(id)
@@ -330,13 +374,10 @@ function BN.Of(id)
 	if not BN.loaded then BN.LoadKept() end
 	local c = kept[id]
 	if c ~= nil then return c end
-	local get = C_Item and C_Item.GetItemInfoInstant
-	if get then
-		local ok, iid, _, _, _, _, classID = pcall(get, id)
-		if ok and iid == id and type(classID) == "number" and not READ[classID] then
-			kept[id], gear[id], skipped[id] = false, false, true
-			return false
-		end
+	local classID = ClassOf(id)
+	if classID and not READ[classID] then
+		kept[id], gear[id], skipped[id] = false, false, true
+		return false
 	end
 	if gaveUp[id] then return nil end -- (the server never answered: none, this session)
 	local cached = C_Item and C_Item.IsItemDataCachedByID
@@ -381,6 +422,8 @@ function BN.Read(id)
 	table.sort(fk)
 	for _, key in ipairs(fk) do out[#out + 1] = { key = key } end
 	c = #out > 0 and out or false
+	-- (every potion has a Use:, an oil "a 15% chance of": is:onuse and is:proc are gear's, 1.12.9)
+	if (fx.p or fx.u) and ClassOf(id) == 0 then fx.p, fx.u = nil, nil end
 	kept[id], gear[id] = c, next(fx) ~= nil and fx or false
 	dirty = true
 	return c
@@ -625,7 +668,7 @@ local EXPERTISE = { expertise = true, dodgeparry = true, parrydodge = true }
 BN.GEAR_FILLER = {}
 for w in ([[reduces reduce reduced reducing lowers lower less chance chances to be being get gets getting your my attacks
 	attack melee ranged gives give giving increases increase increased raises raise improves improve bonus bonuses with that
-	which has have the a an of for]]):gmatch("%S+") do BN.GEAR_FILLER[w] = true end
+	which has have the a an of for effect effects make makes you]]):gmatch("%S+") do BN.GEAR_FILLER[w] = true end
 --- What a stat: word asks of gear effects: "x" (expertise), true (any weapon skill), a set of skill keys, or nil (not one).
 function BN.GearWord(word)
 	if type(word) ~= "string" then return nil end
@@ -681,6 +724,23 @@ IS.bonus = function(e)
 	return BN.OfRow(e) ~= nil
 end
 IS.bonuses = IS.bonus
+-- is:proc, is:onuse, is:speed (1.12.9): the gear effect's field
+BN.GEAR_IS = { proc = "p", procs = "p", onuse = "u", use = "u", speed = "m", fast = "m" }
+local function GearIs(field)
+	return function(e)
+		if not BN.wantedText then Wanted() end
+		local id = F.ItemOf(e)
+		local fx = id and BN.GearOf(id)
+		return fx and fx[field] ~= nil or false
+	end
+end
+for word, field in pairs(BN.GEAR_IS) do IS[word] = GearIs(field) end
+local SAY_IS = { p = L["with a proc (chance on hit, when struck)"], u = L["with a Use: effect"], m = L["that make you move faster"] }
+--- How is:proc, is:onuse, is:speed are said, or nil.
+function BN.SayIs(word)
+	local field = BN.GEAR_IS[word]
+	return field and SAY_IS[field] or nil
+end
 
 -- A bonus said in plain words, inside a longer line ("argent dawn rewards against trolls", "reputation rewards that deal
 -- 2x damage to trolls", "rewards with a bonus in mountainous areas"): the bonus: filters it says, and the words left. The
@@ -738,6 +798,7 @@ do
 	end
 	V.bonuses, V.biome = V.bonus, V.bonus
 	V.is[#V.is + 1] = "bonus"
+	for _, w in ipairs({ "proc", "onuse", "speed" }) do V.is[#V.is + 1] = w end
 	local made = {}
 	for _, k in ipairs(F.APPLIES.q["*"]) do made[#made + 1] = k end
 	made[#made + 1] = "reputation" -- (its rewards: "@reputation is:reward bonus:troll")
@@ -745,9 +806,11 @@ do
 	F.APPLIES.bonus = { ["*"] = made }
 	F.APPLIES.bonuses, F.APPLIES.biome = F.APPLIES.bonus, F.APPLIES.bonus
 	F.APPLIES.is.bonus = made
+	for word in pairs(BN.GEAR_IS) do F.APPLIES.is[word] = made end
 	local at = #F.HELP + 1
 	for i, h in ipairs(F.HELP) do if h[1] == "stat:stamina" then at = i + 1 break end end
 	table.insert(F.HELP, at, { "bonus:haunted", L["gear whose bonus grows in an area type (forest swamp wasteland haunted mountainous snowy desert stronghold cavern volcanic; bonus:area: any) or against a creature (bonus:undead, bonus:beast, bonus:troll; bonus:creature: any); is:bonus: either. Read from the game's own tooltip text (English); | group by bonus"] })
 	table.insert(F.HELP, at + 1, { "bonus:here", L["gear with a bonus for an area type where you are (\"what biome am i in\" says which)"] })
+	table.insert(F.HELP, at, { "is:proc", L["gear with a proc (\"Chance on hit:\", \"When struck in combat\", \"a 2% chance on hit to\"); is:onuse: gear with a Use: effect; is:speed: gear that makes you move faster (run, mount or swim speed). Read from the game's own tooltip text (English)"] })
 	table.insert(F.HELP, at, { "stat:expertise", L["gear that makes your attacks dodged or parried less often (\"Reduces the chance for your attacks to be dodged or parried\"), or that raises a weapon skill: stat:weaponskill (any), stat:daggerskill, stat:swordskill, stat:twohandswordskill...; with a number: stat:daggerskill>=5, stat:expertise>=2 (percent). Read from the game's own tooltip text (English)"] })
 end
