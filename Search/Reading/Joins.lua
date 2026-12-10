@@ -29,6 +29,7 @@ function E.PairFirst()
 				if a then pairFirst[a] = true end
 			end
 		end
+		for w in pairs(E.AFFECT_LEADS or {}) do pairFirst[w] = true end -- ("improves renew": E.AffectsWord, 1.12.10)
 	end
 	return pairFirst
 end
@@ -42,7 +43,12 @@ local function JoinPairsIn(r, units)
 		local pair = first[Low(units[i])] and (Low(units[i]) .. " " .. Low(units[i + 1]))
 		-- (three words first: "poder de ataque", the client's name for attack power)
 		local three = pair and units[i + 2] and (pair .. " " .. Low(units[i + 2]))
-		if three and E.WORDS[three] then
+		-- (four for a spell said after "improves my": "improves my renew spell", E.AffectsWord, 1.12.10)
+		local four = three and units[i + 3] and E.AFFECT_LEADS and E.AFFECT_LEADS[Low(units[i])] and (three .. " " .. Low(units[i + 3]))
+		if four and E.WORDS[four] then
+			units[i] = ns.Phrase.Join(r, { units[i], units[i + 1], units[i + 2], units[i + 3] }, four, "pairs")
+			for _ = 1, 3 do table.remove(units, i + 1) end
+		elseif three and E.WORDS[three] then
 			units[i] = ns.Phrase.Join(r, { units[i], units[i + 1], units[i + 2] }, three, "pairs")
 			table.remove(units, i + 2)
 			table.remove(units, i + 1)

@@ -238,7 +238,36 @@ do
 		end
 	end
 end
-setmetatable(E.WORDS, { __index = function(_, w) return E.GameWord(w) end })
+-- (1.12.10) "improves renew", "boosts my shadow bolt", "improves my spells": affects:renew, affects:shadow_bolt,
+-- affects:mine (Bonus.lua); not a stat ("improves stamina", "improves my chance to hit": those are stat: and words)
+local AFFECT_LEADS = { improves = true, improve = true, improving = true, affects = true, affect = true, boosts = true,
+	boost = true, empowers = true, enhances = true, enhance = true, buffs = true }
+E.AFFECT_LEADS = AFFECT_LEADS
+local NOT_AFFECTED = {}
+for w in ([[chance to by the a an my your me you of with and or for hit crit critical damage healing heal armor stamina
+	strength agility intellect spirit attack power defense dodge parry block speed movement run mana health rage energy
+	regen resistance resistances stats stat gear skill weapon]]):gmatch("%a+") do NOT_AFFECTED[w] = true end
+local SPELLS_WORD = { spell = true, spells = true, ability = true, abilities = true }
+local JOINING = {} -- ("improves renew and flash heal", "improves renew for priests": not one name)
+for w in ([[and or for with to by of in on at that which when while the a an my your]]):gmatch("%a+") do JOINING[w] = true end
+function E.AffectsWord(w)
+	local lead, rest = w:match("^(%a+) (.+)$")
+	if not (lead and AFFECT_LEADS[lead]) then return nil end
+	rest = rest:gsub("^my ", ""):gsub("^your ", ""):gsub("^the ", "")
+	local words = {}
+	for x in rest:gmatch("%S+") do words[#words + 1] = x end
+	if #words > 1 and SPELLS_WORD[words[#words]] then words[#words] = nil end
+	if #words == 1 and SPELLS_WORD[words[1]] then return "affects:mine" end
+	local named = false
+	for _, x in ipairs(words) do
+		if not x:find("^[%a%-']+$") or SPELLS_WORD[x] or JOINING[x] then return nil end
+		if not NOT_AFFECTED[x] then named = true end
+	end
+	if not named or (#words > 1 and NOT_AFFECTED[words[#words]]) then return nil end -- ("improves attack power",
+	                                                                                      -- "improves chance to")
+	return "affects:" .. table.concat(words, "_")
+end
+setmetatable(E.WORDS, { __index = function(_, w) return E.GameWord(w) or E.AffectsWord(w) end })
 --- Whether one of the game's own words names an NPC role (or a class's or profession's trainer).
 function E.GameRole(w)
 	local g = E.GameWord(w)

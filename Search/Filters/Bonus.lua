@@ -177,10 +177,64 @@ local function SkillOf(name) return SKILL_OF[(name:gsub("[%s%-]", ""))] end
 local SPEED = { run = true, running = true, movement = true, mount = true, mounted = true, riding = true, walk = true,
 	walking = true, swim = true, swimming = true }
 
+-- (1.12.10) affects:<spell>: the spells, abilities and schools an Equip:, Set: or Use: line names ("Increases the duration
+-- of your Renew spell by 3 sec.", "Increases damage done by Shadow spells", "while in Bear, Cat, or Travel Form"): its
+-- capitalised words, a sentence's first word not counted, nor these (stats, resources, an area type's or creature's)
+local NOT_NAME = {}
+for w in ([[equip use set chance on hit when while only your you the a an and or of attack power armor defense stamina
+	strength agility intellect spirit resistance resistances rating energy rage mana health focus combo points damage
+	healing critical strike crit dodge parry block expertise haste sec seconds min minutes hour this effect effects spell
+	spells ability abilities]]):gmatch("%a+") do NOT_NAME[w] = true end
+local function NotName(w)
+	local lw = Lower(w)
+	return NOT_NAME[lw] or AREA_OF[lw] or CREATURE_OF[lw] or CREATURE_OF[Stem(lw)] or false
+end
+BN.NAMES_MAX = 6 -- (an item's names kept at most)
+--- The names (ns.Norm'd: "renew", "travelform") an Equip:, Set: or Use: line gives, into fx.a (a list).
+function BN.ReadNames(text, fx)
+	local plain = Plain(text)
+	local body = plain:match("^%s*Equip:%s*(.+)$") or plain:match("^%s*%(%d+%)%s*Set:%s*(.+)$")
+		or plain:match("^%s*Set:%s*(.+)$") or plain:match("^%s*Use:%s*(.+)$")
+	if not body or body:find("^Increased [%a%s%-]+ %+%d") then return end -- (a weapon skill's line: stat:daggerskill)
+	local run, lastEnd, first = {}, nil, true
+	local function Flush()
+		local named = false -- (not only stats' and resources' words: "Attack Power", "Mana"; "Healing Touch" is one)
+		for _, w in ipairs(run) do if not NotName(w) then named = true break end end
+		if named then
+			local name = ns.Norm(table.concat(run, " "))
+			fx.a = fx.a or {}
+			local seen = false
+			for _, n in ipairs(fx.a) do if n == name then seen = true break end end
+			if not seen and #name > 2 and #fx.a < BN.NAMES_MAX then fx.a[#fx.a + 1] = name end
+		end
+		run = {}
+	end
+	for s, word, e in body:gmatch("()([%a][%a%-']*)()") do
+		local gap = lastEnd and body:sub(lastEnd, s - 1) or ""
+		if gap ~= " " then Flush() end
+		if gap:find("[%.!?:]") then first = true end
+		if first then
+			first = false -- (a sentence's first word: "Increases", "Summons")
+		elseif word:find("^%u") then
+			run[#run + 1] = word
+		else
+			Flush()
+		end
+		lastEnd = e
+	end
+	Flush()
+end
+
 --- What one tooltip line gives of these: fx.x (less chance to be dodged or parried, the percent; 0 when it says none),
---- fx.s (skill key -> points), fx.p (a proc), fx.u (a Use: effect), fx.m (moving faster, the percent; 0: none said).
+--- fx.s (skill key -> points), fx.p (a proc), fx.u (a Use: effect), fx.m (moving faster, the percent; 0: none said),
+--- fx.a (the spells and schools it names: affects:).
 function BN.ReadGear(text, fx)
 	if type(text) ~= "string" or text == "" then return end
+	-- (not a proc's line: "Chance on hit: ... 50 Nature damage" doesn't make Nature spells better)
+	if (text:find("Equip:", 1, true) or text:find("Set:", 1, true) or text:find("Use:", 1, true))
+		and not text:find("hance on", 1, true) and not text:find("truck", 1, true) and not text:find("%% chance") then
+		BN.ReadNames(text, fx)
+	end
 	-- (most lines have none of these words: not lowercased and read)
 	if not (text:find("odged", 1, true) or text:find("arried", 1, true) or text:find("xpertise", 1, true)
 		or text:find("ncreased", 1, true) or text:find("kill", 1, true) or text:find("hance", 1, true)
@@ -270,8 +324,9 @@ end
 
 -- (kept across sessions: "<build>/<format>" and the items read as "id=" (none) or "id=haunted,f:undead:Undead,x:2,k:dagger:7",
 -- one string; a new client build reads them all again: a hotfix may reword a tooltip. Format 2 (1.12.7): gear effects too,
--- so what an older one kept is read again; 3 (1.12.9): "p" a proc, "u" a Use: effect, "m:8" moving faster)
-local FORMAT = 3
+-- so what an older one kept is read again; 3 (1.12.9): "p" a proc, "u" a Use: effect, "m:8" moving faster; 4 (1.12.10):
+-- "a:renew/shadow" the names affects: looks at)
+local FORMAT = 4
 local function Build()
 	local v, b = _G.GetBuildInfo and GetBuildInfo()
 	return tostring(v or "?") .. "." .. tostring(b or "?") .. "/" .. FORMAT
@@ -292,6 +347,7 @@ local function Pack(list, fx)
 		if fx.p then out[#out + 1] = "p" end
 		if fx.u then out[#out + 1] = "u" end
 		if fx.m then out[#out + 1] = ("m:%g"):format(fx.m) end
+		if fx.a then out[#out + 1] = "a:" .. table.concat(fx.a, "/") end
 	end
 	return table.concat(out, ",")
 end
@@ -304,7 +360,12 @@ local function Unpack(s)
 		local x = part:match("^x:([%d%.]+)$")
 		local skill, n = part:match("^k:([^:]+):(%d+)$")
 		local m = part:match("^m:([%d%.]+)$")
-		if part == "p" or part == "u" then
+		local names = part:match("^a:(.+)$")
+		if names then
+			fx = fx or {}
+			fx.a = {}
+			for n in names:gmatch("[^/]+") do fx.a[#fx.a + 1] = n end
+		elseif part == "p" or part == "u" then
 			fx = fx or {}
 			fx[part] = true
 		elseif m then
@@ -735,6 +796,63 @@ local function GearIs(field)
 	end
 end
 for word, field in pairs(BN.GEAR_IS) do IS[word] = GearIs(field) end
+-- affects:<spell> (1.12.10): gear whose Equip:, Set: or Use: line names it ("affects:renew", "affects:shadow",
+-- "affects:healing_touch"); affects:mine: one of your spells (your spellbook's names), affects:any: any
+local MINE = { mine = true, my = true, me = true, yours = true }
+--- Your spells' names (ns.Norm'd), from @spell's list.
+local function MySpells()
+	local p = ns.providers and ns.providers.spells
+	local ok, list = false, nil
+	if p then ok, list = pcall(ns.GetEntries, ns, p) end
+	local out = {}
+	if ok and type(list) == "table" then
+		for _, e in ipairs(list) do
+			local n = type(e) == "table" and ns.Str(e.name)
+			if n then out[#out + 1] = ns.Norm(n) end
+		end
+	end
+	return out
+end
+--- Does a kept name stand for what was asked ("shadow" for "shadowbolt": the school's spells; "shock" in "earthshock")?
+local function NameFits(name, want)
+	return name:find(want, 1, true) ~= nil or (#name >= 3 and want:find(name, 1, true) ~= nil)
+end
+KEYS.affects = function(v)
+	if type(v) ~= "string" then return nil end
+	local want = ns.Norm((v:gsub("_", " ")))
+	if want == "" then return nil end
+	local fits
+	if want == "any" then
+		fits = function() return true end
+	elseif MINE[want] then
+		local spells, memo = MySpells(), {}
+		fits = function(name)
+			if memo[name] == nil then
+				memo[name] = false
+				for _, s in ipairs(spells) do if NameFits(name, s) then memo[name] = true break end end
+			end
+			return memo[name]
+		end
+	else
+		fits = function(name) return NameFits(name, want) end
+	end
+	Wanted()
+	return function(e)
+		local id = F.ItemOf(e)
+		local fx = id and BN.GearOf(id)
+		if not (fx and fx.a) then return false end
+		for _, name in ipairs(fx.a) do if fits(name) then return true end end
+		return false
+	end
+end
+KEYS.affect = KEYS.affects
+--- How affects:<v> is said.
+function BN.SayAffects(v)
+	v = (v or ""):gsub("_", " ")
+	if v == "any" then return L["that improve a spell or ability"] end
+	if MINE[Lower(v)] then return L["that improve one of your spells"] end
+	return L["that improve %s"]:format(v)
+end
 local SAY_IS = { p = L["with a proc (chance on hit, when struck)"], u = L["with a Use: effect"], m = L["that make you move faster"] }
 --- How is:proc, is:onuse, is:speed are said, or nil.
 function BN.SayIs(word)
@@ -799,6 +917,8 @@ do
 	V.bonuses, V.biome = V.bonus, V.bonus
 	V.is[#V.is + 1] = "bonus"
 	for _, w in ipairs({ "proc", "onuse", "speed" }) do V.is[#V.is + 1] = w end
+	V.affects = { "mine", "any" }
+	V.affect = V.affects
 	local made = {}
 	for _, k in ipairs(F.APPLIES.q["*"]) do made[#made + 1] = k end
 	made[#made + 1] = "reputation" -- (its rewards: "@reputation is:reward bonus:troll")
@@ -807,10 +927,13 @@ do
 	F.APPLIES.bonuses, F.APPLIES.biome = F.APPLIES.bonus, F.APPLIES.bonus
 	F.APPLIES.is.bonus = made
 	for word in pairs(BN.GEAR_IS) do F.APPLIES.is[word] = made end
+	F.APPLIES.affects = { ["*"] = made }
+	F.APPLIES.affect = F.APPLIES.affects
 	local at = #F.HELP + 1
 	for i, h in ipairs(F.HELP) do if h[1] == "stat:stamina" then at = i + 1 break end end
 	table.insert(F.HELP, at, { "bonus:haunted", L["gear whose bonus grows in an area type (forest swamp wasteland haunted mountainous snowy desert stronghold cavern volcanic; bonus:area: any) or against a creature (bonus:undead, bonus:beast, bonus:troll; bonus:creature: any); is:bonus: either. Read from the game's own tooltip text (English); | group by bonus"] })
 	table.insert(F.HELP, at + 1, { "bonus:here", L["gear with a bonus for an area type where you are (\"what biome am i in\" says which)"] })
+	table.insert(F.HELP, at, { "affects:renew", L["gear whose Equip:, set or Use: line names a spell, ability or school (\"Increases the duration of your Renew spell\": affects:renew, affects:shadow, affects:healing_touch); affects:mine: one of your spells; affects:any: any. Read from the game's own tooltip text (English)"] })
 	table.insert(F.HELP, at, { "is:proc", L["gear with a proc (\"Chance on hit:\", \"When struck in combat\", \"a 2% chance on hit to\"); is:onuse: gear with a Use: effect; is:speed: gear that makes you move faster (run, mount or swim speed). Read from the game's own tooltip text (English)"] })
 	table.insert(F.HELP, at, { "stat:expertise", L["gear that makes your attacks dodged or parried less often (\"Reduces the chance for your attacks to be dodged or parried\"), or that raises a weapon skill: stat:weaponskill (any), stat:daggerskill, stat:swordskill, stat:twohandswordskill...; with a number: stat:daggerskill>=5, stat:expertise>=2 (percent). Read from the game's own tooltip text (English)"] })
 end

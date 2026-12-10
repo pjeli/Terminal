@@ -90,6 +90,7 @@ function Scan.SaysGear(q)
 			for v in (" " .. spec):gmatch("[%s|!%-]is:([%w_]+)") do
 				if ns.Bonus.GEAR_IS[v] then return true end
 			end
+			if (" " .. spec):find("[%s|!%-]affects?:") then return true end
 		end
 	end
 	return false

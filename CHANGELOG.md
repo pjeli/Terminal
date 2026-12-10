@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.10 (in testing)
+
+**Gear that improves a spell** (the player: "build for all of those")
+- `affects:renew`: gear whose Equip:, set or Use: line names that spell, ability or school ("Increases the duration of
+  your Renew spell by 3 sec.", "Increases damage done by Shadow spells", "while in Bear, Cat, or Travel Form").
+  `affects:shadow_bolt` finds Shadow spells' gear too, `affects:shock` the Shock spells'. `affects:mine`: one of your
+  spells (your spellbook's names); `affects:any`: any.
+- Read from each item's own tooltip with `bonus:`, `is:proc` and the rest, kept between sessions (what an older version
+  kept is read once more). A proc's line doesn't count ("Chance on hit: ... 50 Nature damage" doesn't improve Nature
+  spells), nor a stat's or resource's words ("Attack Power", "Mana").
+- Simple mode: "improves", "boosts", "empowers", "enhances" before a spell: "helm that improves renew", "boosts my
+  healing touch", "gear that improves my spells"; not a stat ("improves stamina", "improves my chance to hit").
+- English tooltip wording only, as for `bonus:`.
+
 ## 1.12.9 (in testing)
 
 **Gear with procs, Use: effects and run speed** (the player: "build for all of those")

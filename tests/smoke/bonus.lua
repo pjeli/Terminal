@@ -354,6 +354,113 @@ do -- (1.12.9) said as a sentence in Simple mode
 	BN.ForgetForTests()
 end
 
+do -- (1.12.10, the player: "build for all of those") gear that improves a spell: affects:renew, affects:mine
+	local function Names(line)
+		local fx = {}
+		BN.ReadGear(line, fx)
+		return table.concat(fx.a or {}, ",")
+	end
+	local CASES = {
+		{ "Equip: Increases the duration of your Renew spell by 3 sec.", "renew" },
+		{ "(8) Set: Increases the damage of Multi-shot and Volley by 5%.", "multishot,volley" },
+		{ "Equip: Increases damage done by Shadow spells and effects by up to 20.", "shadow" },
+		{ "Equip: Increases your movement speed by 15% while in Bear, Cat, or Travel Form. Only active outdoors.", "bear,cat,travelform" },
+		{ "Equip: Your Sunder Armor ability generates more threat.", "sunderarmor" },
+		{ "Equip: Increases the healing of your Healing Touch spell by 22.", "healingtouch" },
+		{ "Use: Summons a Kitten to fight for you.", "kitten" },
+		{ "Equip: +28 Attack Power.", "" },
+		{ "Equip: +45 Attack Power when fighting Undead.", "" },
+		{ "Equip: Restores 9 Mana per 5 sec in Haunted areas.", "" },
+		{ "Equip: Increased Daggers +7.", "" },
+		{ "Chance on hit: Blasts your enemy with lightning, dealing 50 Nature damage.", "" },
+		{ "Equip: When struck in combat has a 2% chance of casting Frost Nova.", "" },
+		{ "Equip: Chance on hit to deal 50 Fire damage.", "" },
+		{ "Increases the damage of your Fireball by 5.", "" }, -- (not an Equip:, Set: or Use: line)
+	}
+	for _, c in ipairs(CASES) do
+		local got = Names(c[1])
+		check(got == c[2], "names read of \"" .. c[1] .. "\": " .. got .. " (wanted " .. c[2] .. ")")
+	end
+	BN.ForgetForTests()
+	TIPS[530] = { "Robe of Faith", "Equip: Increases the duration of your Renew spell by 3 sec." }
+	TIPS[531] = { "Shadow Hood", "Equip: Increases damage done by Shadow spells and effects by up to 20." }
+	TIPS[532] = { "Beastmaster Belt", "(8) Set: Increases the damage of Multi-shot and Volley by 5%." }
+	local mine = {}
+	for _, id in ipairs({ 505, 530, 531, 532 }) do mine[#mine + 1] = Row(id) end
+	local function Ids(word)
+		local f = F.Parse(word)
+		if not f then return "(no filter)" end
+		local out = {}
+		for _, e in ipairs(mine) do if F.Pass(e, { f }) then out[#out + 1] = e.itemID end end
+		return table.concat(out, ",")
+	end
+	check(Ids("affects:renew") == "530", "affects:renew: " .. Ids("affects:renew"))
+	check(Ids("affects:multi-shot") == "532" and Ids("affects:multishot") == "532", "affects:multi-shot: " .. Ids("affects:multi-shot"))
+	check(Ids("affects:shadow_bolt") == "531", "affects:shadow_bolt: Shadow spells: " .. Ids("affects:shadow_bolt"))
+	check(Ids("affects:any") == "530,531,532", "affects:any: " .. Ids("affects:any"))
+	check(Ids("affects:fireball") == "", "affects:fireball: none: " .. Ids("affects:fireball"))
+	-- affects:mine: your spellbook's names (@spell)
+	local had = ns.providers.spells
+	ns.providers.spells = { id = "spells", _entries = { { name = "Renew" }, { name = "Mind Blast" }, { name = "Shadow Word: Pain" } } }
+	check(Ids("affects:mine") == "530,531", "affects:mine (a priest): " .. Ids("affects:mine"))
+	ns.providers.spells = had
+	-- kept for the next session
+	local dbWas = ns.db.bonusIndex
+	BN.SaveKept()
+	local items = ns.db.bonusIndex and ns.db.bonusIndex.items or ""
+	check(items:find("530=a:renew", 1, true) and items:find("532=a:multishot/volley", 1, true), "kept: " .. items)
+	BN.ForgetForTests()
+	reads = 0
+	check(Ids("affects:volley") == "532" and reads == 0, "the next session: from what was kept, no tooltip read: " .. reads)
+	ns.db.bonusIndex = dbWas
+	-- said, and Simple mode's words
+	local E = ns.Easy
+	local said = tostring(E.Explain("@items affects:healing_touch"))
+	check(said:find("that improve healing touch", 1, true), "said: " .. said)
+	check(E.WORDS["improves renew"] == "affects:renew" and E.WORDS["improves my renew"] == "affects:renew"
+		and E.WORDS["boosts healing touch"] == "affects:healing_touch" and E.WORDS["improves my spells"] == "affects:mine",
+		"Simple mode's words: " .. tostring(E.WORDS["improves renew"]) .. " " .. tostring(E.WORDS["improves my spells"]))
+	check(E.WORDS["improves stamina"] == nil and E.WORDS["improves my chance"] == nil and E.WORDS["improves attack power"] == nil
+		and E.WORDS["that improves"] == nil and E.WORDS["improves renew and flash"] == nil, "not a spell: a stat: " .. tostring(E.WORDS["improves stamina"]))
+	for id = 530, 532 do TIPS[id] = nil end
+	BN.ForgetForTests()
+end
+
+do -- (1.12.10) said as a sentence in Simple mode
+	BN.ForgetForTests()
+	local UI = ns.UI
+	local lists = { providers = ns.providers, order = ns.providerOrder, easy = ns.db.easyMode }
+	ns.providers, ns.providerOrder = {}, {}
+	TIPS[7420] = { "Faith Helm", "Equip: Increases the duration of your Renew spell by 3 sec." }
+	TIPS[7421] = { "Plain Helm", "Equip: +5 Stamina." }
+	ns:RegisterProvider("loot", { label = "Loot", aliases = { "loot" }, collect = function()
+		local list = {}
+		for id = 7420, 7421 do list[#list + 1] = { name = TIPS[id][1], itemID = id, key = "l" .. id } end
+		return list
+	end })
+	ns:AliasesChanged()
+	ns.db.easyMode = true; UI:EasyChanged()
+	local function Ids(line)
+		UI.lastScan = nil
+		UI:Open(line); FlushAll()
+		local t = {}
+		for _, e in ipairs(UI.Results()) do if e.itemID then t[#t + 1] = e.itemID end end
+		table.sort(t)
+		UI:Hide(); FlushAll()
+		return table.concat(t, ",")
+	end
+	local got = Ids("helm that improves renew")
+	check(got == "7420", "\"helm that improves renew\": " .. got)
+	got = Ids("helm that improves my renew spell")
+	check(got == "7420", "\"helm that improves my renew spell\": " .. got)
+	ns.db.easyMode = lists.easy; UI:EasyChanged()
+	ns.providers, ns.providerOrder = lists.providers, lists.order
+	ns:AliasesChanged()
+	UI.lastScan = nil
+	for id = 7420, 7421 do TIPS[id] = nil end
+	BN.ForgetForTests()
+end
+
 do -- (1.8.5) thousands of them (AtlasLoot's): a batch at a time, the search shown run again as they come in, the
 	-- footer saying how many are left; kept for the next session of this client build
 	BN.ForgetForTests(); F.ResetAsks()

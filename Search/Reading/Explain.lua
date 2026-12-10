@@ -153,6 +153,7 @@ local function FilterSay(key, val)
 		local gear = ns.Bonus and ns.Bonus.SayGear(v:match("^[^<>=]+") or v) -- (stat:expertise, stat:daggerskill)
 		return { after = gear or L["with %s"]:format(v) }
 	elseif (key == "bonus" or key == "bonuses" or key == "biome") and ns.Bonus then return { after = ns.Bonus.Say(v) }
+	elseif (key == "affects" or key == "affect") and ns.Bonus then return { after = ns.Bonus.SayAffects(val) }
 	elseif key == "in" or key == "zone" or key == "where" then return { after = L["in %s"]:format(v) }
 	elseif key == "on" or key == "who" then return { after = L["on %s"]:format(v) }
 	elseif key == "faction" then return { adj = v == "friendly" and L["friendly"] or L["friendly to the %s"]:format(v) }

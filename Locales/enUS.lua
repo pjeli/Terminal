@@ -2954,6 +2954,7 @@ L["gathered from"] = true
 L["gear for it: \"%s bonus\""] = true
 L["gear for it: bonus:%s"] = true
 L["gear that makes your attacks dodged or parried less often (\"Reduces the chance for your attacks to be dodged or parried\"), or that raises a weapon skill: stat:weaponskill (any), stat:daggerskill, stat:swordskill, stat:twohandswordskill...; with a number: stat:daggerskill>=5, stat:expertise>=2 (percent). Read from the game's own tooltip text (English)"] = true
+L["gear whose Equip:, set or Use: line names a spell, ability or school (\"Increases the duration of your Renew spell\": affects:renew, affects:shadow, affects:healing_touch); affects:mine: one of your spells; affects:any: any. Read from the game's own tooltip text (English)"] = true
 L["gear whose bonus grows in an area type (forest swamp wasteland haunted mountainous snowy desert stronghold cavern volcanic; bonus:area: any) or against a creature (bonus:undead, bonus:beast, bonus:troll; bonus:creature: any); is:bonus: either. Read from the game's own tooltip text (English); | group by bonus"] = true
 L["gear with a bonus for an area type where you are (\"what biome am i in\" says which)"] = true
 L["gear with a proc (\"Chance on hit:\", \"When struck in combat\", \"a 2% chance on hit to\"); is:onuse: gear with a Use: effect; is:speed: gear that makes you move faster (run, mount or swim speed). Read from the game's own tooltip text (English)"] = true
@@ -3684,6 +3685,9 @@ L["tetris"] = true
 L["text"] = true
 L["that cost %s"] = true
 L["that cost nothing"] = true
+L["that improve %s"] = true
+L["that improve a spell or ability"] = true
+L["that improve one of your spells"] = true
 L["that make you move faster"] = true
 L["that need %s"] = true
 L["that sell %s"] = true
