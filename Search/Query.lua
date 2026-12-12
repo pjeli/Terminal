@@ -798,9 +798,13 @@ function Scan.Prepare(self, q)
 	if q.simple and #tokens > 0 and ns.Bonus then
 		local bonus, gear = Scan.SaysBonus(q), Scan.SaysGear(q)
 		if bonus or gear then
-			local kept = {}
-			for _, w in ipairs(tokens) do
-				if not ((bonus and ns.Bonus.FILLER[w]) or (gear and ns.Bonus.GEAR_FILLER[w])) then kept[#kept + 1] = w end
+			local BN, kept = ns.Bonus, {}
+			for i, w in ipairs(tokens) do
+				-- ("melee", "ranged" only as "melee attacks": "ranged weapons with a proc" asks for ranged weapons)
+				local paired = gear and BN.GEAR_PAIRED[w]
+				if not ((bonus and BN.FILLER[w]) or (gear and BN.GEAR_FILLER[w]) or (paired and paired[tokens[i + 1]])) then
+					kept[#kept + 1] = w
+				end
 			end
 			tokens = kept
 		end

@@ -35,9 +35,10 @@ E.WORDS = {
 	["attack power"] = "stat:ap", ["spell power"] = "stat:sp", ["spell damage"] = "stat:sp", ["mana regen"] = "stat:mp5",
 	["healing power"] = "stat:healing", crit = "stat:crit", mp5 = "stat:mp5",
 	["weapon damage"] = "stat:weapondamage",
-	-- gear effects (Bonus.lua): "gear that reduces the chance to be dodged or parried", "dagger skill gear"
+	-- gear effects (Bonus.lua): "gear that reduces the chance to be dodged or parried", "dagger skill gear" (not "dodge or
+	-- parry": a tank's own dodge and parry, the other way round; review)
 	expertise = "stat:expertise", ["dodged or parried"] = "stat:expertise", ["dodged and parried"] = "stat:expertise",
-	["parried or dodged"] = "stat:expertise", ["dodge and parry"] = "stat:expertise", ["dodge or parry"] = "stat:expertise",
+	["parried or dodged"] = "stat:expertise", ["parried and dodged"] = "stat:expertise",
 	["weapon skill"] = "stat:weaponskill", ["dagger skill"] = "stat:daggerskill", ["sword skill"] = "stat:swordskill",
 	["axe skill"] = "stat:axeskill", ["mace skill"] = "stat:maceskill", ["polearm skill"] = "stat:polearmskill",
 	["staff skill"] = "stat:staffskill", ["fist skill"] = "stat:fistskill", ["bow skill"] = "stat:bowskill",
@@ -240,27 +241,59 @@ do
 end
 -- (1.12.10) "improves renew", "boosts my shadow bolt", "improves my spells": affects:renew, affects:shadow_bolt,
 -- affects:mine (Bonus.lua); not a stat ("improves stamina", "improves my chance to hit": those are stat: and words)
+-- ("enhance" not one: the Enhancement spec's word, "enhance shaman trinkets"; review)
 local AFFECT_LEADS = { improves = true, improve = true, improving = true, affects = true, affect = true, boosts = true,
-	boost = true, empowers = true, enhances = true, enhance = true, buffs = true }
+	boost = true, empowers = true, enhances = true, buffs = true }
 E.AFFECT_LEADS = AFFECT_LEADS
+E.AFFECT_MOST = 7 -- (the most words one is said in: "improves the duration of my renew spell"; Joins.lua)
 local NOT_AFFECTED = {}
 for w in ([[chance to by the a an my your me you of with and or for hit crit critical damage healing heal armor stamina
 	strength agility intellect spirit attack power defense dodge parry block speed movement run mana health rage energy
 	regen resistance resistances stats stat gear skill weapon]]):gmatch("%a+") do NOT_AFFECTED[w] = true end
+-- (what a spell has, not a spell: "improves the duration of renew" is renew's; and what isn't a spell at all, "boost
+-- reputation"; review)
+local SPELL_PARTS = {}
+for w in ([[duration effect effects cooldown cooldowns range cost radius chance threat potency length size area time cast
+	casting reputation rep experience xp honor gold loot drops]]):gmatch("%a+") do SPELL_PARTS[w] = true end
+-- (a spec's own word: "enhancement shaman gear"; not the ones that are a school or a spell's too, frost, holy, feral)
+local SPEC_WORDS = {}
+for w in ([[arms fury protection prot retribution ret beastmastery marksmanship survival assassination subtlety
+	discipline affliction demonology destruction enhancement enh restoration resto balance]]):gmatch("%a+") do SPEC_WORDS[w] = true end
 local SPELLS_WORD = { spell = true, spells = true, ability = true, abilities = true }
 local JOINING = {} -- ("improves renew and flash heal", "improves renew for priests": not one name)
 for w in ([[and or for with to by of in on at that which when while the a an my your]]):gmatch("%a+") do JOINING[w] = true end
+--- Is a word one no spell's name has: a class, spec or profession, a kind of thing, or (the name's last word) a slot or
+--- item type ("improves renew helm", "enhance shaman trinkets", "improve cooking"; review)?
+local function NotSpellWord(x, last)
+	local F = ns.Filters
+	local one = x:gsub("s$", "")
+	if SPEC_WORDS[x] or (F and F.TrainerClass and (F.TrainerClass(x) or F.TrainerClass(one))) then return true end
+	if F and F.ProfNamed and #x >= 4 and F.ProfNamed(x) then return true end
+	if E.KindWord and E.KindWord(x) and not SPELLS_WORD[x] then return true end
+	local spec = rawget(E.WORDS, x)
+	-- ("shield": Power Word: Shield, Lightning Shield, Shield Block)
+	return last and type(spec) == "string" and (spec:find("^slot:") or spec:find("^type:")) ~= nil and x ~= "shield"
+end
 function E.AffectsWord(w)
 	local lead, rest = w:match("^(%a+) (.+)$")
 	if not (lead and AFFECT_LEADS[lead]) then return nil end
-	rest = rest:gsub("^my ", ""):gsub("^your ", ""):gsub("^the ", "")
+	local function Bare(s) return (s:gsub("^my ", ""):gsub("^your ", ""):gsub("^the ", "")) end
+	rest = Bare(rest)
+	-- "the duration of renew", "the effect of your renew", "the mana cost of renew": the spell after "of"
+	local part, spell = rest:match("^([%a ]-) of (.+)$")
+	if part then
+		local said = part ~= ""
+		for x in part:gmatch("%a+") do if not (SPELL_PARTS[x] or NOT_AFFECTED[x]) then said = false end end
+		if said then rest = Bare(spell) end
+	end
 	local words = {}
 	for x in rest:gmatch("%S+") do words[#words + 1] = x end
 	if #words > 1 and SPELLS_WORD[words[#words]] then words[#words] = nil end
 	if #words == 1 and SPELLS_WORD[words[1]] then return "affects:mine" end
 	local named = false
-	for _, x in ipairs(words) do
-		if not x:find("^[%a%-']+$") or SPELLS_WORD[x] or JOINING[x] then return nil end
+	for i, x in ipairs(words) do
+		if not x:find("^[%a%-']+$") or SPELLS_WORD[x] or JOINING[x] or SPELL_PARTS[x] then return nil end
+		if NotSpellWord(x, i == #words) then return nil end
 		if not NOT_AFFECTED[x] then named = true end
 	end
 	if not named or (#words > 1 and NOT_AFFECTED[words[#words]]) then return nil end -- ("improves attack power",

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.13 (in testing)
+
+**Review fixes: gear words and tooltip reading**
+- A new client build now reads item tooltips again (the build number was never part of the saved key).
+- Simple mode: "improves the duration of renew" finds Renew's gear; "enhance shaman trinkets", "improve cooking",
+  "boost reputation" are no longer read as spells. "dodge or parry" no longer means expertise (the opposite of a
+  tank's avoidance). "ranged weapons with a proc" keeps "ranged".
+- `is:proc` no longer counts "chance to resist/dodge/hit"; `is:speed` reads a second speed on a line and "speed of
+  your mount". A Use: line's "(2 Min Cooldown)" is no longer read as a spell (`affects:`); kept tooltips are read again.
+- `is:use` means usable again (1.12.9 had changed it to a Use: effect; that is `is:onuse`).
+- Tabards are gear (`@gear`, "equip").
+- Faster repeat searches over `@loot`: the item caches hold 20,000 items (they were too small for AtlasLoot's ~7,000
+  and never warmed up).
+
 ## 1.12.12 (in testing)
 
 **Which addon answers first** (the player: "allow users to specify which sources they prefer for priority in

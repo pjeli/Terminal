@@ -43,11 +43,21 @@ local function JoinPairsIn(r, units)
 		local pair = first[Low(units[i])] and (Low(units[i]) .. " " .. Low(units[i + 1]))
 		-- (three words first: "poder de ataque", the client's name for attack power)
 		local three = pair and units[i + 2] and (pair .. " " .. Low(units[i + 2]))
-		-- (four for a spell said after "improves my": "improves my renew spell", E.AffectsWord, 1.12.10)
-		local four = three and units[i + 3] and E.AFFECT_LEADS and E.AFFECT_LEADS[Low(units[i])] and (three .. " " .. Low(units[i + 3]))
-		if four and E.WORDS[four] then
-			units[i] = ns.Phrase.Join(r, { units[i], units[i + 1], units[i + 2], units[i + 3] }, four, "pairs")
-			for _ = 1, 3 do table.remove(units, i + 1) end
+		-- (four or more for a spell said after "improves my": "improves my renew spell", "improves the duration of my renew
+		-- spell", E.AffectsWord, 1.12.10; the longest first)
+		local long, longN
+		if three and units[i + 3] and E.AFFECT_LEADS and E.AFFECT_LEADS[Low(units[i])] then
+			local said = { three }
+			for k = 3, math.min((E.AFFECT_MOST or 4) - 1, #units - i) do said[#said + 1] = said[#said] .. " " .. Low(units[i + k]) end
+			for k = #said, 2, -1 do
+				if E.WORDS[said[k]] then long, longN = said[k], k + 2 break end
+			end
+		end
+		if long then
+			local parts = {}
+			for k = 0, longN - 1 do parts[#parts + 1] = units[i + k] end
+			units[i] = ns.Phrase.Join(r, parts, long, "pairs")
+			for _ = 1, longN - 1 do table.remove(units, i + 1) end
 		elseif three and E.WORDS[three] then
 			units[i] = ns.Phrase.Join(r, { units[i], units[i + 1], units[i + 2] }, three, "pairs")
 			table.remove(units, i + 2)

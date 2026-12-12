@@ -68,13 +68,17 @@ end
 --- Forgets everything kept (F.ClearCache and the like).
 local function Forget(c) c.new, c.old, c.n = {}, {}, 0 end
 P.Generations, P.Keep, P.Kept, P.Forget = Generations, Keep, Kept, Forget
-P.CACHE_MAX = 4000 -- (the item caches' and place texts' `cap`: at most twice that kept)
+P.CACHE_MAX = 4000 -- (the other caches' `cap`, NPC titles' (Npcs.lua): at most twice that kept)
+-- (the item caches' and the lowercase texts': @loot has about 7,000 items, so at 4000 a generation never held a whole
+-- search and every repeat q:/stat:/sort:ilvl over @loot asked thousands of items of the game again; review, measured.
+-- Only what a search met is kept: a short list's search keeps no more than before)
+P.ITEM_CACHE_MAX = 20000
 
 -- Compact rows (Questie's quests, AtlasLoot's items: thousands each) get no field written onto them (a row of 8 raw
 -- fields grew to 16 slots after one in:): their texts' lowercase copies are kept here by the text itself (zones and
 -- details repeat: "Lv 23  Ashenvale", "Garr  Molten Core"; NPC titles, holders' names, loot's item names), each
 -- lowercased once instead of per row per keystroke.
-local lowerTexts = Generations(P.CACHE_MAX)
+local lowerTexts = Generations(P.ITEM_CACHE_MAX)
 local function LowerText(s)
 	local l = lowerTexts.new[s] or Kept(lowerTexts, s)
 	if not l then l = Keep(lowerTexts, s, Lower(s)) end

@@ -176,6 +176,22 @@ local function SkillOf(name) return SKILL_OF[(name:gsub("[%s%-]", ""))] end
 -- gear), is:speed (makes you move faster: run, mount, swim speed; not attack or casting speed, nor a proc that slows a foe)
 local SPEED = { run = true, running = true, movement = true, mount = true, mounted = true, riding = true, walk = true,
 	walking = true, swim = true, swimming = true }
+-- (a chance "to" something is a proc unless it's a stat said so: "+5% chance to resist Fear", "1% chance to dodge")
+local PROC_LEADS = { "%d%% chance to ", "ha[sv]e? a chance to ", ": chance to " }
+local NOT_PROC = { resist = true, dodge = true, parry = true, block = true, hit = true, crit = true, critically = true,
+	be = true, get = true }
+--- One "<word> speed" (at: where it starts) of a lowercase line: moving faster when its sentence increases it and
+--- nothing before it in that sentence slows ("reduces the movement speed of nearby enemies"); fx.m the percent (0: none said).
+local function Faster(low, at, fx)
+	local from = 1
+	for p in low:sub(1, at - 1):gmatch("%.%s+()") do from = p end
+	local stop = low:find("%.%s", at) or #low
+	local sentence, before = low:sub(from, stop), low:sub(from, at - 1)
+	if not (sentence:find("increas", 1, true) or sentence:find("faster", 1, true)) then return end
+	if before:find("reduc", 1, true) or before:find("slow", 1, true) or before:find("decreas", 1, true) then return end
+	local n = tonumber(low:sub(at, stop):match("by (%d+%.?%d*)%s*%%")) or 0
+	fx.m = math.max(fx.m or 0, n)
+end
 
 -- (1.12.10) affects:<spell>: the spells, abilities and schools an Equip:, Set: or Use: line names ("Increases the duration
 -- of your Renew spell by 3 sec.", "Increases damage done by Shadow spells", "while in Bear, Cat, or Travel Form"): its
@@ -184,7 +200,7 @@ local NOT_NAME = {}
 for w in ([[equip use set chance on hit when while only your you the a an and or of attack power armor defense stamina
 	strength agility intellect spirit resistance resistances rating energy rage mana health focus combo points damage
 	healing critical strike crit dodge parry block expertise haste sec seconds min minutes hour this effect effects spell
-	spells ability abilities]]):gmatch("%a+") do NOT_NAME[w] = true end
+	spells ability abilities cooldown cooldowns]]):gmatch("%a+") do NOT_NAME[w] = true end
 local function NotName(w)
 	local lw = Lower(w)
 	return NOT_NAME[lw] or AREA_OF[lw] or CREATURE_OF[lw] or CREATURE_OF[Stem(lw)] or false
@@ -196,6 +212,8 @@ function BN.ReadNames(text, fx)
 	local body = plain:match("^%s*Equip:%s*(.+)$") or plain:match("^%s*%(%d+%)%s*Set:%s*(.+)$")
 		or plain:match("^%s*Set:%s*(.+)$") or plain:match("^%s*Use:%s*(.+)$")
 	if not body or body:find("^Increased [%a%s%-]+ %+%d") then return end -- (a weapon skill's line: stat:daggerskill)
+	-- (a Use:'s "(2 Min Cooldown)", "(30 Sec Cooldown)" names nothing: every on-use item had "cooldown", review)
+	body = body:gsub("%b()", function(p) if p:find("[Cc]ooldown") or p:find("^%(%s*%d") then return " " end end)
 	local run, lastEnd, first = {}, nil, true
 	local function Flush()
 		local named = false -- (not only stats' and resources' words: "Attack Power", "Mana"; "Healing Touch" is one)
@@ -243,23 +261,27 @@ function BN.ReadGear(text, fx)
 	if low:find('^%s*"') then return end -- (flavour text)
 	-- a proc: "Chance on hit: ...", "Chance on melee attack to ...", "When struck in combat has a 2% chance of ...",
 	-- "2% chance on hit to ...", "Your spells have a chance to ..." (not "Increases your chance to dodge", a stat)
-	if low:find("chance on %a") or low:find("when struck", 1, true) or low:find("%d%% chance [ot][of] ")
-		or low:find("ha[sv]e? a chance to ") or low:find(": chance [ot][of] ") then
+	-- (not a stat said as a chance: "+5% chance to resist Fear", "a 1% chance to dodge"; review)
+	if low:find("chance on %a") or low:find("when struck", 1, true) or low:find("%d%% chance o[fn] ")
+		or low:find(": chance o[fn] ") then
 		fx.p = true
 	end
-	if low:find("^%s*use:") then fx.u = true end
-	-- moving faster: "Increases run speed by 8%.", "Minor Mount Speed Increase", "When struck ... a chance to increase
-	-- your movement speed" (not "reduces movement speed by 50%": a foe slowed)
-	for at, word in low:gmatch("()(%a+) speed") do
-		if SPEED[word] then
-			local before = low:sub(1, at - 1)
-			if (low:find("increas", 1, true) or low:find("faster", 1, true))
-				and not (before:find("reduc", 1, true) or before:find("slow", 1, true) or before:find("decreas", 1, true)) then
-				local n = tonumber(low:match("speed by (%d+%.?%d*)%s*%%")) or 0
-				fx.m = math.max(fx.m or 0, n)
+	if not fx.p then
+		for _, lead in ipairs(PROC_LEADS) do
+			for word in low:gmatch(lead .. "(%a+)") do
+				if not NOT_PROC[word] then fx.p = true break end
 			end
-			break
 		end
+	end
+	if low:find("^%s*use:") then fx.u = true end
+	-- moving faster: "Increases run speed by 8%.", "Minor Mount Speed Increase", "Increases the speed of your mount by 3%",
+	-- "When struck ... a chance to increase your movement speed" (not "reduces movement speed by 50%": a foe slowed; each
+	-- sentence on its own, "Reduces the movement speed of nearby enemies by 50%. Increases your run speed by 40%": review)
+	for at, word in low:gmatch("()(%a+) speed") do
+		if SPEED[word] then Faster(low, at, fx) end
+	end
+	for at, word in low:gmatch("()speed of your (%a+)") do
+		if SPEED[word] then Faster(low, at, fx) end
 	end
 	-- your attacks dodged or parried less often (not "when you are parried or dodged, heals you": an enchant's proc)
 	if (low:find("dodged", 1, true) or low:find("parried", 1, true)) and low:find("reduces", 1, true) and low:find("attack", 1, true) then
@@ -325,10 +347,12 @@ end
 -- (kept across sessions: "<build>/<format>" and the items read as "id=" (none) or "id=haunted,f:undead:Undead,x:2,k:dagger:7",
 -- one string; a new client build reads them all again: a hotfix may reword a tooltip. Format 2 (1.12.7): gear effects too,
 -- so what an older one kept is read again; 3 (1.12.9): "p" a proc, "u" a Use: effect, "m:8" moving faster; 4 (1.12.10):
--- "a:renew/shadow" the names affects: looks at)
-local FORMAT = 4
+-- "a:renew/shadow" the names affects: looks at; 5 (review): a Use:'s "(2 Min Cooldown)" no longer a name, a "chance to
+-- resist" no proc, a second speed on a line read, a mount's speed)
+local FORMAT = 5
 local function Build()
-	local v, b = _G.GetBuildInfo and GetBuildInfo()
+	local v, b -- (not "x and GetBuildInfo()": that keeps its first value only, and the build number never counted)
+	if _G.GetBuildInfo then v, b = GetBuildInfo() end
 	return tostring(v or "?") .. "." .. tostring(b or "?") .. "/" .. FORMAT
 end
 BN.Build = Build
@@ -719,17 +743,21 @@ end
 KEYS.bonuses = KEYS.bonus
 KEYS.biome = KEYS.bonus
 
--- stat: words for gear effects (KEYS.stat asks first): "expertise" (also dodge/parry said together), "weaponskill" or
--- "skill" (any), a weapon's skill ("daggerskill", "swordsskill", "twohandswordskill": a skill a word names, BASE)
+-- stat: words for gear effects (KEYS.stat asks first): "expertise" (not "dodgeparry": your own dodge and parry, the
+-- other way round; review), "weaponskill" or "skill" (any), a weapon's skill ("daggerskill", "swordsskill",
+-- "twohandswordskill": a skill a word names, BASE)
 local BASE = { dagger = { "dagger" }, sword = { "sword", "2hsword" }, axe = { "axe", "2haxe" }, mace = { "mace", "2hmace" },
 	polearm = { "polearm" }, staff = { "staff" }, stave = { "staff" }, fist = { "fist" }, fistweapon = { "fist" },
 	bow = { "bow" }, gun = { "gun" }, crossbow = { "crossbow" }, thrown = { "thrown" }, wand = { "wand" } }
-local EXPERTISE = { expertise = true, dodgeparry = true, parrydodge = true }
--- (the words a gear effect is said with in Simple mode, dropped once one was said: Query.lua)
+local EXPERTISE = { expertise = true }
+-- (the words a gear effect is said with in Simple mode, dropped once one was said: Query.lua. Not "melee", "ranged":
+-- "ranged weapons with a proc" kept them as what was asked for (review); GEAR_PAIRED: only right before "attacks", "your
+-- melee attacks to be dodged")
 BN.GEAR_FILLER = {}
 for w in ([[reduces reduce reduced reducing lowers lower less chance chances to be being get gets getting your my attacks
-	attack melee ranged gives give giving increases increase increased raises raise improves improve bonus bonuses with that
+	attack gives give giving increases increase increased raises raise improves improve bonus bonuses with that
 	which has have the a an of for effect effects make makes you]]):gmatch("%S+") do BN.GEAR_FILLER[w] = true end
+BN.GEAR_PAIRED = { melee = { attack = true, attacks = true }, ranged = { attack = true, attacks = true } }
 --- What a stat: word asks of gear effects: "x" (expertise), true (any weapon skill), a set of skill keys, or nil (not one).
 function BN.GearWord(word)
 	if type(word) ~= "string" then return nil end
@@ -785,8 +813,8 @@ IS.bonus = function(e)
 	return BN.OfRow(e) ~= nil
 end
 IS.bonuses = IS.bonus
--- is:proc, is:onuse, is:speed (1.12.9): the gear effect's field
-BN.GEAR_IS = { proc = "p", procs = "p", onuse = "u", use = "u", speed = "m", fast = "m" }
+-- is:proc, is:onuse, is:speed (1.12.9): the gear effect's field (not is:use: that's is:usable, Items.lua; review)
+BN.GEAR_IS = { proc = "p", procs = "p", onuse = "u", speed = "m", fast = "m" }
 local function GearIs(field)
 	return function(e)
 		if not BN.wantedText then Wanted() end

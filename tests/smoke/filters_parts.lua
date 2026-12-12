@@ -123,6 +123,19 @@ do -- item info, stats, effect texts and classes per item: a working set over th
 		check(asks.spell <= N - 4000, "effect texts read again for few of them (" .. asks.spell .. " of " .. N .. ")")
 		check(asks.inst <= 2 * (N - 4000), "item classes asked again for few of them (" .. asks.inst .. ")")
 	end, Restore)
+	-- (review, measured) @loot has about 7,000 items: at 4000 a generation, a repeat q:/stat: search over it asked
+	-- thousands of them of the game again every time
+	Run("a @loot-sized working set: the next search asks for none again", function()
+		Mock()
+		local N = 7000
+		local q, st = P("q:3"), P("stat:sta")
+		F.ClearCache()
+		Pass(q, 70000, N); Pass(st, 70000, N)
+		asks.info, asks.stats = 0, 0
+		check(Pass(st, 70000, N) == N, "every item has the stat")
+		Pass(q, 70000, N)
+		check(asks.info == 0 and asks.stats == 0, "item info and stats kept for all " .. N .. ": " .. asks.info .. " info, " .. asks.stats .. " stats asked again")
+	end, Restore)
 	-- the items a search keeps coming back to stay kept while new ones keep coming (a hit in the older table goes back
 	-- into the current one): without that they went with the older table two turns later and were asked again
 	-- (item info and stats keep theirs written out, for speed; effect texts and classes use F._.Keep/Kept, tested above)
@@ -259,6 +272,31 @@ do -- type:, slot: and is:equippable from the client's own item data (GetItemInf
 		infoAsks, instAsks = 0, 0
 		check(P("slot:head")(helm) and P("type:plate")(helm) and P("is:equippable")(helm), "slot:, type:, is:equippable")
 		check(infoAsks == 0 and instAsks == 0, "answered from what's kept: " .. infoAsks .. " reads, " .. instAsks .. " Instant")
+	end, Restore)
+	Run("a tabard is worn (review: @gear never listed one)", function()
+		Mock()
+		ITEMS[611] = { "Tabard of the Argent Dawn", "|Hitem:611|h", 1, 1, 0, "Armor", "Miscellaneous", 1, "INVTYPE_TABARD", 1, 0, 4, 0, 1 }
+		F.ClearCache()
+		local ok = F.SLOTS.INVTYPE_TABARD ~= nil and P("is:equippable")({ itemID = 611 })
+		ITEMS[611] = nil
+		check(ok, "is:equippable, and F.SLOTS has it (@gear)")
+	end, Restore)
+	Run("slot: and stat: read @enchant's fields with rawget: a compact row's lazy fields aren't asked", function()
+		Mock()
+		F.ClearCache()
+		local asked = 0
+		local meta = { __index = function(_, k)
+			if type(k) == "string" and k:find("^enchant") then asked = asked + 1 end
+			return nil
+		end }
+		local row = setmetatable({ itemID = 604 }, meta)
+		P("slot:wrist")(row); P("stat:stamina")(row)
+		check(asked == 0, "no enchant field asked of a loot row: " .. asked)
+		-- @enchant's own (plain) rows still answer
+		local ench = { name = "Enchant Bracer - Stamina", enchantSlots = { "INVTYPE_WRIST" }, enchantStats = { ITEM_MOD_STAMINA_SHORT = 5 },
+			enchantText = "enchant bracer - stamina" }
+		check(P("slot:wrist")(ench) and not P("slot:head")(ench) and P("stat:stamina")(ench) and not P("stat:agility")(ench),
+			"an @enchant row: its slots and stats")
 	end, Restore)
 	-- (every list swapped for a loot list while it runs, put back after)
 	local lists = { providers = ns.providers, order = ns.providerOrder }

@@ -643,6 +643,125 @@ do -- Simple mode's words, and how the filter is said
 	check(helped, ".filters lists bonus:")
 end
 
+do -- (review, 1.12.10's gear effects) what the build is kept by, and edge cases of the reading
+	-- the build number counts: a client hotfix reads the tooltips again ("x and GetBuildInfo()" kept the version only)
+	local had = _G.GetBuildInfo
+	_G.GetBuildInfo = function() return "1.60.1", "70532", "Nov 1 2026", 120100 end
+	local a = BN.Build()
+	_G.GetBuildInfo = function() return "1.60.1", "70600", "Nov 9 2026", 120100 end
+	local b = BN.Build()
+	_G.GetBuildInfo = had
+	check(a ~= b and a:find("70532", 1, true), "a new client build is a new build: " .. a .. " / " .. b)
+	-- procs, Use: and speed
+	local function Gear(line)
+		local fx = {}
+		BN.ReadGear(line, fx)
+		local out = {}
+		if fx.p then out[#out + 1] = "p" end
+		if fx.u then out[#out + 1] = "u" end
+		if fx.m then out[#out + 1] = "m" .. fx.m end
+		return table.concat(out, ",")
+	end
+	local CASES = {
+		{ "Equip: +5% chance to resist Fear.", "" },
+		{ "Equip: 1% chance to dodge.", "" },
+		{ "Equip: Gives a 2% chance to hit with spells.", "" },
+		{ "Equip: 2% chance to stun your target for 3 sec.", "p" },
+		{ "Equip: Your melee attacks have a chance to stun the target.", "p" },
+		{ "Equip: 2% chance on hit to gain 1 extra attack.", "p" },
+		{ "Use: Reduces the movement speed of nearby enemies by 50%. Increases your run speed by 40% for 10 sec.", "u,m40" },
+		{ "Equip: Increases the speed of your mount by 3%.", "m3" },
+		{ "Chance on hit: Wounds the target for 20 damage and reduces movement speed by 50% for 9 sec.", "p" },
+	}
+	for _, c in ipairs(CASES) do
+		local got = Gear(c[1])
+		check(got == c[2], "gear read of \"" .. c[1] .. "\": " .. got .. " (wanted " .. c[2] .. ")")
+	end
+	-- a Use:'s cooldown names nothing
+	local function Names(line)
+		local fx = {}
+		BN.ReadGear(line, fx)
+		return table.concat(fx.a or {}, ",")
+	end
+	check(Names("Use: Restores 375 to 625 mana. (2 Min Cooldown)") == "", "\"(2 Min Cooldown)\" isn't a name: " .. Names("Use: Restores 375 to 625 mana. (2 Min Cooldown)"))
+	check(Names("Use: Summons a Kitten to fight for you. (30 Sec Cooldown)") == "kitten", "the name kept, the cooldown not: " .. Names("Use: Summons a Kitten to fight for you. (30 Sec Cooldown)"))
+	-- what an older format kept ("cooldown" as a name) is read again
+	BN.ForgetForTests()
+	TIPS[540] = { "Mana Gem Charm", "Use: Restores 375 to 625 mana. (2 Min Cooldown)" }
+	local dbWas = ns.db.bonusIndex
+	ns.db.bonusIndex = { build = (BN.Build():gsub("/%d+$", "/4")), items = "540=u,a:cooldown" }
+	BN.ForgetForTests()
+	local f = F.Parse("affects:cool")
+	check(f and not F.Pass(Row(540), { f }), "what format 4 kept is read again: affects:cool no longer every on-use item")
+	f = F.Parse("is:onuse")
+	check(f and F.Pass(Row(540), { f }), "(its Use: still read)")
+	ns.db.bonusIndex = dbWas
+	TIPS[540] = nil
+	BN.ForgetForTests()
+	-- is:use is is:usable again (1.12.9 made it is:onuse); is:onuse is the Use: line
+	check(F._.IS.use == F._.IS.usable and BN.GEAR_IS.use == nil and BN.SayIs("use") == nil, "is:use: is:usable")
+	-- "dodge or parry" is your own (stat:dodge, stat:parry), not your attacks dodged less (stat:expertise)
+	check(E.WORDS["dodge or parry"] == nil and E.WORDS["dodge and parry"] == nil and BN.GearWord("dodgeparry") == nil,
+		"\"dodge or parry\" isn't expertise: " .. tostring(E.WORDS["dodge or parry"]))
+	check(E.WORDS["dodged or parried"] == "stat:expertise", "\"dodged or parried\" still is")
+	-- Simple mode's "improves <spell>": the spell, not what of it, nor a class, slot, profession or kind
+	local W = {
+		{ "improves the duration of renew", "affects:renew" }, { "improves the effect of your renew", "affects:renew" },
+		{ "improves the cooldown of evocation", "affects:evocation" }, { "improves the mana cost of renew", "affects:renew" },
+		{ "improves the cast time of frostbolt", "affects:frostbolt" }, { "improves the duration", nil },
+		{ "improves the effect", nil }, { "improves duration", nil }, { "enhance shaman trinkets", nil },
+		{ "enhance shaman", nil }, { "enhances shaman trinkets", nil }, { "improve cooking", nil },
+		{ "boost reputation", nil }, { "improves renew helm", nil }, { "improves holy paladin", nil },
+		{ "improves renew", "affects:renew" }, { "improves my renew spell", "affects:renew" },
+		{ "boosts my healing touch", "affects:healing_touch" }, { "improves my spells", "affects:mine" },
+		{ "improves lightning shield", "affects:lightning_shield" }, { "improves healing", nil },
+	}
+	for _, c in ipairs(W) do
+		check(E.WORDS[c[1]] == c[2], "\"" .. c[1] .. "\": " .. tostring(E.WORDS[c[1]]) .. " (wanted " .. tostring(c[2]) .. ")")
+	end
+end
+
+do -- (review) said as a sentence in Simple mode: "ranged" and "melee" are what's asked for; the spell after "the duration of"
+	BN.ForgetForTests()
+	local UI = ns.UI
+	local lists = { providers = ns.providers, order = ns.providerOrder, easy = ns.db.easyMode }
+	ns.providers, ns.providerOrder = {}, {}
+	TIPS[7430] = { "Ranged Weapons Thunderbow", "Chance on hit: Blasts your enemy with lightning." }
+	TIPS[7431] = { "Melee Weapons Thunderblade", "Chance on hit: Blasts your enemy with lightning." }
+	TIPS[7432] = { "Faith Helm", "Equip: Increases the duration of your Renew spell by 3 sec." }
+	TIPS[7433] = { "Glory Helm", "(4) Set: Reduces the chance for your melee attacks to be Dodged or Parried by 1.2%." }
+	ns:RegisterProvider("loot", { label = "Loot", aliases = { "loot" }, collect = function()
+		local list = {}
+		for id = 7430, 7433 do list[#list + 1] = { name = TIPS[id][1], itemID = id, key = "l" .. id } end
+		return list
+	end })
+	ns:AliasesChanged()
+	ns.db.easyMode = true; UI:EasyChanged()
+	local function Ids(line)
+		UI.lastScan = nil
+		UI:Open(line); FlushAll()
+		local t = {}
+		for _, e in ipairs(UI.Results()) do if e.itemID then t[#t + 1] = e.itemID end end
+		table.sort(t)
+		UI:Hide(); FlushAll()
+		return table.concat(t, ",")
+	end
+	local got = Ids("ranged weapons with a proc")
+	check(got == "7430", "\"ranged weapons with a proc\": " .. got)
+	got = Ids("melee weapons with a proc")
+	check(got == "7431", "\"melee weapons with a proc\": " .. got)
+	got = Ids("helm that improves the duration of renew")
+	check(got == "7432", "\"helm that improves the duration of renew\": " .. got)
+	got = Ids("helm that reduces the chance for your melee attacks to be dodged or parried")
+	check(got == "7433", "\"... your melee attacks to be dodged or parried\": the phrase's melee goes: " .. got)
+	ns.db.easyMode = lists.easy; UI:EasyChanged()
+	ns.providers, ns.providerOrder = lists.providers, lists.order
+	ns:AliasesChanged()
+	UI.lastScan = nil
+	for id = 7430, 7433 do TIPS[id] = nil end
+	BN.ForgetForTests()
+end
+
 _G.C_TooltipInfo, C_Item.GetItemInfoInstant, C_Item.IsItemDataCachedByID = save.tti, save.inst, save.cached
 C_Item.RequestLoadItemDataByID, F.loading = save.req, save.loading
 BN.ForgetForTests()

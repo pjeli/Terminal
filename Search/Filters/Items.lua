@@ -10,8 +10,9 @@ local Range = F.Range
 local Lower = ns.Lower
 local Generations, Keep, Kept, Forget = P.Generations, P.Keep, P.Kept, P.Forget
 
--- how many items each cache below keeps in a generation (two generations: P.Generations)
-local CACHE_MAX = P.CACHE_MAX
+-- how many items each cache below keeps in a generation (two generations: P.Generations; enough for all of @loot's
+-- items, Core.lua's P.ITEM_CACHE_MAX)
+local CACHE_MAX = P.ITEM_CACHE_MAX
 
 -- An item the client hasn't loaded: asking its info makes the client fetch it from the server. At most F.ITEM_ASK such
 -- asks per search; past that nothing is asked, and both ways F.loading is set: the search runs again once they're in
@@ -576,7 +577,7 @@ local SLOTS = {
 	INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 },
 	INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_SHIELD = { 17 },
 	INVTYPE_HOLDABLE = { 17 }, INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_RANGED = { 18 },
-	INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 },
+	INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 }, INVTYPE_TABARD = { 19 },
 }
 
 F.SLOTS = SLOTS -- (@gear: what counts as equipment)
@@ -717,15 +718,17 @@ KEYS.stat = function(v)
 	if gearTest then return gearTest end
 	local names -- (how effect texts name it: worked out once, when first needed)
 	return function(e)
-		-- an enchant option (OneForAll's, @enchant): the stats it gives; one with none (a proc), its text
-		local es = e.enchantStats
+		-- an enchant option (OneForAll's, @enchant): the stats it gives; one with none (a proc), its text (@enchant's
+		-- plain rows carry them: rawget, not a compact @loot row's lazy fields asked on every row, review)
+		local es = rawget(e, "enchantStats")
 		if es then
 			for key, value in pairs(es) do
 				if StatIs(key, word) and (not cmp or cmp(value)) then return true end
 			end
-			if next(es) ~= nil or not e.enchantText then return false end
+			local et = rawget(e, "enchantText")
+			if next(es) ~= nil or not et then return false end
 			names = names or EffectNames(word)
-			return EffectHas(e.enchantText, names, cmp)
+			return EffectHas(et, names, cmp)
 		end
 		local got = Stats(e)
 		if got and next(got) then
@@ -766,7 +769,7 @@ KEYS.slot = function(v)
 		-- a BiS list's row (@bis): the list's own slot (Providers/Integrations/OneForAll/Bis.lua)
 		if rawget(e, "bisSlot") then return ns.Bis ~= nil and ns.Bis.SlotFits(e, v) == true end
 		-- an enchant option (OneForAll's, @enchant): the slot types it goes on
-		local locs = e.enchantSlots
+		local locs = rawget(e, "enchantSlots") -- (@enchant's plain rows: rawget, as stat:)
 		if locs then
 			for _, loc in ipairs(locs) do
 				if SlotIs(loc, want, flat) then return true end
@@ -777,7 +780,7 @@ KEYS.slot = function(v)
 		if not id then
 			-- an enchant: the slot its name or text names ("Enchant Bracer", "enchant boots"); @enchant's without a slot
 			-- known (another language, a name that doesn't say), its name and text
-			local text = (e.recipeID and RecipeText(e)) or e.enchantText
+			local text = (e.recipeID and RecipeText(e)) or rawget(e, "enchantText")
 			if not text then return false end
 			for _, w in ipairs(words) do
 				if text:find(w, 1, true) then return true end
