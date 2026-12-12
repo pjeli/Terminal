@@ -89,3 +89,48 @@ do
 	UI.lastScan, UI.lastExtra = nil, nil
 end
 UI:Hide(); T.FlushAll() -- (closed as found: EasyChanged opened it again; 1.7.4)
+
+-- (review) initials and shorthand said as such, not "a close spelling"; each filter tried on the row (Simple mode's
+-- closest, a relaxed row, failed one: it said "passed q:epic"); Simple mode says the filters in plain words only
+io.write("[why: initials, shorthand, filters the row didn't pass, Simple mode's words]\n")
+do
+	local saved = { providers = ns.providers, order = ns.providerOrder, easy = ns.db.easyMode }
+	ns.providers, ns.providerOrder = {}, {}
+	local ROWS = { { "Shadow Council Bracers", 4 }, { "Blackrock Depths Key", 2 }, { "Iron Sword", 2 }, { "Iron Shield", 2 } }
+	ns:RegisterProvider("items", { label = "Item", aliases = { "item" }, collect = function()
+		local out = {}
+		for i, r in ipairs(ROWS) do out[i] = { name = r[1], quality = r[2], key = i, text = "dungeon item" } end
+		return out
+	end })
+	ns:AliasesChanged(); ns.Easy.Reindex()
+	UI.lastScan, UI.lastExtra, UI.category, UI.categoryAuto = nil, nil, nil, nil
+	ns.db.easyMode = false; UI:EasyChanged()
+	local function Why(q, name)
+		local res = UI:Search(q)
+		for _, e in ipairs(res) do if e.name == name then return table.concat(UI:WhyLines(e), "\n") end end
+		return "(not listed: " .. tostring(res[1] and res[1].name) .. ")"
+	end
+	local lines = Why("@item scb", "Shadow Council Bracers")
+	check(lines:find(L["\"%s\": %s"]:format("scb", L["its initials"]), 1, true), "initials: said so: " .. lines)
+	lines = Why("@item brd", "Blackrock Depths Key")
+	check(lines:find(L["\"%s\": %s"]:format("brd", L["short for %s"]:format("blackrock depths")), 1, true), "shorthand: its full name: " .. lines)
+	-- Advanced: a filter the row failed (a quest an item brought along, a close spelling)
+	local row = ns:GetEntries(ns.providers.items)[4]
+	UI:Search("@item iron q:epic")
+	lines = table.concat(UI:WhyLines(row), "\n")
+	check(lines:find(L["didn't pass %s"]:format("q:epic (epic)"), 1, true) and not lines:find(L["passed %s (%s)"]:format("q:epic", "epic"), 1, true),
+		"Advanced: a filter it failed: didn't pass: " .. lines)
+	-- Simple mode: "epic iron" with only green ones: the closest, relaxed; it didn't pass epic, and no syntax said
+	ns.db.easyMode = true; UI:EasyChanged()
+	UI.category, UI.categoryAuto, UI.lastScan = nil, nil, nil
+	lines = Why("epic iron", "Iron Shield")
+	check(UI.softRelaxed and lines:find(L["didn't pass %s"]:format("epic"), 1, true) and not lines:find("q:", 1, true)
+		and not lines:find(L["passed %s"]:format("epic"), 1, true), "Simple, relaxed: didn't pass epic, in plain words: " .. lines)
+	UI.category, UI.categoryAuto, UI.lastScan = nil, nil, nil
+	lines = Why("iron sword", "Iron Sword")
+	check(lines:find(L["passed %s"]:format("sword"), 1, true) and not lines:find("%a:%a"), "Simple: passed, in plain words, no key:value: " .. lines)
+	ns.providers, ns.providerOrder, ns.db.easyMode = saved.providers, saved.order, saved.easy
+	ns:AliasesChanged(); ns.Easy.Reindex(); UI:EasyChanged()
+	UI.lastScan, UI.lastExtra, UI.category, UI.categoryAuto = nil, nil, nil, nil
+	UI:Hide(); T.FlushAll()
+end

@@ -671,3 +671,118 @@ do -- (1.4.6) close spellings: a word of the right length is measured letter pai
 	check(S.NearWord("zzqqxxyy", "moonblade guardian stoneguard", 5) == nil and calls == 0, "none of the typed letters in a word: not measured at all: " .. calls)
 	Fuzzy.typo = typo
 end
+
+-- (review) Simple mode's overview names no list: a list matched by its names only when the search doesn't name it
+-- (OneForAll's item sets, books...) is so there too; "linen" listed a Character category for a set whose text has it
+io.write("[search: the overview matches by-names-only lists by their names]\n")
+do
+	local was = { providers = ns.providers, order = ns.providerOrder, easy = ns.db.easyMode }
+	ns.providers, ns.providerOrder = {}, {}
+	ns:RegisterProvider("items", { label = "Item", aliases = { "item" }, collect = function()
+		return { { name = "Onyxia Hide Backpack", key = 1 }, { name = "Linen Cloth", key = 2 } }
+	end })
+	ns:RegisterProvider("itemset", { label = "Item Set", aliases = { "itemset" }, namesOnly = true, collect = function()
+		return { { name = "Scale of the Gods", key = 9, text = "onyxia nefarian linen" } }
+	end })
+	ns:AliasesChanged(); ns.Easy.Reindex()
+	UI.lastScan, UI.lastExtra, UI.category, UI.categoryAuto = nil, nil, nil, nil
+	ns.db.easyMode = true; UI:EasyChanged()
+	local function Names(res)
+		local t = {}
+		for _, e in ipairs(res) do t[#t + 1] = tostring(e.catId and ("[" .. e.catId .. "]") or e.name) end
+		return table.concat(t, ", ")
+	end
+	local got = Names(UI:Search("linen"))
+	check(got == "Linen Cloth", "Simple \"linen\": the item alone, opened for you, not the set's category: " .. got)
+	-- (its category picked: matched by its text, as before)
+	UI.category, UI.categoryAuto, UI.lastScan = "character", nil, nil
+	got = Names(UI:Search("linen"))
+	check(got:find("Scale of the Gods", 1, true) ~= nil, "the set's category picked: its text still matches: " .. got)
+	ns.providers, ns.providerOrder, ns.db.easyMode = was.providers, was.order, was.easy
+	ns:AliasesChanged(); ns.Easy.Reindex(); UI:EasyChanged()
+	UI.lastScan, UI.lastExtra, UI.category, UI.categoryAuto = nil, nil, nil, nil
+	UI:Hide(); FlushAll()
+end
+
+-- (review) speed: what was picked of a list looked up once per list on a narrowed keystroke too (false, nothing picked,
+-- was made nil and asked again per row); fuzzy finding writes no _pos on compact rows (a nil written makes the field)
+io.write("[search: narrowing asks the picks once; fuzzy finding leaves compact rows alone]\n")
+do
+	local was = { providers = ns.providers, order = ns.providerOrder, recent = ns.db.recent, freq = ns.db.freq }
+	ns.providers, ns.providerOrder = {}, {}
+	local many = {}
+	ns:RegisterProvider("zzfreq", { label = "Zz", aliases = { "zzfreq" }, collect = function() return many end })
+	local meta = ns:CompactMeta(ns.providers.zzfreq, {})
+	local wrote = 0
+	local watched = { __index = meta.__index, __newindex = function(t, k, v)
+		if k == "_pos" then wrote = wrote + 1 end
+		rawset(t, k, v)
+	end }
+	for i = 1, 300 do many[i] = setmetatable({ _compact = true, key = i, name = "Stone " .. i, _lname = "stone " .. i }, watched) end
+	ns:AliasesChanged()
+	ns.db.recent, ns.db.freq, ns.freqKinds = {}, { ["other:1"] = 1 }, nil
+	UI.lastScan, UI.lastExtra = nil, nil
+	UI:SearchText("@zzfreq ston")
+	local fk, asks = ns.FreqKind, 0
+	ns.FreqKind = function(...) asks = asks + 1 return fk(...) end
+	local res = UI:SearchText("@zzfreq stone")
+	ns.FreqKind = fk
+	check(UI.lastSearchNarrowed and #res > 0 and asks <= 3, "a narrowed keystroke: the list's picks asked once, not per row: " .. asks)
+	UI.fzf = true
+	UI:FuzzySearch("stone")
+	UI:FuzzySearch("stone 1")
+	UI.fzf, UI.lastFzf = nil, nil
+	check(wrote == 0, "fuzzy finding: no _pos written on compact rows: " .. wrote)
+	ns.providers, ns.providerOrder, ns.db.recent, ns.db.freq, ns.freqKinds = was.providers, was.order, was.recent, was.freq, nil
+	ns:AliasesChanged()
+	UI.lastScan, UI.lastExtra = nil, nil
+end
+
+-- (review) a date's words a name has ("tonight we dine"): the second look narrows keystroke by keystroke in a slot of
+-- its own (it shared the search's, so each threw the other's away: two or three whole searches a keystroke); forgotten
+-- with the search's own. Whether a name has the words: only the lists the search covers, spread over frames.
+io.write("[search: the second look narrows on its own; names looked at in the lists searched]\n")
+do
+	local Scan = UI._Scan
+	local was = { providers = ns.providers, order = ns.providerOrder, easy = ns.db.easyMode }
+	ns.providers, ns.providerOrder = {}, {}
+	ns:RegisterProvider("items", { label = "Item", aliases = { "item" }, collect = function()
+		return { { name = "Tonight We Dine", key = 1, itemID = 9901 }, { name = "Copper Bar", key = 2, itemID = 9902 } }
+	end })
+	ns:RegisterProvider("zzother", { label = "Other", aliases = { "zzother" }, collect = function()
+		return { { name = "Last Day Gone", key = 1 } }
+	end })
+	ns:AliasesChanged(); ns.Easy.Reindex()
+	UI.lastScan, UI.lastExtra, UI.category, UI.categoryAuto = nil, nil, nil, nil
+	ns.db.easyMode = true; UI:EasyChanged()
+	UI:Search("tonight we din")
+	UI:Search("tonight we dine")
+	check(UI.secondLook ~= nil and UI.lastSearchNarrowed == true, "the second look's keystroke narrowed from its own last: "
+		.. tostring(UI.secondLook) .. " / " .. tostring(UI.lastSearchNarrowed))
+	UI.lastScan = nil -- (whatever forgets the search's narrowing forgets the second look's)
+	UI:Search("tonight we dine")
+	check(UI.secondLook ~= nil and UI.lastSearchNarrowed == false, "the search's narrowing forgotten: the second look's too")
+	-- a list the search doesn't cover (in no category) has the words: no second look
+	ns:GetEntries(ns.providers.zzother)
+	local realST, n = UI.SearchText, 0
+	UI.SearchText = function(self, t, how) n = n + 1 return realST(self, t, how) end
+	UI:Search("last day gone")
+	UI.SearchText = realST
+	check(n == 1, "only a list not searched has the name: one search: " .. n)
+	-- spread over frames: a look at the clock every SLICE_CHECK rows
+	local rows = {}
+	for i = 1, UI.SLICE_CHECK * 3 do rows[i] = { name = "Row " .. i, _lname = "row " .. i } end
+	local p = { id = "zzslice", _entries = rows }
+	local co = coroutine.create(function() return Scan.AnyNameHas({ "zzqqnothing" }, { p }, function() return true end, {}) end)
+	local yields, ok, yes = 0, nil, nil
+	while true do
+		ok, yes = coroutine.resume(co)
+		if coroutine.status(co) == "dead" then break end
+		yields = yields + 1
+	end
+	check(ok and yes == false and yields >= 2, "the names looked at a slice at a time: " .. yields .. " pauses, " .. tostring(yes))
+	ns.providers, ns.providerOrder, ns.db.easyMode = was.providers, was.order, was.easy
+	ns:AliasesChanged(); ns.Easy.Reindex(); UI:EasyChanged()
+	UI.lastScan, UI.lastExtra, UI.lastNoAlt, UI.lastExtraNoAlt, UI.category, UI.categoryAuto = nil, nil, nil, nil, nil, nil
+	UI:Hide(); FlushAll()
+end

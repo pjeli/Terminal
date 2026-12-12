@@ -117,6 +117,9 @@ function UI:Search(text)
 	-- (the questions' ranking of a line kept while this search runs: Questions.lua's Q.Ranked)
 	local Qs = ns.Questions
 	if Qs then Qs.Begin() end
+	-- (the second look's narrowing, below, is its own; forgotten with the search's own: whatever forgets that, another
+	-- filter, data come in, forgets this too. false, not nil: a question's view of the terminal reads its own)
+	if not self.lastScan then self.lastNoAlt, self.lastExtraNoAlt = false, false end
 	local res = self:SearchText(text)
 	-- (a date's or a level's words that are a name's, "Tonight We Dine", "Last Day of Summer", "Next Level Thinking":
 	-- read as the date or level, nothing had it; the claims that may be plain words (their alt, PlainNumbers.lua's plain
@@ -125,7 +128,7 @@ function UI:Search(text)
 	-- (secondLook: the line the second look was kept for, so Alt+` writes it as searched: ns.QueryToAdvanced; review)
 	self.secondLook = nil
 	local alts = Scan.AltPhrases(self.whyQ and self.whyQ.reading)
-	if alts and not Scan.AnyReal(res) and Scan.AnyNameHas(alts) then
+	if alts and not Scan.AnyReal(res) and Scan.AnyNameHas(alts, self.whyQ.searchedLists, Scan.Budget(self), res) then
 		local again = self:SearchText(text, { noAlt = true })
 		if Scan.NamesHave(again, alts) then
 			res = again
@@ -180,23 +183,52 @@ function Scan.AnyReal(rows)
 end
 --- Whether any row of the lists made so far has each of the phrases in its name: worked out once for the phrases while
 --- the lists stay the same (each keystroke of "swords 3 levels above me sorted by level" asks again; review: two more
---- searches a keystroke, when it only had to look at the names once).
+--- searches a keystroke, when it only had to look at the names once). `lists`: the lists the search read (q.searchedLists),
+--- else every list made so far; `res`, what a pause hands back: spread over frames like the search (review: @loot and
+--- Questie's lists, 46k rows, were read in one frame).
 local nameHas = { key = nil, yes = false }
-function Scan.AnyNameHas(phrases)
-	local key = table.concat(phrases, "\001") .. "\002" .. tostring(ns.entriesGen)
+function Scan.AnyNameHas(phrases, lists, overBudget, res)
+	local ids = {}
+	if lists then for i, p in ipairs(lists) do ids[i] = p.id or "?" end end
+	local key = table.concat(phrases, "\001") .. "\002" .. tostring(ns.entriesGen) .. "\002" .. (lists and table.concat(ids, ",") or "*")
 	if nameHas.key == key then return nameHas.yes end
-	local yes = false
-	for _, p in pairs(ns.providers) do
-		for _, e in ipairs(rawget(p, "_entries") or {}) do
+	if not lists then
+		lists = {}
+		for _, id in ipairs(ns.providerOrder) do lists[#lists + 1] = ns.providers[id] end
+	end
+	local yes, seen = false, 0
+	local function tick() if overBudget and overBudget() then coroutine.yield(res or {}) end end
+	for _, p in ipairs(lists) do
+		-- (a big list with a name index, Questie's: looked up there, as the search counts it, not row by row)
+		local list = not p.hintFind and rawget(p, "_entries") or {}
+		if p.hintFind then
+			local first, n = p.hintFind(p, phrases, tick)
+			if first and (n or 0) > 0 then yes = true end
+		end
+		for i = 1, #list do
+			local e = list[i]
 			local n = rawget(e, "_lname") or (type(e.name) == "string" and ns.Lower(e.name)) or ""
 			local all = true
 			for _, ph in ipairs(phrases) do if not n:find(ph, 1, true) then all = false break end end
 			if all then yes = true break end
+			seen = seen + 1
+			if overBudget and seen % SLICE_CHECK == 0 and overBudget() then coroutine.yield(res or {}) end
 		end
 		if yes then break end
 	end
 	nameHas.key, nameHas.yes = key, yes
 	return yes
+end
+--- The lists a search reads (Scan.Lists' `included`), and the big lists named by `ids` (those a search may offer rows
+--- of without reading them: Fallbacks' HINT_KINDS, the overview's counted ones), kept as q.searchedLists for
+--- Scan.AnyNameHas. Adds to what's there (the overview's, then a category's extra lists).
+function Scan.Covered(q, included, ids)
+	local t, seen = {}, {}
+	local function Add(p) if p and not seen[p] then seen[p] = true; t[#t + 1] = p end end
+	for _, p in ipairs(rawget(q, "searchedLists") or {}) do Add(p) end
+	for _, p in ipairs(included or {}) do Add(p) end
+	for _, id in ipairs(ids or {}) do Add(ns.providers[id]) end
+	q.searchedLists = t
 end
 --- Whether a match's name (a category's: its best match's, in its details) has each of the phrases.
 function Scan.NamesHave(rows, phrases)
@@ -433,7 +465,10 @@ function Scan.Lists(q)
 		end
 	end
 	sig = table.concat(sig, ",") .. "|" .. table.concat(fsig, " ") -- (other filters: not a narrowing of the last scan)
-	included.namesOnly = not kinds -- (a list that asks for it is matched by its names here: Scan.NameMode)
+	-- (a list that asks for it is matched by its names here: Scan.NameMode. q.unnamed: lists picked for the search that
+	-- it didn't name, Simple mode's overview of every category; review: its item sets matched by their text there)
+	included.namesOnly = not kinds or q.unnamed or nil
+	if kinds and q.unnamed then sig = sig .. "|unnamed" end -- (by names only: never a narrowing of a named search)
 	return included, sig, fresh
 end
 
@@ -530,7 +565,8 @@ function Scan.Collect(self, q, included, sig, fresh)
 			while sp and sp[j + 1] and sp[j + 1].from <= i do
 				j = j + 1
 				id = sp[j].id
-				picked = id and ns:FreqKind(id) or nil
+				-- (false: nothing of it picked, and FreqBonus asks no more; nil asked again for every row; review)
+				picked = id and ns:FreqKind(id)
 				mode = id and Scan.NameMode(included, ns.providers[id]) or 0
 				Span(id)
 			end
@@ -562,13 +598,16 @@ end
 function Scan.Extra(self, q, matched)
 	local out = {}
 	for i = 1, #matched do out[i] = matched[i] end
-	local eq = setmetatable({ kinds = q.extraKinds, slot = "lastExtra" }, { __index = q })
+	-- (the second look's own narrowing, as the search's: q.slot, UI:SearchText)
+	local slot = q.slot == "lastNoAlt" and "lastExtraNoAlt" or "lastExtra"
+	local eq = setmetatable({ kinds = q.extraKinds, slot = slot }, { __index = q })
 	local included, sig, fresh = Scan.Lists(eq)
+	Scan.Covered(q, included)
 	local narrowed = self.lastSearchNarrowed -- (the overview's: what the search narrowed is its matches, not these few lists)
 	local more = Scan.Collect(self, eq, included, sig, fresh)
 	self.lastSearchNarrowed = narrowed
 	if not (ns.Filters and (ns.Filters.loading or ns.Filters.bonusLoading)) and not q.empty then
-		self.lastExtra = { sig = sig, gen = ns.entriesGen, tokens = q.tokens, matches = more, spans = eq.spans }
+		self[slot] = { sig = sig, gen = ns.entriesGen, tokens = q.tokens, matches = more, spans = eq.spans }
 	end
 	if self.softRelaxed and q.softs and #more == 0 then
 		more = {}
@@ -677,6 +716,9 @@ function UI:SearchText(text, how)
 		return answer
 	end
 	local q = Scan.Parse(self, text, how)
+	-- (UI:Search's second look: a narrowing of its own, not the first reading's, whose signature differs: each kept
+	-- throwing the other's away, two or three whole searches a keystroke; review)
+	if how and how.noAlt then q.slot = "lastNoAlt" end
 	self.whyQ = q -- (what the search read: a row's "Why is this here?", UI:WhyLines)
 	Scan.ActionAndPlace(self, q)
 	Scan.Prepare(self, q)
@@ -704,6 +746,7 @@ function UI:SearchText(text, how)
 		if q.extraKinds then out = Scan.Extra(self, q, out) end
 	else
 		local included, sig, fresh = Scan.Lists(q)
+		Scan.Covered(q, included, not q.kinds and UI.HINT_KINDS or nil)
 		out = Scan.Collect(self, q, included, sig, fresh)
 		Scan.Fallbacks(self, q, out, included, sig)
 	end
@@ -772,7 +815,8 @@ function UI:FuzzySearch(text)
 		end
 		if seen[e] or e.noActivate then return end -- (only matches are remembered: no table of every row)
 		seen[e] = true
-		e._score, e._pos = total - #name * FZF_LEN, nil
+		e._score = total - #name * FZF_LEN
+		if rawget(e, "_pos") ~= nil then e._pos = nil end -- (only when there: a compact row grew a field; ScoreEntry)
 		if not rawget(e, "_compact") then e._nameHit = true end
 		out[#out + 1] = e
 	end

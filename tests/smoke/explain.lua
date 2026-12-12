@@ -24,7 +24,15 @@ do
 		{ "@mail older:1d", "Mail, older than 1 day" },
 		-- (1.0.86, review) the units .explain says are filters too
 		{ "@mail older:2weeks", "Mail, older than 2 weeks" },
+		-- (review) a "not" over a | list, each piece's own "-", and "&" parts, as the search reads them
+		{ "-q:poor|type:sword", "Everything, not poor or sword" },
+		{ "-is:boe|-is:soulbound", "Everything, not bind on equip or not soulbound" },
+		{ "is:boe|-q:poor", "Everything, bind on equip or not poor" },
+		{ "q:rare&type:sword|q:rare&type:axe", "Everything, rare and sword or rare and axe" },
 	}
+	check(E.SayFilter("q:rare&type:sword|q:epic&-type:axe") == "rare and sword or epic and not axe",
+		"one filter said: & parts joined with and: " .. tostring(E.SayFilter("q:rare&type:sword|q:epic&-type:axe")))
+	check(E.SayFilter("stat:|") == nil and E.SayFilter("stat:") == nil, "a filter with no value: nothing to say")
 	for _, c in ipairs(CASES) do
 		local got = E.Explain(c[1])
 		check(got == c[2], ("%q:\n    want %q\n    got  %q"):format(c[1], c[2], tostring(got)))

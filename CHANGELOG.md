@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.15 (in testing)
+
+**Review fixes: the search engine and its explanations**
+- Simple mode's overview no longer lists an item set, book or crate only because its text has the word; Advanced
+  already didn't.
+- Why tests each filter on the row ("didn't pass epic" for a relaxed match), says "its initials" or "short for ..."
+  instead of "a close spelling", and shows only plain words in Simple mode.
+- Explanations read negated and `&` pieces: `-q:poor|type:sword` is "not poor or sword"; "rare sword or rare axe" is
+  "rare and sword or rare and axe".
+- Faster typing: favourites read once per search, the second reading keeps its own narrowing, and "nothing has that"
+  looks only at the lists the search covered, a slice at a time.
+
 ## 1.12.14 (in testing)
 
 **Review fixes: `.sources`, upgrades and `@bis`**

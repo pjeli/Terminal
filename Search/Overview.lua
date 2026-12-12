@@ -213,8 +213,13 @@ function Scan.Overview(self, q, noAuto)
 		end
 	end
 	for id in pairs(q.also or {}) do if ns.providers[id] and Scan.ALSO_CATEGORY[id] then kinds[id] = true end end
-	local oq = setmetatable({ kinds = kinds }, { __index = q }) -- (the query, over those lists)
+	-- (the query, over those lists; unnamed: none of them named by the search, so a list matched by its names only when
+	-- not named, OneForAll's item sets, books, is so here too: Scan.Lists, review)
+	local oq = setmetatable({ kinds = kinds, unnamed = true }, { __index = q })
 	local included, sig, fresh = Scan.Lists(oq)
+	local counted = {}
+	for i, h in ipairs(hinting) do counted[i] = h.p.id end
+	Scan.Covered(q, included, counted) -- (the lists it read and those it counts: UI:Search's second look)
 	local out = Scan.Collect(self, oq, included, sig, fresh)
 	-- (the words Questie's lists are looked up by: below, and for the exact names here)
 	local hardOther = q.hard and #q.hard > (q.strictWords and #q.strictWords or 0) or nil

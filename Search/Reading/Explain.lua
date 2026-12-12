@@ -198,22 +198,30 @@ function E.SayFilter(word)
 	-- (as F.Parse reads it: "-a|b" neither, the word's "-"; "-a|-b", a piece with a "-" of its own: each piece's is its
 	-- own, "not a or not b". it said "not (a or -b)")
 	local own = lw:find("[|&][-!]") ~= nil
-	local firstNeg = own and lw:find("^[-!]") ~= nil
 	local neg = not own and lw:find("^[-!]") ~= nil
-	if neg or firstNeg then lw = lw:sub(2) end
-	local key, val = lw:match("^(%a+):(.+)$")
+	if neg then lw = lw:sub(2) end
+	local key = lw:match("^[-!]?(%a+):.")
 	if not key then return nil end
-	if key == "sort" then
+	if key == "sort" and not own then
 		return SortSay(lw)
 	end
+	-- (each "|" piece, and each "&" part of one, "q:rare&type:sword|q:rare&type:axe": "rare and sword or rare and axe";
+	-- a part's own "-" its own; a bare part takes the word's first key, as F.Parse reads it. review: "&" was said as is)
 	local t = {}
-	for part in val:gmatch("[^|]+") do
-		local pneg = (#t == 0 and firstNeg) or part:find("^[-!]") ~= nil
-		if part:find("^[-!]") then part = part:sub(2) end
-		local k2, v2 = part:match("^(%a+):(.+)$")
-		local say = FilterSay(k2 or key, v2 or part)
-		local s = say.noun or say.adj or say.after or say.verb
-		t[#t + 1] = pneg and L["not %s"]:format(s) or s
+	for part in (lw .. "|"):gmatch("([^|]*)|") do
+		local ands = {}
+		for atom in (part .. "&"):gmatch("([^&]*)&") do
+			local pneg = atom:find("^[-!]") ~= nil
+			if pneg then atom = atom:sub(2) end
+			local k2, v2 = atom:match("^(%a+):(.*)$")
+			local v = v2 or atom
+			if v ~= "" then
+				local say = FilterSay(k2 or key, v)
+				local s = say.noun or say.adj or say.after or say.verb
+				ands[#ands + 1] = pneg and L["not %s"]:format(s) or s
+			end
+		end
+		if #ands > 0 then t[#t + 1] = table.concat(ands, " " .. L["and"] .. " ") end
 	end
 	if #t == 0 then return nil end -- ("stat:|": no value at all)
 	local out = table.concat(t, " " .. L["or"] .. " ")
@@ -278,6 +286,10 @@ function E.Explain(line)
 			if key and key == "sort" then
 				local said = SortSay(lw)
 				if said then orders[#orders + 1] = said end
+			elseif key and F and F.IsKey and F.IsKey(key) and (neg or lw:find("[&]") or lw:find("|[-!]")) then
+				-- (a "not", a piece's own "-", or "&" parts: said as the search reads it, SayFilter's; review: "-q:poor|type:sword"
+				-- was said "not sword", "&" as typed)
+				after[#after + 1] = E.SayFilter(Lower(w)) or lw
 			elseif key and F and F.IsKey and F.IsKey(key) then
 				-- (a | b: either said)
 				local alts = {}

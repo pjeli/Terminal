@@ -6528,7 +6528,7 @@ pick: spec=q:rare&type:sword word=rare&sword
 pick sort: -
 category: -
 advanced: "q:rare&type:sword "
-explain: "Rare&type:sword everything"
+explain: "Everything, rare and sword"
 
 == where is the nearest mailbox
 question: -

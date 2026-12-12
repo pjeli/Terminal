@@ -50,22 +50,50 @@ function UI:WhyLines(e)
 		local lname = ns.Lower(name)
 		local ltext = rawget(e, "_ltext") or ns.Lower(tostring(e.text or ""))
 		local ldetail = ns.Lower(ns.Plain(tostring(e.detail or "")))
-		for _, tok in ipairs(q.tokens or {}) do
+		local tokens = q.tokens or {}
+		local short, exact = tokens.short, tokens.exact
+		for i, tok in ipairs(tokens) do
 			if type(tok) == "string" and tok ~= "" then
 				local where
 				if lname:find(tok, 1, true) then where = L["in its name"]
 				elseif ldetail:find(tok, 1, true) then where = L["in its details"]
 				elseif ltext:find(tok, 1, true) then where = L["in what it's about (its other words)"]
-				else where = L["a close spelling of a word in it"] end
+				else
+					-- (how the search matched it: the name's initials, a shorthand's full name, its letters in order; else
+					-- a close spelling. "scb", "brd" were called close spellings; review)
+					local xs = short and short[i]
+					local _, how, at = ns.Score.TokenScore(tok, xs, type(e.name) == "string" and e.name or name, lname, ltext,
+						exact and exact[tok])
+					if how == "short" and xs and xs[at] then where = L["short for %s"]:format(xs[at])
+					elseif how == "ini" then where = L["its initials"]
+					elseif how == "name" then where = L["in its name"]
+					else
+						for _, x in ipairs(xs or {}) do -- (a shorthand's full name in what it's about)
+							if ltext:find(x, 1, true) or ldetail:find(x, 1, true) then where = L["short for %s"]:format(x) break end
+						end
+						where = where or L["a close spelling of a word in it"]
+					end
+				end
 				Say(L["\"%s\": %s"]:format(tok, where))
 			end
 		end
-		-- the filters it passed
+		-- the filters: each tried on the row (one the search relaxed, Simple mode's closest, or a close spelling, may
+		-- have failed some: it said "passed" of every one; review). Simple mode: in plain words only, never the syntax.
+		local Fl = ns.Filters
 		for _, f in ipairs(q.filters or {}) do
 			local spec = q.specOf and q.specOf[f]
 			if spec then
 				local said = E and E.SayFilter and E.SayFilter(spec)
-				Say(said and L["passed %s (%s)"]:format(spec, said) or L["passed %s"]:format(spec))
+				local loading, bonusLoading = Fl and Fl.loading, Fl and Fl.bonusLoading
+				local ok, yes = pcall(f, e)
+				if Fl then Fl.loading, Fl.bonusLoading = loading, bonusLoading end -- (asked of one row: not the search's)
+				if q.simple then
+					if said then Say(((ok and yes) and L["passed %s"] or L["didn't pass %s"]):format(said)) end
+				elseif ok and yes then
+					Say(said and L["passed %s (%s)"]:format(spec, said) or L["passed %s"]:format(spec))
+				else
+					Say(L["didn't pass %s"]:format(said and (spec .. " (" .. said .. ")") or spec))
+				end
 			end
 		end
 		-- the sort: its value for this row

@@ -187,6 +187,7 @@ end
 
 -- the lists offered by that row, in order: big databases only searched with @kind
 local HINT_KINDS = { "stored", "questie", "npc" }
+UI.HINT_KINDS = HINT_KINDS -- (UI:Search's second look counts them as lists a search without @kind covers: Scan.Covered)
 -- a list's row is left out when one of your own results with every typed word in its name is of
 -- these kinds: Questie's quests when the quest is in your log ("Steelsnap": your quest, and still
 -- the row for Questie's NPC of that name). Lists not here are offered whatever you have (you have
