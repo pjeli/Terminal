@@ -696,11 +696,13 @@ function P.Snapshot(done, quick)
 			finish()
 		end
 	end
-	-- an error part-way must not leave a scan waiting forever
+	-- an error part-way must not leave a scan waiting forever: finished as a read is (review: only `busy` was cleared, so
+	-- a read asked for meanwhile never ran and the lists weren't marked)
 	step = function()
-		if not pcall(stepInner) then
-			busy = false
-			if done then done() end
+		local ok, err = pcall(stepInner)
+		if not ok then
+			ns:Trace("professions: a read failed part-way: " .. tostring(err))
+			finish()
 		end
 	end
 	step()
@@ -959,6 +961,18 @@ local function WatchNames(on)
 end
 P.WatchNames = WatchNames
 local pendingSnap, pendingPrune
+-- your professions as SKILL_LINES_CHANGED last found them, "name:rank:max" each: the event fires on every weapon and
+-- language point too, and each marked recipes, camp, missing and professions changed, then again after P.Prune
+-- (review). Nil until the first one, and while a read meets a secret value.
+local profSig
+function P.ProfSignature()
+	local list, complete = P.PlayerProfessions()
+	if complete == false then return nil end
+	local parts = {}
+	for i, pr in ipairs(list) do parts[i] = pr.name .. ":" .. pr.rank .. ":" .. pr.maxRank end
+	return table.concat(parts, ";")
+end
+function P.ForgetProfSignature() profSig = nil end -- (tests)
 -- true once an event since the last read wants the window read in full: any but a bare list update (the window opened,
 -- its data source changed, a recipe learned, your skills changed)
 local fullSnap = false
@@ -980,6 +994,9 @@ ev:SetScript("OnEvent", function(_, event, id)
 		-- same way, selfEvents. the recipes, camp and missing lists were all read again for it)
 		local sk = ns.providers.skills
 		if sk and sk._firedOwn and sk._collectedAt and GetTime() - sk._collectedAt < (sk.guard or 2) then return end
+		local sig = P.ProfSignature()
+		if sig and sig == profSig then return end -- (no profession's rank or cap moved)
+		profSig = sig
 		fullSnap = true
 		P.MarkDirty()
 		ns:Changed("professions") -- ranks

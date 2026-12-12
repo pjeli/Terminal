@@ -72,6 +72,12 @@ local function TalentsRoute()
 	local TL = ns.Talents
 	return TL and TL.SECURE or { binding = "TOGGLETALENTS", buttons = { "TalentMicroButton", "PlayerSpellsMicroButton" } }, TL and TL.IsOpen or nil
 end
+-- (Forever has no TOGGLEACHIEVEMENT: the achievement button toggles the Legacy window on Challenges, so "is it open"
+-- must count that page too, or Enter shut it: review. Achievements.lua's press and check)
+local function AchievementsRoute()
+	local AC = ns.Achievements
+	return AC and AC.SECURE or { binding = "TOGGLEACHIEVEMENT", buttons = { "AchievementMicroButton" } }, AC and AC.WindowShown or PanelOpen
+end
 local function QuestLogRoute()
 	local Q = ns.Quests
 	return Q and Q.SECURE or { binding = "TOGGLEQUESTLOG", buttons = { "QuestLogMicroButton" } }, Q and Q.LogShown or nil
@@ -245,8 +251,7 @@ local PANELS = {
 	{ "Currency", "currency tokens", function() OpenCurrency() end, "CharacterMicroButton", TOKEN_SECURE, TokenOpen },
 	{ "Spellbook", "spellbook abilities spells", OpenYourself, "PlayerSpellsMicroButton", SpellbookRoute },
 	{ "Talents", "talents specialization spec hero", OpenYourself, "PlayerSpellsMicroButton", TalentsRoute },
-	{ "Achievements", "achievements feats", OpenYourself, "AchievementMicroButton",
-		{ binding = "TOGGLEACHIEVEMENT", buttons = { "AchievementMicroButton" } }, PanelOpen, "AchievementFrame" },
+	{ "Achievements", "achievements feats", OpenYourself, "AchievementMicroButton", AchievementsRoute, nil, "AchievementFrame" },
 	{ "Quest Log", "quest log journal", OpenYourself, "QuestLogMicroButton", QuestLogRoute },
 	{ "World Map", "map world zone", OpenYourself, nil, MapRoute, nil, "WorldMapFrame" },
 	{ "Collections", "collections mounts pets toys heirlooms transmog appearances", OpenYourself, "CollectionsMicroButton",

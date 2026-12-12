@@ -317,7 +317,7 @@ function EN.Setup()
 	local atlas = I and I.LoadedCore and I.LoadedCore()
 	if not (atlas or EN.OFAData()) or ns.providers.enchant then return end
 	ns:RegisterProvider("enchant", {
-		label = L["Enchant"], color = "ffb48cff", aliases = { "enchant", "enchants", "enchantment", "enchantments" },
+		label = L["Enchant"], color = "ffa840f8", aliases = { "enchant", "enchants", "enchantment", "enchantments" },
 		lazy = true, follows = "recipes", -- (made again with your recipe index: the ones you know open as recipes)
 		-- (AtlasLoot's enchants come in with its loot index: while that's being built, its line)
 		busy = function()

@@ -571,6 +571,18 @@ local function CanUse(id)
 	return not ok or yes ~= false
 end
 
+-- SKILL_LINES_CHANGED fires on every weapon and language point, which change nothing here: the list is made again only
+-- when a piece it marked "can't use" can be used now (a proficiency learned at a trainer). Review.
+local function NothingNewUsable()
+	local p = ns.providers.gear
+	local list = p and p._entries
+	if not list then return false end
+	for _, c in ipairs(list) do
+		if c.cantUse and CanUse(c.itemID) then return false end
+	end
+	return true
+end
+
 ns:RegisterProvider("gear", {
 	label = L["Gear"],
 	color = "ff9fd3ff",
@@ -580,6 +592,7 @@ ns:RegisterProvider("gear", {
 	-- (and when a skill is learned: Plate Mail, Two-Handed Swords at a trainer change what you can use, and no bag
 	-- event comes with them)
 	events = { "SKILL_LINES_CHANGED" },
+	ignoreEvent = NothingNewUsable,
 	collect = function()
 		local out = {}
 		for _, e in ipairs(ns:GetEntries(ns.providers.items)) do
@@ -596,7 +609,7 @@ ns:RegisterProvider("gear", {
 				c.detail = ns.Detail(_G[loc] or loc, lvl and L["ilvl %s"]:format(lvl) or nil, e.slotId and L["Equipped"] or L["In Bag"],
 					not usable and L["can't use"] or nil)
 				c.text = (rawget(e, "_ltext") or "") .. (e.slotId and " equipped worn" or " in bag bags")
-				if not usable then c.color = "|cff8a8a8a" end
+				if not usable then c.color, c.cantUse = "|cff8a8a8a", true end
 				GearActions(c, loc) -- (the item row's already, unless its slot type was only found here)
 				out[#out + 1] = c
 			end

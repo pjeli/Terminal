@@ -136,6 +136,28 @@ do -- (1.10.8) Enter on a box you don't carry: where to get it, in Simple mode's
 	check(ns.Easy.KindNoun("lockbox") == L["lockboxes"], "explained: \"lockboxes\" (not the label)")
 end
 
+do -- (review) Enter through the terminal on a box you don't carry: the terminal stays up, walked to where to get it
+	-- (it went through Bags.Pressed: "nothing to press" read as "already open", the terminal hid, then walked in it)
+	local UI, FlushAll = T.UI, T.FlushAll
+	local r = Rows()
+	check(r[4637].secure == nil and r[4637].staysOpen and r[4634].secure == ns.Bags.SECURE,
+		"not carried: no bag press, stays open; carried: the bags' press")
+	local walked
+	local walk = ns.UI.WalkTo
+	ns.UI.WalkTo = function(self, text, e) walked = text; return walk(self, text, e) end
+	UI:Open("@lockbox steel")
+	FlushAll()
+	local first = UI.Results()[1]
+	UI:Activate(1)
+	FlushAll()
+	local shown = UI:IsShown()
+	ns.UI.WalkTo = walk
+	if UI:IsShown() then UI:Hide() end
+	FlushAll()
+	check(first and first.itemID == 4637 and shown and walked == "Steel Lockbox > sources",
+		"shown after Enter, walked to its sources: " .. tostring(shown) .. " / " .. tostring(walked))
+end
+
 do -- the questions
 	local Q = function(s) return LB.Question(s) end
 	check(LB.Line(Q("lockboxes i can open")) == "@lockbox is:openable sort:need ", "lockboxes i can open: " .. tostring(LB.Line(Q("lockboxes i can open"))))

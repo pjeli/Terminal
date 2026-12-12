@@ -417,6 +417,40 @@ do
 		end
 	end
 	check(#same == 0, "no two kinds share a colour: " .. table.concat(same, ", "))
+	-- (review: @book and @enchant shared @lockouts' and @questie's) the lists registered only when another addon is
+	-- loaded (OneForAll, AtlasLoot, Questie) aren't here to ask: every RegisterProvider in the source, by its colour
+	-- literal; one kind registered by two files (@npc, @loot) is one kind
+	local byColour, clash = {}, {}
+	for _, toc in ipairs({ "Terminal/Terminal.toc", "Terminal/Terminal_Extras/Terminal_Extras.toc", "Terminal/Terminal_Share/Terminal_Share.toc" }) do
+		local dir = toc:match("^(.*)/")
+		local h = io.open(toc)
+		for line in (h and h:read("*a") or ""):gmatch("[^\r\n]+") do
+			local f = line:match("^([^#%s][^\r\n]-%.lua)%s*$")
+			local fh = f and io.open(dir .. "/" .. f:gsub("\\", "/"))
+			local text = fh and fh:read("*a")
+			if fh then fh:close() end
+			local at = 1
+			while text do
+				local s, e, id = text:find('RegisterProvider%(%s*"([%w_]+)"', at)
+				if not s then break end
+				local nxt = text:find("RegisterProvider(", e, true)
+				local body = text:sub(e, math.min(nxt or #text, e + 1500))
+				local c = body:match('color%s*=%s*"(%x%x%x%x%x%x%x%x)"')
+				if c then
+					c = c:lower()
+					local other = byColour[c]
+					local p, q = ns.providers[id], other and ns.providers[other]
+					if other and other ~= id and not (p and p.oneWith == other) and not (q and q.oneWith == id) then
+						clash[#clash + 1] = other .. "=" .. id
+					end
+					byColour[c] = byColour[c] or id
+				end
+				at = e + 1
+			end
+		end
+		if h then h:close() end
+	end
+	check(next(byColour) ~= nil and #clash == 0, "no two kinds share a colour, those registered with other addons too: " .. table.concat(clash, ", "))
 	local function D(a, b)
 		local function rgb(h) h = h:sub(-6) return tonumber(h:sub(1, 2), 16), tonumber(h:sub(3, 4), 16), tonumber(h:sub(5, 6), 16) end
 		local r1, g1, b1 = rgb(a)

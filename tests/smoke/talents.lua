@@ -206,6 +206,30 @@ do
 		TL.otherRows = {}
 		P._dirty = true
 	end
+	-- (review) a description that never comes: another class's rows made again at most TL.WHOLE_TRIES times, then kept
+	do
+		local spellWas = { desc = C_Spell.GetSpellDescription, cached = C_Spell.IsSpellDataCached, ask = C_Spell.RequestLoadSpellData }
+		C_Spell.GetSpellDescription = function() return "" end
+		C_Spell.IsSpellDataCached = function() return false end
+		C_Spell.RequestLoadSpellData = function() end
+		ns.db.talentDesc = nil
+		TL.ForgetDescAsks()
+		TL.otherRows = {}
+		local builds, last = 0, nil
+		for _ = 1, 6 do
+			P._dirty = true
+			ns:GetEntries(P)
+			local m = TL.otherRows.MAGE
+			if m and m ~= last then builds = builds + 1 end
+			last = m
+		end
+		C_Spell.GetSpellDescription, C_Spell.IsSpellDataCached, C_Spell.RequestLoadSpellData = spellWas.desc, spellWas.cached, spellWas.ask
+		ns.db.talentDesc = nil
+		TL.ForgetDescAsks()
+		TL.otherRows = {}
+		P._dirty = true
+		check(builds == (TL.WHOLE_TRIES or 3) and builds < 6, "a description never sent: the mage's rows made a few times, then kept: " .. builds)
+	end
 	-- (0.54.1, a druid player: "nothing for druids at all") a spec the game can't show (a retail spec WoW Forever lacks)
 	-- leaves the class's other trees read: not the whole class, and every other class with it, dropped
 	do

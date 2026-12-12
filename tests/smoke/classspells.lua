@@ -42,13 +42,13 @@ do
 
 	-- a spell you don't have, of another class: found, with its class and level
 	local res = UI:Search("@classspell travel form")
-	check(res[1] and res[1].name == "Travel Form" and res[1].classFile == "DRUID" and res[1].detail:find(L["level %d"]:format(30), 1, true),
+	check(res[1] and res[1].name == "Travel Form" and res[1].classFile == "DRUID" and res[1].detail:find(L["Lv %d"]:format(30), 1, true),
 		"travel form: a druid spell, level 30: " .. tostring(res[1] and res[1].detail))
 	res = UI:Search("travel form")
 	check(Kind(res, "classspells") == "Travel Form", "found by a plain search too: " .. Names(res))
 	res = UI:Search("@classspell healing wave")
 	check(res[1] and res[1].name == "Healing Wave" and res[1].classFile == "SHAMAN"
-		and res[1].detail:find(L["levels %d-%d (%d ranks)"]:format(6, 12, 2), 1, true), "healing wave: the shaman's, its ranks: " .. tostring(res[1] and res[1].detail))
+		and res[1].detail:find(L["Lv %d-%d"]:format(6, 12) .. ns.DETAIL_SEP .. L["%d ranks"]:format(2), 1, true), "healing wave: the shaman's, its ranks: " .. tostring(res[1] and res[1].detail))
 	-- your own class's: only what you don't know (the spellbook has the rest)
 	check(Kind(UI:Search("@classspell charge"), "classspells") == "Charge", "your class's, not known yet: listed")
 	known[100] = true
@@ -73,8 +73,8 @@ do
 	end })
 	hw.tooltip(hw, tip)
 	local text = table.concat(lines, "\n")
-	check(text:find("Rank 2  " .. L["level %d"]:format(6) .. " = ID 332", 1, true)
-		and text:find("Rank 3  " .. L["level %d"]:format(12), 1, true), "the tooltip: each rank's level and id: " .. text)
+	check(text:find("Rank 2  " .. L["Lv %d"]:format(6) .. " = ID 332", 1, true)
+		and text:find("Rank 3  " .. L["Lv %d"]:format(12), 1, true), "the tooltip: each rank's level and id: " .. text)
 	-- (0.54.3, the player: cleaner) Enter's and Shift+Enter's hints on lines of their own
 	check(text:find("\nEnter: show its Wowhead page\nShift+Enter: link it in chat", 1, true), "the keys: a line each: " .. text)
 	-- (0.54.8, the player) no "A Shaman spell" line: the row says whose it is; "ID", as the other tooltips say it

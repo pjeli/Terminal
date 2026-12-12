@@ -147,6 +147,24 @@ do
 	check(S.armed == nil and not UI:IsShown() and not logHas("ToggleWorldMap", mark + 1), "the map open: Enter doesn't toggle it closed")
 	WorldMapFrame.shown = false
 	UI:Hide(); FlushAll()
+	-- (review) WoW Forever: the achievement button shows the Legacy window on Challenges; that showing, Enter on
+	-- "Achievements" only points at it, never toggles it shut (the row's check was AchievementFrame's alone)
+	do
+		local tl, lf = rawget(_G, "ToggleLegacySystemUI"), rawget(_G, "LegacySystemFrame")
+		_G.ToggleLegacySystemUI = function() end
+		_G.LegacySystemFrame = { IsShown = function() return true end, currentPage = 2 }
+		ns.providers.panels._dirty = true
+		for _, e in ipairs(ns:GetEntries(ns.providers.panels)) do pn[e.key] = e end
+		local open = pn["Achievements"].isOpen(pn["Achievements"])
+		UI:Open("@panel achievements"); key("ENTER")
+		local armed, shown = S.armed, UI:IsShown()
+		if UI:IsShown() then UI:Hide() end
+		FlushAll()
+		_G.ToggleLegacySystemUI, _G.LegacySystemFrame = tl, lf
+		ns.providers.panels._dirty = true
+		check(open == true and armed == nil and not shown,
+			"Challenges showing: Achievements counts it open, Enter presses nothing: " .. tostring(open) .. " / " .. tostring(armed))
+	end
 	_G.BINDING_NAME_TOGGLEWORLDMAP, _G.BINDING_NAME_OPENALLBAGS = nil, nil
 	ns.providers.panels._dirty = true
 end

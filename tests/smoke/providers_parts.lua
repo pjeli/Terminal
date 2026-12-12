@@ -310,8 +310,56 @@ do
 	ns.db.recipes[key][164] = nil -- (the list it made dropped since: Prune)
 	fire("TRADE_SKILL_LIST_UPDATE")
 	check(reads == 3 and ns.db.recipes[key][164], "the list it made gone: read again: " .. reads)
+	do -- (review) a weapon or language point fires it too: nothing marked unless a profession's rank or cap moved
+		local md, marks = P.MarkDirty, 0
+		P.MarkDirty = function(...) marks = marks + 1 return md(...) end
+		P.ForgetProfSignature()
+		fire("SKILL_LINES_CHANGED")
+		marks = 0
+		fire("SKILL_LINES_CHANGED")
+		local same = marks
+		rank = 62
+		fire("SKILL_LINES_CHANGED")
+		local moved = marks
+		P.MarkDirty = md
+		P.ForgetProfSignature()
+		check(same == 0 and moved > 0, "a skill point outside your professions: nothing marked; a profession's: marked: " .. same .. " / " .. moved)
+	end
 	ns.db.recipes, P.PlayerProfessions, _G.ProfessionsFrame, _G.C_TradeSkillUI = was.recipes, was.profs, was.pf, was.ts
 	P.lastSpell, P.lastCast, P.lastRead, ns.Print = was.last, was.cast, was.read, was.print
+	ns.providers.recipes._dirty, ns.providers.camp._dirty = true, true
+	if ns.providers.missing then ns.providers.missing._dirty = true end
+end
+
+io.write("[providers parts: a read that fails part-way finishes as one that ends (review)]\n")
+do
+	local P = ns.Professions
+	local was = { profs = P.PlayerProfessions, pf = _G.ProfessionsFrame, ts = _G.C_TradeSkillUI, last = P.lastSpell,
+		cast = P.lastCast, read = P.lastRead, recipes = ns.db.recipes, print = ns.Print, md = P.MarkDirty }
+	local key = P.CharKey()
+	ns.db.recipes = { [key] = {} }
+	P.PlayerProfessions = function() return { { name = "Blacksmithing", rank = 50, maxRank = 75, skillLine = 164 } } end
+	_G.ProfessionsFrame = Obj("Frame"); ProfessionsFrame.shown = true
+	local ids, failed, reads = {}, false, 0
+	for i = 1, 50 do ids[i] = 3000 + i end
+	_G.C_TradeSkillUI = MockWindow(function() return { professionID = 164, professionName = "Blacksmithing" } end, { [164] = ids },
+		function(id)
+			if id == 3045 and not failed then failed = true error("a recipe the client choked on") end
+			reads = reads + 1
+			return { name = "Recipe " .. id, icon = 1, learned = true }
+		end)
+	ns.Print = function() end
+	P.lastSpell, P.lastCast, P.lastRead = nil, nil, nil
+	local marks = 0
+	P.MarkDirty = function(...) marks = marks + 1 return was.md(...) end
+	P.Snapshot() -- (40 read now, the rest next frame)
+	P.Snapshot() -- (asked for meanwhile: waits for that one)
+	FlushAll()
+	local list = ns.db.recipes[key][164]
+	check(failed and marks >= 1 and list and #list.list == 50,
+		"failed part-way: the lists marked, the read asked for meanwhile run: " .. marks .. " / " .. tostring(list and #list.list))
+	ns.db.recipes, P.PlayerProfessions, _G.ProfessionsFrame, _G.C_TradeSkillUI = was.recipes, was.profs, was.pf, was.ts
+	P.lastSpell, P.lastCast, P.lastRead, ns.Print, P.MarkDirty = was.last, was.cast, was.read, was.print, was.md
 	ns.providers.recipes._dirty, ns.providers.camp._dirty = true, true
 	if ns.providers.missing then ns.providers.missing._dirty = true end
 end

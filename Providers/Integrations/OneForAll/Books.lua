@@ -371,7 +371,7 @@ end
 function RegisterBooks()
 	if ns.providers.book then return end
 	ns:RegisterProvider("book", {
-		label = L["Library Book"], color = "ffd8b070", aliases = { "book", "books", "librarybook", "librarybooks", "library" },
+		label = L["Library Book"], color = "ffa06a3c", aliases = { "book", "books", "librarybook", "librarybooks", "library" },
 		namesOnly = true, -- (a search that doesn't name it: by the books' names only, Scan.NameMode)
 		lazy = true,
 		-- (a book picked up, put in the bank, turned in)

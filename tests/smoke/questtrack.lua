@@ -407,6 +407,22 @@ do
 		ns.QuestTip.ForgetPvP()
 	end
 
+	do -- (review) a quest row's Shift+Enter "track": on the quest tracker (is:tracked), not only the waypoint arrow
+		Watch()
+		ns.providers.quests._dirty = true
+		local row
+		for _, e in ipairs(ns:GetEntries(ns.providers.quests)) do if e.questID == 97304 then row = e end end
+		said = {}
+		local st = C_SuperTrack.SetSuperTrackedQuestID
+		C_SuperTrack.SetSuperTrackedQuestID = nil -- (and a client without the call doesn't break it)
+		local ok = row and not row.drop and pcall(row.secondary, row)
+		C_SuperTrack.SetSuperTrackedQuestID = st
+		check(ok and watched[97304] and QK.Tracked(97304) and tostring(said[1]):find("Hammerfall", 1, true),
+			"Shift+Enter tracks it on the tracker, said: " .. tostring(said[1]))
+		Watch()
+		ns.providers.quests._dirty = true
+	end
+
 	Q.GetNumQuestLogEntries, Q.GetInfo, Q.GetQuestObjectives, Q.ReadyForTurnIn = save.num, save.info, save.obj, save.ready
 	Q.GetQuestTagInfo, Q.GetQuestWatchType, Q.AddQuestWatch, Q.RemoveQuestWatch = save.tag, save.wt, save.add, save.rem
 	Q.GetMaxNumQuestsCanWatch, Q.GetNumQuestWatches, Q.GetLogIndexForQuestID = save.max, save.nw, save.idx

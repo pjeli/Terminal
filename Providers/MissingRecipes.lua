@@ -636,8 +636,9 @@ ns:RegisterProvider("missing", {
 	noKind = true, reach = REACH, resultText = ResultText,
 	explicit = true, -- (only asked for: "recipes i'm missing", @recipe is:unknown)
 	lazy = true,
-	-- (a skill gained, a recipe learned: what you can learn now changes)
-	events = { "SKILL_LINES_CHANGED", "NEW_RECIPE_LEARNED", "LEARNED_SPELL_IN_SKILL_LINE" }, -- (Forever's names)
+	-- (a recipe learned: what you can learn now changes; a skill gained: Professions.lua marks it, only when a
+	-- profession's rank or cap moved, P.ProfSignature)
+	events = { "NEW_RECIPE_LEARNED", "LEARNED_SPELL_IN_SKILL_LINE" }, -- (Forever's names)
 	guard = 1,
 	prewarm = MR.Prefill, -- (Questie's answers read ahead, a slice a frame: 1.5.5)
 	collect = function()

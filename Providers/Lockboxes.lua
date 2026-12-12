@@ -221,7 +221,7 @@ function LB.Rows()
 			if colour == "red" then d[#d + 1] = L["needs %d more"]:format(need - (total or 0)) end
 			-- (counts as @bank's rows say them: "x2 · bank", Stored.lua)
 			if bags > 0 then d[#d + 1] = "x" .. bags elseif bank > 0 then d[#d + 1] = "x" .. bank .. SEP .. L["bank"] end
-			out[#out + 1] = ns.Bags.Pressed({
+			local row = {
 				key = id, kind = "lockbox", name = name, _lname = Lower(name), itemID = id, link = "item:" .. id,
 				icon = (getIcon and Safe(getIcon, id)) or ICON, need = need, order = i,
 				colourNow = colour, color = colour and LB.HEX[colour] or nil, carried = bags > 0, have = have,
@@ -230,7 +230,11 @@ function LB.Rows()
 				text = Lower(WORDS .. " " .. L["lockbox"] .. " " .. (colour or "")),
 				tipMore = Tooltip,
 				secondarySecure = PICK, secondaryIsOpen = ns.Never, secondary = LB.WhyNot,
-			}, Show)
+			}
+			-- (one you don't carry has no bags to press open: Enter walks to where to get it, the terminal kept up. Through
+			-- Bags.Pressed its "nothing to press" read as "already open", hid the terminal, then walked in it: review)
+			if bags > 0 then out[#out + 1] = ns.Bags.Pressed(row, Show)
+			else row.activate, row.staysOpen = Show, true; out[#out + 1] = row end
 		end
 	end
 	return out

@@ -33,7 +33,8 @@ SP.DESC_WAIT = 2 -- (s after descriptions arrive before the lists are made again
 local facts, descs, asked = {}, {}, {}
 
 --- A spell's facts, or nil when the game can't say: { cast = seconds (0: instant or channeled), channeled, passive,
---- cost (of its first power; 0: none), power ("mana", "rage", "energy"), range (yards, its longest; 0: on yourself),
+--- cost (of its first power; 0: none), costPercent (a cost given as a share of your mana: that share; cost then about
+--- that much of yours), power ("mana", "rage", "energy"), range (yards, its longest; 0: on yourself),
 --- cd (its own cooldown, seconds) }. A fact the game doesn't give is nil (a filter on it then passes no spell).
 function SP.Facts(id)
 	if type(id) ~= "number" then return nil end
@@ -64,6 +65,15 @@ function SP.Facts(id)
 			local n, pct = type(c) == "table" and N(c.cost), type(c) == "table" and N(c.costPercent)
 			if (n and n > 0) or (pct and pct > 0) then
 				f.cost = n or 0
+				-- (a share of your mana alone, cost 0: costing all the same. It went in as 0, so cost:free listed it and
+				-- cost:mana left it out: review. About that share of your mana now, at least 1)
+				if pct and pct > 0 then
+					f.costPercent = pct
+					if f.cost == 0 then
+						local max = _G.UnitPowerMax and N(Call(_G.UnitPowerMax, "player", N(c.type)))
+						f.cost = max and max > 0 and math.max(1, math.floor(max * pct / 100 + 0.5)) or pct
+					end
+				end
 				f.power = type(c.name) == "string" and not Secret(c.name) and ns.Lower(c.name) or nil
 				break
 			end

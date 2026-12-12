@@ -27,6 +27,29 @@ local function Worn(slots)
 	end
 end
 
+io.write("[items: @gear made again when a skill is learned]\n")
+do -- (Plate Mail at a trainer: what you can use changes, no bag event); a weapon or language point fires the same
+	-- event and changes nothing: not made again then (review)
+	local restore = Worn({ HeadSlot = 1, MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18 })
+	local p = ns.providers.gear
+	local PI = _G.C_PlayerInfo
+	local was = PI.CanUseItem
+	local can = false
+	PI.CanUseItem = function() return can end
+	local rows = #ns:GetEntries(p)
+	T.ef.scripts.OnEvent(T.ef, "SKILL_LINES_CHANGED")
+	FlushAll()
+	local point = p._dirty
+	can = true
+	T.ef.scripts.OnEvent(T.ef, "SKILL_LINES_CHANGED")
+	FlushAll()
+	local learned = p._dirty
+	PI.CanUseItem = was
+	restore()
+	check(rows > 0 and point == false and learned == true,
+		"SKILL_LINES_CHANGED: @gear made again only when a piece it couldn't use can be used now: " .. rows .. " / " .. tostring(point) .. " / " .. tostring(learned))
+end
+
 io.write("[items: a worn ranged weapon (0.49.2 review)]\n")
 do
 	-- this client's paper doll has a ranged slot (CharacterRangedSlot): bows, guns, wands, thrown, relics

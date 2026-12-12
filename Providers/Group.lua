@@ -578,38 +578,6 @@ local function LacksNamed(e, words)
 	return true
 end
 
-local function Wanted(e, q)
-	if q.dead and not e.dead then return false end
-	if q.offline and e.online ~= false then return false end
-	if q.far and e.inRange ~= false then return false end
-	if q.near and e.inRange ~= true then return false end
-	if q.roles then
-		local any = false
-		for _, r in ipairs(q.roles) do if e.role == r then any = true end end
-		if not any then return false end
-	end
-	if q.missing then
-		if e.dead or e.online == false then return false end
-		local cons = q.cons and #q.cons > 0
-		if #q.missing == 0 and #(q.buffWords or {}) == 0 and not cons then
-			if not (e.missing and #e.missing > 0) then return false end
-		end
-		if cons then -- (lacking any of the consumables asked for)
-			local lacks = false
-			for _, id in ipairs(q.cons) do if e.cons and e.cons[id] == false then lacks = true end end
-			if not lacks then return false end
-		end
-		for _, id in ipairs(q.missing) do
-			if Has(e.buffs, GR.BY_ID[id]) ~= false then return false end
-		end
-		if q.buffWords and #q.buffWords > 0 and LacksNamed(e, q.buffWords) ~= true then return false end
-	end
-	for _, w in ipairs(q.words or {}) do
-		if not Lower(e.name):find(w, 1, true) then return false end
-	end
-	return true
-end
-
 local function Labels(q)
 	local out = {}
 	for _, id in ipairs(q.missing or {}) do out[#out + 1] = GR.BY_ID[id].label end

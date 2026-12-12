@@ -181,11 +181,11 @@ end
 local function LinkIt(e) ns.LinkInChat(Link(e)) end
 local CHATBOX = ns.ChatBoxSpec(Link)
 
---- "level 30", "levels 10-60 (6 ranks)".
+--- "Lv 30"; "Lv 10-60", "6 ranks" (two parts of the row's detail: rows say "Lv N", review).
 local function Levels(s)
 	local first, last = s.ranks[1][2], s.ranks[#s.ranks][2]
-	if #s.ranks == 1 then return L["level %d"]:format(first) end
-	return L["levels %d-%d (%d ranks)"]:format(first, last, #s.ranks)
+	if #s.ranks == 1 then return L["Lv %d"]:format(first) end
+	return L["Lv %d-%d"]:format(first, last), L["%d ranks"]:format(#s.ranks)
 end
 
 local function Tooltip(e, t)
@@ -197,7 +197,7 @@ local function Tooltip(e, t)
 	for i, r in ipairs(s.ranks) do
 		if i > 14 then t:AddLine(L["and %d more"]:format(#s.ranks - 14), 0.6, 0.6, 0.6) break end
 		local rank = Str(Safe(C_Spell and C_Spell.GetSpellSubtext, r[1])) or r[5]
-		local left = (rank and (rank .. "  ") or "") .. L["level %d"]:format(r[2]) .. (r[3] and ("  " .. L["(a quest)"]) or "")
+		local left = (rank and (rank .. "  ") or "") .. L["Lv %d"]:format(r[2]) .. (r[3] and ("  " .. L["(a quest)"]) or "")
 		local mine = e.mine and type(lvl) == "number" and r[2] <= lvl
 		t:AddDoubleLine(left, L["ID %d"]:format(r[1]), mine and 0.25 or 1, 1, mine and 0.25 or 1, 0.6, 0.6, 0.6)
 	end

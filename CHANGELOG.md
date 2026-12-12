@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.20 (in testing)
+
+**Review fixes: lists**
+- Enter on a lockbox you don't carry shows where it comes from again (the terminal closed instead).
+- With a bag addon that replaces only "toggle bags", Terminal no longer calls the game's own bag opener (taint); it
+  asks you to open your bags.
+- The "Achievements" panel row no longer closes the Legacy window's Challenges page it should point at.
+- Shift+Enter "track" on a quest puts it on the quest tracker.
+- Spells that cost a percentage of your mana are no longer "free" (`cost:free`, `cost:mana`).
+- `@book` and `@enchant` have colours of their own.
+- Weapon and language skill points no longer rebuild your recipe lists; a failed profession read no longer loses
+  the next one; another class's talents stop asking after three tries; repair costs keep two generations.
+- Class spells' rows say "Lv 30" like other rows.
+
 ## 1.12.19 (in testing)
 
 **Review fixes: integrations**

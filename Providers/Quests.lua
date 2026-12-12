@@ -172,9 +172,12 @@ local function ShowQuest(e)
 	ns:Print(L["Open your quest log to see %s (opening it from Terminal's own code would taint it)."]:format(tostring(e.name)))
 end
 
+-- Shift+Enter "track": on the quest tracker, as ">> track" and "track quests" mean it (QuestTrack.lua: said, the tracker's
+-- limit too), and the waypoint arrow on it. It only super-tracked, so the quest stayed is:untracked (review).
 local function TrackQuest(e)
-	C_SuperTrack.SetSuperTrackedQuestID(e.questID)
-	ns:Print(L["Tracking: %s"]:format(e.name))
+	local ST = rawget(_G, "C_SuperTrack")
+	if ST and ST.SetSuperTrackedQuestID then pcall(ST.SetSuperTrackedQuestID, e.questID) end
+	ns.QuestTrack.Apply({ track = { e } })
 end
 
 local QUEST_SECURE = { binding = "TOGGLEQUESTLOG", buttons = { "QuestLogMicroButton" } }

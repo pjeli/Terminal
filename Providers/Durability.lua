@@ -63,15 +63,17 @@ local function Cost(slot, bag, bagSlot)
 end
 
 -- (a piece's repair cost, kept by what it depends on: the item and how worn it is. The list is made again after every
--- loot (BAG_UPDATE_DELAYED), and each made asked the tooltip API for every damaged piece)
-local costs, costCount = {}, 0
+-- loot (BAG_UPDATE_DELAYED), and each made asked the tooltip API for every damaged piece). Two generations (Filters'
+-- Generations): wiped at its cap, the pieces still worn were all asked again (review)
+local FP = ns.Filters._
+DU.COST_CAP = 200 -- (a few pieces at a time: at most twice this kept)
+local costs = FP.Generations(DU.COST_CAP)
 local function CostOf(link, cur, max, slot, bag, bagSlot)
 	local key = tostring(link) .. ":" .. cur .. ":" .. max
-	local c = costs[key]
+	local c = FP.Kept(costs, key)
 	if c == nil then
 		c = Cost(slot, bag, bagSlot) or false
-		if costCount >= 200 then costs, costCount = {}, 0 end -- (a few pieces at a time: never grows for long)
-		costs[key], costCount = c, costCount + 1
+		FP.Keep(costs, key, c)
 	end
 	return c or nil
 end

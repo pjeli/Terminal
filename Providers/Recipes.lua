@@ -140,9 +140,8 @@ ns:RegisterProvider("recipes", {
 	label = L["Recipe"],
 	color = "ff66ffc7", -- (mint: apart from professions' teal; kind colours stay apart)
 	aliases = { "recipe", "craft", "crafts", "crafting", "reagent" },
-	-- (a skill-up: the rows' colours drawn again at the new skill; Smelting's rise with mining, out of its window)
-	events = { "SKILL_LINES_CHANGED" },
-	guard = 5,
+	-- (a skill-up: the rows' colours drawn again at the new skill; Smelting's rise with mining, out of its window:
+	-- Professions.lua's SKILL_LINES_CHANGED marks it, only when a profession's rank or cap moved, P.ProfSignature)
 	collect = function()
 		P.unresolved = 0
 		local out, count = {}, 0

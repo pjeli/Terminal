@@ -17,15 +17,22 @@ local function AchievementMacro(e)
 	return ("/run OpenAchievementFrameToAchievement(%d)"):format(e.key)
 end
 local ACH_SECURE = { macro = AchievementMacro, binding = "TOGGLEACHIEVEMENT", buttons = { "AchievementMicroButton" }, opensWindow = true }
---- Is the window the key opens already showing (so pressing it would close it)? With the call, never: the /run line
---- turns the open window to the achievement. Without (WoW Forever): the Legacy window on Challenges, or the classic one.
-local function AchievementShown()
-	if _G.OpenAchievementFrameToAchievement then return false end
+--- Is the window the key (or the achievement button) opens showing: on WoW Forever the Legacy window on Challenges,
+--- else the classic one.
+local function WindowShown()
 	local LG = ns.Legacy
 	if rawget(_G, "ToggleLegacySystemUI") and LG and LG.ChallengesShown then return LG.ChallengesShown() == true end
 	local f = _G.AchievementFrame
 	return type(f) == "table" and f.IsShown and f:IsShown() == true or false
 end
+--- Is the window the key opens already showing (so pressing it would close it)? With the call, never: the /run line
+--- turns the open window to the achievement. Without (WoW Forever): WindowShown.
+local function AchievementShown()
+	if _G.OpenAchievementFrameToAchievement then return false end
+	return WindowShown()
+end
+-- (Panels.lua's "Achievements" row: the same press, pointed at when the window shows, never toggled shut: review)
+ns.Achievements = { SECURE = ACH_SECURE, WindowShown = WindowShown }
 local function OpenAchievement(e) -- (no press possible: say so, nothing opened from here)
 	ns:Print(L["Couldn't open %s from here: the Achievements key opens the window."]:format(tostring(e.name)))
 end

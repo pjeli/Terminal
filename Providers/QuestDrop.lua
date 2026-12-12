@@ -85,14 +85,6 @@ function QD.AnyFor(q)
 	return false
 end
 
--- grey first, then the lowest level, then by name
-local function Order(a, b)
-	if (a.grey and true or false) ~= (b.grey and true or false) then return a.grey and true or false end
-	local la, lb = a.level or 0, b.level or 0
-	if la ~= lb then return la < lb end
-	return tostring(a.name) < tostring(b.name)
-end
-
 --- The rows a group drop takes from a list: quests in your log, each once; `explicit` (">>> drop": the player named
 --- them) takes any that isn't complete, else only those to drop. The second result: how many complete ones were left.
 function QD.GroupRows(list, explicit)

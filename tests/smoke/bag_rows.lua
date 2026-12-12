@@ -82,6 +82,13 @@ do
 	said = nil
 	Bg.ShowItem(2589, nil, "Linen Cloth")
 	check(opened == 1 and said == nil, "its window opened by its own OpenAllBags, nothing said")
+	-- (review) an addon that replaced ToggleAllBags alone: OpenAllBags is still Blizzard's, never called from here; said
+	_G.issecurevariable = function(name) return not (name == "ToggleAllBags") end
+	opened = 0
+	said = nil
+	Bg.ShowItem(2589, nil, "Linen Cloth")
+	check(Bg.AddonOwned() and opened == 0 and tostring(said):find("Open your bags", 1, true),
+		"ToggleAllBags the addon's only: Blizzard's OpenAllBags not called, the player told: " .. opened .. " / " .. tostring(said))
 	_G.issecurevariable, _G.OpenAllBags = was.isv, was.oab
 	-- after the game's press: nothing said, even if the bags it opened aren't the game's
 	said = nil

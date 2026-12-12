@@ -71,6 +71,19 @@ local ok, err = pcall(function()
 	-- (not instant: the rest, rows that aren't spells too)
 	Is("-cast:instant", "Fireball, Arcane Missiles, Arcane Mind, Not a spell, Unknown")
 	check(F.Parse("cast:soon") == nil and F.Parse("range:far") == nil, "a value it can't read: no filter")
+	do -- (review) a cost given as a share of your mana alone (cost 0): it costs, it's mana, it isn't free
+		SPELLS[508] = { name = "Share Spell", cast = 0, range = 30, cost = { { name = "MANA", cost = 0, costPercent = 6 } }, cd = 0, desc = "x" }
+		local upm = rawget(_G, "UnitPowerMax")
+		_G.UnitPowerMax = function() return 1000 end
+		SP.ForgetFacts()
+		local f = SP.Facts(508)
+		local e = { name = "Share Spell", spellID = 508 }
+		local free, mana = F.Parse("cost:free")(e), F.Parse("cost:mana")(e)
+		SPELLS[508], _G.UnitPowerMax = nil, upm
+		SP.ForgetFacts()
+		check(f and f.costPercent == 6 and f.cost == 60 and not free and mana,
+			"6% of 1000 mana: costs 60, cost:mana not cost:free: " .. tostring(f and f.cost) .. " / " .. tostring(free) .. " / " .. tostring(mana))
+	end
 
 	io.write("[spell facts: said in words, Tab and .filters]\n")
 	local said = {}

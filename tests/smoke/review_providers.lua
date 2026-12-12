@@ -39,14 +39,6 @@ do -- in: on achievements: their detail (progress, points) isn't worked out per 
 	ns.providers.achievements._dirty = true
 	T.check(#list > 0 and asked == 0, ("in: over %d achievements: none read from the game for it (%d)"):format(#list, asked))
 end
-do -- @gear made again when a skill is learned (Plate Mail at a trainer: what you can use changes, no bag event)
-	local p = ns.providers.gear
-	ns:GetEntries(p)
-	p._dirty = false
-	T.ef.scripts.OnEvent(T.ef, "SKILL_LINES_CHANGED")
-	T.FlushAll()
-	T.check(p._dirty == true, "SKILL_LINES_CHANGED: @gear to be made again")
-end
 do -- an Item row's Enter opens your bags on where the item is now, not where it was when the list was made
 	local B = ns.Bags
 	local save = { open = B.Open, ids = B.BagIDs, n = C_Container.GetContainerNumSlots, info = C_Container.GetContainerItemInfo }
@@ -98,6 +90,15 @@ do -- a damaged piece's repair cost asked once while it stays as worn (the list 
 	local c = DU.CostOf("|Hitem:777|h", 30, 100, 5) -- (worn more: asked again)
 	_G.C_TooltipInfo = TI
 	T.check(a == 1234 and b == 1234 and c == 1234 and asked == 2, "the cost asked once per wear: " .. asked)
+	-- (review) the cache is two generations: past its cap, a piece still worn isn't asked again (a wipe forgot them all)
+	_G.C_TooltipInfo = { GetInventoryItem = function() asked = asked + 1 return { repairCost = 99 } end }
+	asked = 0
+	DU.CostOf("|Hitem:778|h", 50, 100, 1)
+	for i = 1, (DU.COST_CAP or 200) do DU.CostOf("|Hitem:" .. (10000 + i) .. "|h", 50, 100, 1) end
+	local before = asked
+	DU.CostOf("|Hitem:778|h", 50, 100, 1)
+	_G.C_TooltipInfo = TI
+	T.check(asked == before, "past the cap, a piece still in use kept: " .. before .. " / " .. asked)
 end
 do -- Baganator's bag windows: looked for again (at most once a second) while none shows, so a view made later is found
 	local Roots = ns.Bags._BaganatorRoots

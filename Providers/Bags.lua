@@ -87,18 +87,20 @@ local function BagsOf(locs, noKeyring)
 	return bags
 end
 
+-- (the game function `name` is an addon's: replaced, no longer secure)
+local function Insecure(name)
+	local isv = issecurevariable
+	if type(isv) ~= "function" then return false end
+	local ok, secure = pcall(isv, name)
+	return ok and secure == false
+end
+
 --- A bag addon Terminal doesn't know by name (AdiBags, ElvUI's bags, ArkInventory, BetterBags...) has the game's bag
 --- functions as its own: OpenAllBags or ToggleAllBags replaced, so no longer secure. The game's IsBagOpen then never says
 --- its window is open, and the bag key toggles it (shut when it's up): Terminal calls its OpenAllBags instead, which
 --- opens it and never closes it (the addon's code, not Blizzard's windows; as 1.1.0 did). 1.1.18, review.
 function Bags.AddonOwned()
-	local isv = issecurevariable
-	if type(isv) ~= "function" then return false end
-	for _, name in ipairs({ "OpenAllBags", "ToggleAllBags" }) do
-		local ok, secure = pcall(isv, name)
-		if ok and secure == false then return true end
-	end
-	return false
+	return Insecure("OpenAllBags") or Insecure("ToggleAllBags")
 end
 
 --- A row that shows its item in your bags (Enter: `isOpen` with Bags.SECURE): true when Enter has nothing for the game
@@ -152,7 +154,14 @@ function Bags.Open(bags)
 	elseif which then
 		pcall(A.Frames.Show, A.Frames, "inventory")
 	elseif Bags.AddonOwned() then
-		local open = rawget(_G, "OpenAllBags") -- (taint-ok: a bag addon's own, Bags.AddonOwned; never Blizzard's)
+		-- (only when OpenAllBags itself is the addon's: one that replaced ToggleAllBags alone leaves Blizzard's secure
+		-- OpenAllBags, and calling that from here is 1.1.6's taint. Its ToggleAllBags would shut a window that's up:
+		-- the player is told to open the bags instead. Review)
+		if not Insecure("OpenAllBags") then
+			ns:Trace("items: a bag addon replaced ToggleAllBags only: Blizzard's OpenAllBags isn't called from here")
+			return "addon", false
+		end
+		local open = rawget(_G, "OpenAllBags") -- (taint-ok: a bag addon's own, Insecure above; never Blizzard's)
 		if type(open) == "function" then pcall(open) end
 		return "addon", true
 	elseif not AllOpen(bags or { 0 }) then
@@ -260,7 +269,7 @@ ShowInBags = function(e)
 		-- (said only where the game couldn't have pressed the bag key: in a fight, a client without its command, an item
 		-- only on the keyring; after a press the bags are up, or a bag addon has them. Opening them here would taint them)
 		local keyOnly = #BagsOf(locs, true) == 0
-		if InCombatLockdown() or not (ns.Secure and ns.Secure.HasBinding(Bags.SECURE.binding)) or keyOnly then
+		if which == "addon" or InCombatLockdown() or not (ns.Secure and ns.Secure.HasBinding(Bags.SECURE.binding)) or keyOnly then
 			ns:Print(L["Open your bags to see %s (opening them from Terminal's own code would taint them)."]:format(tostring(e.name)))
 		end
 		return

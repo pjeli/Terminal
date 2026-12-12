@@ -441,17 +441,6 @@ function PQ.Question(text)
 	return nil
 end
 
-local function Wanted(e, q)
-	if q.mode == "share" and not e.canShare then return false end
-	if q.mode == "together" and not e.together then return false end
-	for _, w in ipairs(q.words or {}) do
-		local l = rawget(e, "_lname") or Lower(e.name)
-		local tx = rawget(e, "_ltext") or ""
-		if not (l:find(w, 1, true) or tx:find(w, 1, true)) then return false end
-	end
-	return true
-end
-
 PQ.NOTES = { all = L["Party quests"], together = L["On the same quests as your party"], share = L["Quests you can share"] }
 
 --- The question as Advanced syntax, its answer and its Alt+` (docs/QUESTIONS.md 4.1): "@group quests is:shareable

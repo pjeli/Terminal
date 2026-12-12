@@ -237,6 +237,9 @@ TL.RETRY = 10 -- (s: read skipped in combat or with a talent window open, asked 
 TL.CACHE_FORMAT = 2 -- (2)
 TL.MAX_CLASS_ID = 13 -- (Evoker's: the highest class id there is)
 TL.otherRows = {} -- classFile -> the rows last made for it, and what they were made from (the talents list's collect)
+-- (another class's rows made with a description not in: made again at most this many times, then kept as they are; a
+-- description that never comes made them again on every collect. ClassSpells' CS.WHOLE_TRIES; review)
+TL.WHOLE_TRIES = 3
 
 local function MyClassFile()
 	local ok, _, file = pcall(UnitClass, "player")
@@ -477,10 +480,11 @@ ns:RegisterProvider("talents", {
 			local hex = ns.ClassHex and ns.ClassHex(file) -- ("|cff3fc7eb": the colour code whole)
 			local shown = hex and (hex .. cname .. "|r") or cname
 			local m = TL.otherRows[file]
-			if not (m and m.from == rows and m.shown == shown and m.cname == cname and m.rank == TL.OTHER_RANK
-				and m.never == ns.ChatBoxNeverOpen and m.whole) then
+			local same = m and m.from == rows and m.shown == shown and m.cname == cname and m.rank == TL.OTHER_RANK
+				and m.never == ns.ChatBoxNeverOpen
+			if not (same and m.whole) then
 				m = { from = rows, shown = shown, cname = cname, rank = TL.OTHER_RANK, never = ns.ChatBoxNeverOpen, rows = {},
-					whole = true }
+					whole = true, tries = same and m.tries or 0 }
 				local meta, texts = OtherMeta(file, cname, shown), {}
 				for _, r in ipairs(rows) do
 					if type(r[2]) == "string" and r[2] ~= "" then
@@ -498,6 +502,10 @@ ns:RegisterProvider("talents", {
 						m.rows[#m.rows + 1] = setmetatable({ _compact = true, key = file .. ":" .. tostring(r[1]), name = r[2],
 							_r = r, _rank = TL.OTHER_RANK, _lname = ns.Lower(r[2]), _ltext = ltext }, meta)
 					end
+				end
+				if not m.whole then
+					m.tries = m.tries + 1
+					m.whole = m.tries >= TL.WHOLE_TRIES
 				end
 			end
 			for _, e in ipairs(m.rows) do out[#out + 1] = e end
