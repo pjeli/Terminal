@@ -155,3 +155,43 @@ do -- (a player on CurseForge: "I used shift+~, enter "nearest vendor", close te
 	ns.db.easyMode = was.easy; UI:EasyChanged()
 	_G.GetTime, _G.GetBindingKey, _G.IsShiftKeyDown = was.time, was.bind, was.shift
 end
+
+io.write("[focus: review: Alt+click on a chat link, the fuzzy and Advanced-once keys give the keys back]\n")
+do
+	local F = _G.TerminalFrame
+	local wasOver, zenWas, alt, easy = F.IsMouseOver, ns.Zen.active, _G.IsAltKeyDown, ns.db.easyMode
+	ns.Zen.active = false
+	local function ClickAway()
+		F.IsMouseOver = function() return false end
+		UI.focusWatch.scripts.OnEvent(UI.focusWatch, "GLOBAL_MOUSE_DOWN", "LeftButton")
+		F.IsMouseOver = wasOver
+		FlushAll()
+	end
+	-- Alt+click on a chat link: the mouse down on the chat frame took it out of focus first
+	UI:Open("linen"); FlushAll()
+	ClickAway()
+	check(UI.blurred, "(out of focus)")
+	_G.IsAltKeyDown = function() return true end
+	ns.ChatLinks.OnRef("item:2589", "|cffffffff|Hitem:2589|h[Linen Cloth]|h|r", "LeftButton")
+	_G.IsAltKeyDown = alt
+	FlushAll()
+	check(T.query() == "linen Linen Cloth" and not UI.blurred and F.kb == true, "the name in, the keys Terminal's again: "
+		.. T.query() .. " " .. tostring(UI.blurred))
+	-- the fuzzy-finding key: in focus, fuzzy finding
+	ClickAway()
+	UI:FuzzyOnce()
+	check(UI:IsShown() and UI.fzf and not UI.blurred and F.kb == true, "the fuzzy key out of focus: fuzzy finding, in focus")
+	ClickAway()
+	UI:FuzzyOnce()
+	check(UI:IsShown() and UI.fzf and not UI.blurred, "again out of focus: the keys back, not closed")
+	UI:Hide(); FlushAll()
+	-- Advanced once (Simple mode)
+	ns.db.easyMode = true; UI:EasyChanged()
+	UI:Open("hearth"); FlushAll()
+	ClickAway()
+	UI:AdvancedOnce(); FlushAll()
+	check(not UI.blurred and F.kb == true, "the Advanced-once key out of focus: in focus")
+	UI:Hide(); FlushAll()
+	ns.db.easyMode = easy; UI:EasyChanged()
+	ns.Zen.active = zenWas
+end

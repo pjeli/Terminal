@@ -71,7 +71,9 @@ function UI:EnterKeys()
 	local frame, edit = UI.frame, UI.edit
 	if not frame or self.noChar or InCombatLockdown() then return false end
 	if self.clipHint then self.clipHint = nil; self:SetStatus() end
+	local was = self.keys
 	self.keys = true
+	if not was and self.FitHints then self:FitHints() end -- (the footer's Shift+Right hints: the drawn prompt's keys)
 	if self.blurred then self:UpdateCaret() return true end -- (out of focus: the keyboard stays the game's until UI:Focus)
 	self.anchor = nil
 	-- (the game's text box's caret, where it was moved there: the drawn prompt's own follows only text changes)
@@ -91,7 +93,9 @@ function UI:EnterEdit()
 	local frame, edit = UI.frame, UI.edit
 	if not frame then return end
 	if self._repeat then self._repeat.key = nil; self._repeat:Hide() end
+	local was = self.keys
 	self.keys = false
+	if was and self.FitHints then self:FitHints() end -- (Shift+Right does nothing in the game's text box: not offered)
 	frame:EnableKeyboard(false)
 	if self.blurred then self:UpdateCaret() return end -- (out of focus: the text box isn't given the keys either)
 	local lo, hi = self:SelRange()
@@ -318,6 +322,17 @@ local function KeysDown(self, key)
 	-- the keys takes them (Bar.lua). Before the game's keys: the bar is showing, they're its
 	local B = ns.Bar
 	if B and B.MenuKey(self, key) then return end
+	-- Esc with a menu up the mouse opened (a right-click's row menu, a click's bar menu): that menu closed alone, as one
+	-- opened from the keys is; it closed the terminal and dropped what was typed (review)
+	if key == "ESCAPE" then
+		local barUp = B and B.menu and B.menu:IsShown()
+		if barUp or UI:MenuShown() then
+			self:SetPropagateKeyboardInput(false)
+			if barUp then B.HideMenu() end
+			UI:HideRowMenu()
+			return
+		end
+	end
 	if B and IsAltKeyDown and IsAltKeyDown() and not IsControlKeyDown() and B.ALT_KEYS[key] and B.KeyOpen(B.ALT_KEYS[key]) then
 		self:SetPropagateKeyboardInput(false)
 		B.SwallowAltChar(key) -- (the character the client types for it after the key: not typed)

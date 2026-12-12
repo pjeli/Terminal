@@ -205,6 +205,11 @@ end
 --- Tab+` / the fuzzy binding / .fuzzy [words]: pure fuzzy finding, opening the terminal for it when closed; in it
 --- already, the terminal closes (as Alt+` pressed again does).
 function UI:FuzzyOnce(text)
+	-- (out of focus, a click away from it: the keyboard back first, as ` gives it; already fuzzy finding, only that)
+	if self:IsShown() and self.blurred then
+		self:Focus()
+		if self.fzf then return end
+	end
 	if self.fzf and self:IsShown() then return self:Hide() end -- (Tab+` again closes, as Alt+` again does)
 	-- (in combat too: Tab+` isn't a key hit by accident, unlike ` alone)
 	if not self:IsShown() then self:Open("") end -- (an empty prompt, not the tab you were on)
@@ -529,6 +534,7 @@ function UI:AdvancedOnce()
 	local E = ns.Easy
 	-- closed: nothing
 	if not self:IsShown() then return end
+	if self.blurred then self:Focus() end -- (out of focus, a click away from it: the keyboard back, as ` gives it)
 	if self.histSearch then self:EndHistorySearch() end -- (Ctrl+R: back to what was typed first)
 	-- in pure fuzzy finding: out of it first (to Advanced, the plain words kept)
 	if self.fzf then

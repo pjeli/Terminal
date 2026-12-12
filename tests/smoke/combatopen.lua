@@ -37,11 +37,12 @@ do
 	UI:FuzzyOnce()
 	check(UI:IsShown() and UI.fzf and #said == n, "Tab+` in combat: fuzzy finding, nothing said")
 	UI:Hide(); FlushAll()
-	-- / in combat: never Terminal (the chat box, as the game's own /)
+	-- / in combat: never Terminal (the key's override is off then, the game's own / opens the chat box); should it still
+	-- reach here, nothing: never the chat box's functions from Terminal's code (review)
 	local chat
 	_G.ChatFrame_OpenChat = function(t) chat = t end
 	UI:SlashOpen(); FlushAll()
-	check(not UI:IsShown() and chat == "/", "/ in combat: the chat box, never Terminal")
+	check(not UI:IsShown() and chat == nil, "/ in combat: never Terminal, nor the chat box from Terminal's code: " .. tostring(chat))
 	-- /term typed: as ever
 	_G.SlashCmdList.TERMINAL("")
 	check(UI:IsShown() and #said == n, "/term typed in combat: opens, nothing said")

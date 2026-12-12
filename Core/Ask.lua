@@ -266,7 +266,10 @@ function A.Rows(question, asker)
 	local F = ns.Filters
 	local tempWas, flightWas, askerWas = E and E.tempSimple, UI.flightNote, ns.Asker
 	-- (a search clears them as it starts: the terminal's own search waiting on items to load would be forgotten)
+	-- (the bonus filter's too: the open "@loot bonus:troll" waiting on tooltips lost its refresh and its note)
 	local loadingWas, fitWas = F and F.loading, F and F.fitMade
+	local BN = ns.Bonus
+	local bonusWas, wantedWas = F and F.bonusLoading, BN and BN.wantedText
 	ns.Asker = { here = asker and asker.here or false, class = asker and asker.class, level = asker and asker.level }
 	if E then E.tempSimple = true end
 	-- (your own Simple-mode bar picks, a filter or a sort kept from your last search, aren't the asker's: put aside while
@@ -297,7 +300,8 @@ function A.Rows(question, asker)
 	if E then E.tempSimple = tempWas end
 	if barWas then Bar.Restore(barWas) end
 	UI.flightNote = flightWas
-	if F then F.loading, F.fitMade = loadingWas, fitWas end
+	if F then F.loading, F.fitMade, F.bonusLoading = loadingWas, fitWas, bonusWas end
+	if BN then BN.wantedText = wantedWas end
 	if not ok then ns:Trace("ask: " .. tostring(out)) out = {} end
 	local busy = false
 	if #out == 0 then

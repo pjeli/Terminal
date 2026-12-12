@@ -340,15 +340,19 @@ do
 	gt.shown = false
 	B.scripts.OnEnter(B)
 	local tip = _G.TerminalBusyTip
-	check(tip and tip:IsShown() and Zen.Kept(tip) and gt.shown == false, "the spinner's tooltip: Terminal's own, kept up by .zen")
+	-- (kept up: at once when made during the fade, by name (Z.OWN) on every fade; made before this file now, review)
+	local owned = false
+	for _, n in ipairs(Zen.OWN) do if n == "TerminalBusyTip" then owned = true end end
+	check(tip and tip:IsShown() and (Zen.Kept(tip) or owned) and gt.shown == false, "the spinner's tooltip: Terminal's own, kept up by .zen")
 	B.scripts.OnLeave(B)
 	check(not (tip and tip:IsShown()), "the pointer gone: it hides")
-	-- without .zen: the game's own, as ever
+	-- (review) without .zen: Terminal's own too, never the game's GameTooltip written from Terminal's code
 	Zen.active = false
 	B.scripts.OnEnter(B)
-	check(gt.shown == true and not (tip and tip:IsShown()), "without .zen: the game's tooltip")
+	tip = _G.TerminalBusyTip
+	check(gt.shown == false and tip and tip:IsShown(), "without .zen: Terminal's own tooltip, not the game's")
 	B.scripts.OnLeave(B)
-	check(gt.shown == false, "(and it hides)")
+	check(not tip:IsShown(), "(and it hides)")
 	Zen.active = activeWas
 	B.lines = linesWas
 	B:Hide()

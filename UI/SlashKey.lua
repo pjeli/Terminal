@@ -61,12 +61,9 @@ function UI:SlashOpen()
 	-- (out of focus, a click away from it: / is Terminal's open key, so it comes back on a fresh "/", as when closed)
 	if self:IsShown() and not self.blurred then return end
 	if self.blurred then self:Focus() end
-	if InCombatLockdown() then
-		-- (the override is off in combat; should the key still reach here: the game's chat box, as / does)
-		local open = rawget(_G, "ChatFrame_OpenChat")
-		if type(open) == "function" then pcall(open, "/") end
-		return
-	end
+	-- (the override is off in combat; should the key still reach here: nothing. Never the chat box's functions from
+	-- Terminal's code: ChatFrame_OpenChat here tainted the chat box; review)
+	if InCombatLockdown() then return end
 	self:Open("/")
 	local edit = UI.edit
 	if not edit then return end

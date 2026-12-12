@@ -38,3 +38,48 @@ do
 	check(UI.statusLines == 1 and not UI.statusWrapped and UI.footerH == f1, "short again: one line, the footer as it was")
 	UI:Hide(); FlushAll()
 end
+
+io.write("[footer: review: no position for a distance sort, said in plain words in Simple mode]\n")
+do
+	local was = ns.db.easyMode
+	for _, simple in ipairs({ true, false }) do
+		ns.db.easyMode = simple; UI:EasyChanged()
+		UI:Open("linen"); FlushAll()
+		UI.noPosition = true
+		UI:SetStatus()
+		local text = UI.status:GetText() or ""
+		if simple then
+			check(not text:find("sort:", 1, true) and text:find(ns.L["where you are isn't known here"], 1, true),
+				"Simple mode: no Advanced syntax in the footer: " .. text)
+		else
+			check(text:find("sort:distance", 1, true), "Advanced mode: the filter named: " .. text)
+		end
+		UI.noPosition = nil
+		UI:Hide(); FlushAll()
+	end
+	ns.db.easyMode = was; UI:EasyChanged()
+end
+
+io.write("[footer: review: Shift+Right offered only where it does something (the drawn prompt, not the game's text box)]\n")
+do
+	local was, measure = ns.db.easyMode, UI.hints.GetStringWidth
+	UI.hints.GetStringWidth = function() return 0 end -- (room for every hint: which are offered, not how many fit)
+	for _, simple in ipairs({ false, true }) do
+		ns.db.easyMode = simple; UI:EasyChanged()
+		UI:Open("hearthstone"); FlushAll()
+		UI.hintsKey = nil; UI:FitHints()
+		local saidKeys = tostring(UI.hints:GetText())
+		UI:EnterEdit() -- (the game's text box: a fight, Ctrl+C)
+		local saidBox = tostring(UI.hints:GetText())
+		UI:EnterKeys()
+		local saidBack = tostring(UI.hints:GetText())
+		local mode = simple and "Simple" or "Advanced"
+		check(saidKeys:find("Shift+Right", 1, true) and saidBack:find("Shift+Right", 1, true),
+			mode .. ": the drawn prompt offers Shift+Right: " .. saidKeys)
+		check(not saidBox:find("Shift+Right", 1, true), mode .. ": the game's text box doesn't: " .. saidBox)
+		UI:Hide(); FlushAll()
+	end
+	UI.hints.GetStringWidth = measure
+	UI.hintsKey = nil
+	ns.db.easyMode = was; UI:EasyChanged()
+end

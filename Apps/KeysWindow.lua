@@ -83,7 +83,7 @@ K.LINES = {
 	{ "Ctrl+1-4, Ctrl+Tab", L["switch tabs (a click on one too; Ctrl+Shift+Tab the previous)"], only = "sa" },
 	{ "Ctrl+Shift+W", L["close the tab shown (a right-click on a tab too)"], only = "sa" },
 	{ L["drag"], L["move Terminal: it snaps to a grid, the screen's middles lit (Shift: freely)"] },
-	{ "Ctrl+R, Ctrl+S...", L["the game's own keys for the frame rate, sound, music, volume and screenshots still work"] },
+	{ "Ctrl+S, Ctrl+M...", L["the game's own keys for the frame rate, sound, music, volume and screenshots still work"] },
 
 	{ L["What you type"] },
 	{ "use, nearest...", L["start with what to do: use hearthstone, nearest innkeeper, where is hogger"], only = "s" },

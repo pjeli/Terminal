@@ -59,6 +59,27 @@ local ok, err = pcall(function()
 	check(not shown.text:find("Zzwhisperee", 1, true) and (ns.Secure.presses[#ns.Secure.presses] or {}).text == ns.Secure.PRIVATE,
 		"a line to a person: armed and pressed, never in the trace or the presses kept")
 
+	-- (review) other people's names never reach the trace: an alias or a slash row naming someone (a macro is traced
+	-- by its commands alone, /click's button kept); .debug log leaves your names out as the report does
+	local D = ns.Debug
+	ns.Secure.Arm({ macro = "/w Zzother hi\n/click AchievementMicroButton" })
+	ns.Secure.Disarm()
+	local slashRow
+	for _, e in ipairs(ns.providers.slash.collect()) do if e.after then slashRow = e break end end
+	local argsWas = UI.args
+	UI.args = "Zzother"
+	if slashRow then slashRow.after(slashRow) end
+	UI.args = argsWas
+	local traced = {}
+	for i = math.max(1, #D.trace - 5), #D.trace do traced[#traced + 1] = D.trace[i].msg end
+	traced = table.concat(traced, "\n")
+	check(slashRow and traced:find("Secure.Arm macro: /w | /click AchievementMicroButton", 1, true)
+		and traced:find("slash: the game ran /", 1, true) and not traced:find("Zzother", 1, true),
+		"an alias's or a slash row's line: its commands traced, never the name in it: " .. traced)
+	local log = table.concat(D.Report(), "\n")
+	check(log:find("you sent alt 1 5g", 1, true) and not log:find("Plamen Warr", 1, true) and not log:find("Bobalt", 1, true),
+		".debug log: your names and your alts' left out too")
+
 	-- Terminal's errors BugSack caught, newest first, only Terminal's
 	_G.BugGrabber = { GetDB = function() return {
 		{ message = "Interface/AddOns/Other/x.lua:1: not ours" },

@@ -64,6 +64,21 @@ local ok, err = pcall(function()
 	now = now + TH.COOLDOWN
 	Buff("nameplate3")
 	check(#emotes == 2, "ten minutes on: thanked again")
+	-- (review) the trace (.report, .debug log) never names who buffed you
+	local traced = {}
+	for _, t in ipairs(ns.Debug.trace) do if t.msg:find("^thanks:") then traced[#traced + 1] = t.msg end end
+	traced = table.concat(traced, "\n")
+	check(traced:find("thanks: a player thanked", 1, true) and not traced:find("Bob", 1, true), "traced as a player, not by name")
+	-- (review) an answer the game keeps secret (comparing units restricted): not known, so not thanked
+	local isUnit, inRaid = _G.UnitIsUnit, _G.UnitInRaid
+	TH.Forget()
+	_G.UnitIsUnit = function() return "SECRET" end
+	check(TH.Thank("nameplate4") == false, "secret whether it's you: not thanked")
+	TH.Forget()
+	_G.UnitIsUnit, _G.UnitInRaid = isUnit, function() return "SECRET" end
+	check(TH.Thank("nameplate4") == false, "secret whether they're in your raid: not thanked")
+	_G.UnitInRaid = inRaid
+	TH.Forget()
 	-- not these
 	emotes = {}
 	Buff("party1"); Buff("raid5"); Buff("target"); Buff("player"); Buff(nil); Buff("SECRET"); Buff("nameplate4", false)

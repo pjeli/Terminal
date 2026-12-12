@@ -446,11 +446,16 @@ end
 --- Bind Enter to a resolved spec. False if that isn't possible right now. private: a person's row (UI.IsPerson): its
 --- macro never traced, it names them.
 S.PRIVATE = "(a line to a person)"
+--- A macro as the trace says it: each line's command alone ("/w Bob hi" is "/w": an alias or a slash row can name
+--- someone, and .report and .debug log are pasted into bug reports); /click lines whole (a button's frame name).
+function S.TraceText(macro)
+	return (tostring(macro):gsub("[^\n]+", function(l) return l:match("^/click%s") and l or l:match("^%S*") end):gsub("\n", " | "))
+end
 function S.Arm(r, private)
 	if InCombatLockdown() or type(r) ~= "table" then return false end
 	S.armedPrivate = private and true or nil
 	if ns.Trace then
-		local macro = r.macro and ("macro: " .. (private and S.PRIVATE or r.macro:gsub("\n", " | ")))
+		local macro = r.macro and ("macro: " .. (private and S.PRIVATE or S.TraceText(r.macro)))
 		ns:Trace("Secure.Arm " .. tostring(r.binding or r.button or r.spell or macro))
 	end
 	if r.macro then

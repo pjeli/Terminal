@@ -159,7 +159,8 @@ do
 		end
 		if near then text = Append(text, HINT .. L["no exact match: close spellings"] .. "|r") end
 		if self.noPosition and self.mode == "search" then
-			text = Append(text, HINT .. L["sort:distance: your position isn't known here"] .. "|r")
+			-- (Simple mode never shows Advanced syntax: plain words there)
+			text = Append(text, HINT .. ns.Said(L["where you are isn't known here"], L["sort:distance: your position isn't known here"]) .. "|r")
 			near = true
 		end
 		-- (flight paths listed on a continent no flight master's map has been read on: Search.lua's Scan.FlightNote)
@@ -296,7 +297,8 @@ function UI:FitHints()
 		if ns.Easy then enter, shift = ns.Easy.Verbs(sel) end
 		local sent = SendVerb(self, sel)
 		if sent ~= nil then enter, shift = sent or nil, nil end
-		local write = enter and self:ResultText(sel) ~= nil
+		-- (Shift+Right only in the drawn prompt: the game's text box, in combat or after Ctrl+C, selects with it)
+		local write = enter and self.keys and self:ResultText(sel) ~= nil
 		list = {}
 		if enter then list[#list + 1] = { "Enter", enter } end
 		if back then list[#list + 1] = BACK_HINT end
@@ -319,9 +321,12 @@ function UI:FitHints()
 		elseif UI.results[UI.sel] and UI.results[UI.sel].catId then list[#list + 1] = EASY_TAB_PICK end
 		if shift then list[#list + 1] = { "Shift+Enter", shift } end
 		local r = UI.results[UI.sel]
-		if r and not (r.catId or r.noActivate) then list[#list + 1] = { "Shift+Right", L["more"] } end -- (the row menu)
+		-- (the row menu; from the drawn prompt only, as Advanced's "write it")
+		local more = self.keys and r and not (r.catId or r.noActivate)
+		if more then list[#list + 1] = { "Shift+Right", L["more"] } end
 		list[#list + 1] = KEYS_HINT
 		key = key .. "|" .. tostring(enter) .. "|" .. tostring(shift) .. "|" .. tostring(self.category) .. "|" .. tostring(UI.results[UI.sel] and UI.results[UI.sel].catId)
+			.. "|" .. tostring(more)
 	end
 	local room = (t.width or 640) - 28 - (status:GetStringWidth() or 0) - 24
 	-- every render asks: measure again only when the room or the colours (or easy mode's verbs) changed
@@ -991,11 +996,16 @@ function UI.PointAt(i)
 	UI:SelectionChanged()
 end
 
--- the watch: a row entered by the list, not the pointer; the first move picks the row the pointer is on then
+-- the watch: a row entered by the list, not the pointer; the first move picks the row the pointer is on then. The
+-- pointer read UI.POINTER_POLL apart, not every frame: a pointer left resting kept it reading the whole session (review)
+UI.POINTER_POLL = 0.1
 local watch = CreateFrame("Frame")
 watch:Hide()
 UI.pointerWatch = watch -- (tests)
-watch:SetScript("OnUpdate", function(self)
+watch:SetScript("OnUpdate", function(self, elapsed)
+	self.since = (self.since or 0) + (tonumber(elapsed) or 0)
+	if self.since < UI.POINTER_POLL then return end
+	self.since = 0
 	local frame = UI.frame
 	if UI.closing or not (frame and frame:IsShown()) then self:Hide() return end
 	if UI.PointerStill() then return end
@@ -1004,7 +1014,7 @@ watch:SetScript("OnUpdate", function(self)
 		if r:IsShown() and not r.leaving and r:IsMouseOver() then UI.PointAt(i) return end
 	end
 end)
-function UI.WatchPointer() watch:Show() end
+function UI.WatchPointer() if not watch:IsShown() then watch.since = 0 end watch:Show() end
 
 function UI:Render()
 	local frame = UI.frame

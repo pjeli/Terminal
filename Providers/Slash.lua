@@ -31,7 +31,8 @@ local function SlashMacro(e)
 end
 local SLASH_SPEC = { macro = SlashMacro }
 local NeverOpen = ns.Never -- nothing has to be open first: always pressed
-local function SlashAfter(e) ns:Trace("slash: the game ran " .. Line(e, ns.UI and ns.UI.args)) end
+-- (the command alone: "/inv Bob" names someone, and the trace is pasted into bug reports)
+local function SlashAfter(e) ns:Trace("slash: the game ran " .. tostring(e.name)) end
 
 local function RunEntry(e, args) RunSlash(Line(e, args)) end
 

@@ -658,9 +658,7 @@ function UI:SpinBusy(elapsed)
 		busy.check = 0
 		local before = busy.lines
 		self:UpdateBusy()
-		if busy.lines ~= before and busy:IsShown() and GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(busy) then
-			busy:GetScript("OnEnter")(busy)
-		end
+		-- (its tooltip, the pointer on it, drawn again by the spinner's own OnUpdate: UI.lua's BuildBusy)
 	end
 end
 

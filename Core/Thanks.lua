@@ -20,7 +20,8 @@ TH.MIN_DURATION = 60 -- (seconds: shorter ones aren't thanked)
 local Safe, Str, Secret = ns.Safe, ns.Str, ns.Secret
 local last = {} -- (a player's name -> when they were last thanked, GetTime)
 
-local function Yes(v) return v ~= nil and not Secret(v) and v == true end
+-- (secret first: comparing a secret value, even with nil, is an error on this client)
+local function Yes(v) return not Secret(v) and v == true end
 local function Now() return (GetTime and GetTime()) or 0 end
 
 --- Is OneForAll's own "Thank players who buff you" on? As it is now, while it's loaded: its public API's answer
@@ -64,16 +65,18 @@ end
 --- the last TH.COOLDOWN seconds, nothing restricted. True when the game was asked to /thank them.
 function TH.Thank(unit)
 	if type(unit) ~= "string" or Secret(unit) or unit == "" then return false end
-	if not Yes(Safe(UnitIsPlayer, unit)) or Yes(Safe(UnitIsUnit, unit, "player")) then return false end
-	if Yes(Safe(UnitInParty, unit)) then return false end
-	local raid = Safe(UnitInRaid, unit)
-	if raid ~= nil and not Secret(raid) then return false end -- (its index in your raid)
+	-- (an answer the game keeps secret, where it restricts comparing units: not known, so not thanked; told before any
+	-- comparison)
+	local me, party, raid = Safe(UnitIsUnit, unit, "player"), Safe(UnitInParty, unit), Safe(UnitInRaid, unit)
+	if Secret(me) or Secret(party) or Secret(raid) then return false end
+	if not Yes(Safe(UnitIsPlayer, unit)) or me == true or party == true then return false end
+	if raid ~= nil then return false end -- (its index in your raid)
 	local name = Str(Safe(UnitName, unit))
 	if not name then return false end
 	local now = Now()
 	if last[name] and now - last[name] < TH.COOLDOWN then return false end
 	if TH.Restricted() then
-		ns:Trace("thanks: " .. name .. " buffed you, not thanked: the game restricts addons now")
+		ns:Trace("thanks: a player buffed you, not thanked: the game restricts addons now") -- (never their name: .report, .debug log)
 		return false
 	end
 	-- (the game's emote call, which says when it was refused; DoEmote where there's none)
@@ -84,7 +87,7 @@ function TH.Thank(unit)
 	local ok, res
 	if perform then ok, res = pcall(perform, "THANK", unit) else ok, res = pcall(DoEmote, "THANK", unit) end
 	local refused = perform and ok and not Secret(res) and res == true -- (PerformEmote: true when it was restricted)
-	ns:Trace("thanks: " .. name .. ((ok and not refused) and " thanked" or (" not thanked: " .. (refused and "the game refused the emote" or tostring(res)))))
+	ns:Trace("thanks: a player" .. ((ok and not refused) and " thanked" or (" not thanked: " .. (refused and "the game refused the emote" or tostring(res)))))
 	return ok and not refused
 end
 

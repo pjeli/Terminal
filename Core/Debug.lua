@@ -261,6 +261,12 @@ function D.Report()
 	else
 		lines[#lines + 1] = "No Terminal trace recorded."
 	end
+	-- (pasted into bug reports as .report is: your names, your alts' and your guild's left out the same way)
+	local R = ns.Report
+	if R and R.Scrub and R.Names then
+		local names = R.Names()
+		for i, l in ipairs(lines) do lines[i] = R.Scrub(l, names) end
+	end
 	return lines
 end
 

@@ -139,7 +139,8 @@ end
 
 local tint = { 0, 0, 0 } -- the colour the dimming has now
 local tintFrom, tintTo, tintT -- a fade between two colours: from, to, how far along (0-1); nil: none
-local tinter, sincePoll = nil, 0
+local tinter, poller -- (the colour's fade, an OnUpdate only while it runs; the weather's poll, a ticker while dimmed)
+local FadeTick
 
 --- Whether this client can fade the interface and keep Terminal up (else only the screen dims).
 function Z.Can()
@@ -193,31 +194,35 @@ function Z.Retint(instant)
 	end
 	if tintTo then ns:Trace("zen: the weather turned again mid-fade") end
 	tintFrom, tintTo, tintT = { tint[1], tint[2], tint[3] }, { r, g, b }, 0
+	tinter = tinter or CreateFrame("Frame")
+	Z.tinter = tinter
+	tinter:SetScript("OnUpdate", FadeTick)
 end
 
--- while dimmed: the colour's fade, and the weather looked at again every Z.POLL (indoors has no event)
-local function TintTick(_, elapsed)
-	elapsed = tonumber(elapsed) or 0
+-- the colour's fade: every frame while it runs, then nothing (review: it ran every frame the whole time .zen dimmed
+-- the screen, to poll the weather once a second)
+FadeTick = function(self, elapsed)
 	if tintTo then
-		tintT = math.min(1, tintT + elapsed / Z.TINT_FADE)
+		tintT = math.min(1, tintT + (tonumber(elapsed) or 0) / Z.TINT_FADE)
 		local e = tintT * tintT * (3 - 2 * tintT)
 		SetTint(tintFrom[1] + (tintTo[1] - tintFrom[1]) * e, tintFrom[2] + (tintTo[2] - tintFrom[2]) * e,
 			tintFrom[3] + (tintTo[3] - tintFrom[3]) * e)
 		if tintT >= 1 then tintFrom, tintTo, tintT = nil, nil, nil end
 	end
-	sincePoll = sincePoll + elapsed
-	if sincePoll >= Z.POLL then
-		sincePoll = 0
-		Z.Retint(false)
-	end
+	if not tintTo then self:SetScript("OnUpdate", nil) end
 end
 
+--- While dimmed: the weather looked at again every Z.POLL (indoors has no event).
+function Z.Poll() if Z.active then Z.Retint(false) end end
+
 local function Tinting(on)
-	tinter = tinter or CreateFrame("Frame")
-	Z.tinter = tinter
-	sincePoll = 0
-	tinter:SetScript("OnUpdate", on and TintTick or nil)
-	if not on then tintFrom, tintTo, tintT = nil, nil, nil end
+	if poller then poller:Cancel(); poller = nil end
+	if on and C_Timer and C_Timer.NewTicker then poller = C_Timer.NewTicker(Z.POLL, Z.Poll) end
+	Z.poller = poller -- (tests)
+	if not on then
+		tintFrom, tintTo, tintT = nil, nil, nil
+		if tinter then tinter:SetScript("OnUpdate", nil) end
+	end
 end
 
 local function Keep(f)

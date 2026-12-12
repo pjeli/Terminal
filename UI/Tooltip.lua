@@ -27,10 +27,15 @@ local function Shopping(t, i)
 	local own = t.shoppingTooltips
 	return own and own[i] or _G[SHOPPING[i]]
 end
+-- (only one shown for Terminal's tooltip: the global pair is GameTooltip's too, the comparison it shows for gear
+-- hovered in your bags; hiding those hid it, and ran their OnHide from Terminal's code)
 local function HideComparisons(t)
 	for i = 1, 2 do
 		local s = Shopping(t, i)
-		if s and s.Hide then s:Hide() end
+		if s and s.Hide and s.GetOwner and s.IsShown and s:IsShown() then
+			local ok, owner = pcall(s.GetOwner, s)
+			if ok and not ns.Secret(owner) and owner == t then s:Hide() end
+		end
 	end
 end
 

@@ -380,11 +380,11 @@ do
 			d:SetPoint("CENTER", busy, "CENTER", math.cos(a) * 7, math.sin(a) * 7)
 			busy.dots[i] = d
 		end
-		-- what's still loading, on mouse-over: the game's tooltip, but while .zen fades the interface (GameTooltip with
-		-- it: nothing showed) a tooltip of Terminal's own, which .zen keeps up (Z.OWN)
+		-- what's still loading, on mouse-over: a tooltip of Terminal's own, which .zen keeps up (Z.OWN; GameTooltip faded
+		-- with the interface). Never the game's GameTooltip: whatever Terminal's code writes there is the game's tooltip
+		-- written from Terminal's code, for every addon hooking it (review)
 		local tip
 		local function Tip()
-			if not (ns.Zen and ns.Zen.active) then return GameTooltip end
 			if not tip then
 				tip = CreateFrame("GameTooltip", "TerminalBusyTip", UIParent, "GameTooltipTemplate")
 				tip:SetFrameStrata("TOOLTIP")
@@ -394,8 +394,8 @@ do
 		end
 		UI.BusyTip = Tip -- (the prompt's "in plain words" too)
 		busy:SetScript("OnUpdate", function(self, elapsed)
-			UI:SpinBusy(elapsed) -- (it draws the game's tooltip again when what's loading changed)
-			-- (Terminal's own, the pointer resting on it: drawn again too, UpdateBusy's new lines)
+			UI:SpinBusy(elapsed)
+			-- (its tooltip, the pointer resting on it: drawn again with UpdateBusy's new lines)
 			if tip and self.tip == tip and tip:IsShown() and self.tipLines ~= self.lines then self:GetScript("OnEnter")(self) end
 		end)
 		busy:SetScript("OnEnter", function(self)

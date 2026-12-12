@@ -322,3 +322,39 @@ do
 	UI:Hide(); T.FlushAll()
 	ns.db.easyMode = was; UI:EasyChanged()
 end
+
+io.write("[keys: F1 never says a key Terminal keeps still reaches the game]\n")
+do
+	-- (Ctrl+R is the history search's since 0.63.6, not passed on: the line of the game's own keys named it)
+	local ctrlR = 0
+	for _, line in ipairs(K.LINES) do
+		if type(line[1]) == "string" and line[1]:find("Ctrl+R", 1, true) then ctrlR = ctrlR + 1 end
+	end
+	check(ctrlR == 1, "Ctrl+R named once, as the history search: " .. ctrlR)
+end
+
+io.write("[keys: review: Esc on a menu the mouse opened closes the menu alone]\n")
+do
+	local was = ns.db.easyMode
+	ns.db.easyMode = false; UI:EasyChanged()
+	UI:Open("hearth"); T.FlushAll()
+	check(#UI.Results() > 0, "(results)")
+	UI:ShowRowMenu(1) -- (as a right-click opens it)
+	check(UI:MenuShown(), "(the row menu up)")
+	key("ESCAPE"); T.FlushAll()
+	check(not UI:MenuShown() and UI:IsShown() and query() == "hearth", "Esc: the row menu closed, the terminal and its line kept: "
+		.. tostring(UI:MenuShown()) .. " " .. tostring(UI:IsShown()))
+	UI:Hide(); T.FlushAll()
+	-- the bar's menu, clicked open (Simple mode)
+	local B = ns.Bar
+	ns.db.easyMode = true; UI:EasyChanged()
+	UI:Open("hearth"); T.FlushAll()
+	local button = B.strip and B.strip.buttons and B.strip.buttons[2]
+	if button then B.ShowMenu("sort", button) end
+	check(button and B.menu and B.menu:IsShown(), "(the bar's menu up)")
+	key("ESCAPE"); T.FlushAll()
+	check(not (B.menu and B.menu:IsShown()) and UI:IsShown() and query() == "hearth", "Esc: the bar's menu closed, the terminal kept")
+	UI:Hide(); T.FlushAll()
+	B.Reset()
+	ns.db.easyMode = was; UI:EasyChanged()
+end

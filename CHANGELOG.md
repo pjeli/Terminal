@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.16 (in testing)
+
+**Review fixes: core and the terminal's window**
+- A `!t` answer no longer clears the open terminal's `bonus:` search state (it stopped refreshing as tooltips came in).
+- Privacy: other players' names no longer reach `.report` or `.debug log` (thanks, macro lines, slash rows); `.debug log`
+  scrubs names like `.report`.
+- Esc on a right-clicked menu closes only the menu; an Alt+clicked chat link or the fuzzy/Advanced-once keys give the
+  terminal its focus back; the footer offers Shift+Right only where it works, and says plain words in Simple mode.
+- Terminal no longer hides the game's item-comparison tooltips, and its spinner and "In plain words" tips use its own
+  tooltip, never the game's.
+- `.zen` and the resting-pointer watch no longer run every frame; F1 no longer says Ctrl+R reaches the game.
+
 ## 1.12.15 (in testing)
 
 **Review fixes: the search engine and its explanations**

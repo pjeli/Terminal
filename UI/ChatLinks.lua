@@ -50,6 +50,8 @@ function CL.OnRef(link, text, button)
 		if before ~= "" and not before:find("%s$") then before = before .. " " end
 		if after ~= "" and not after:find("^%s") then after = " " .. after end
 		UI:SetQuery(before .. name .. after, #before + #name)
+		-- (the click on the chat frame took it out of focus, GLOBAL_MOUSE_DOWN: the keys back, the caret after the name)
+		if UI.blurred then UI:Focus() end
 	else
 		UI:Open(name)
 	end

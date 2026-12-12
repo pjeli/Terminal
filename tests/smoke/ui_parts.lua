@@ -694,3 +694,19 @@ do
 	for _, r in ipairs(UI.rows) do r.GetLeft, r.GetBottom, r.GetEffectiveScale = nil, nil, nil end
 	ns.db.easyMode = wasEasy; UI:EasyChanged()
 end
+
+io.write("[ui parts: review: the game's own comparison tooltips left alone]\n")
+do
+	-- (the global pair is GameTooltip's too, for gear hovered in your bags: a redraw of Terminal's tooltip hid it)
+	local was = { _G.ShoppingTooltip1, _G.ShoppingTooltip2 }
+	local theirs, ours = T.Obj("GameTooltip"), T.Obj("GameTooltip")
+	theirs.GetOwner = function() return _G.GameTooltip end
+	ours.GetOwner = function() return _G.TerminalTooltip end
+	theirs:Show(); ours:Show()
+	_G.ShoppingTooltip1, _G.ShoppingTooltip2 = theirs, ours
+	UI:Open("hearthstone"); T.FlushAll()
+	check(theirs:IsShown(), "the game's comparison for a bag item: still up")
+	check(not ours:IsShown(), "one shown for Terminal's tooltip: hidden")
+	UI:Hide(); T.FlushAll()
+	_G.ShoppingTooltip1, _G.ShoppingTooltip2 = was[1], was[2]
+end

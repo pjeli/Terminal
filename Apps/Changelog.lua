@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.12.15", when = "in testing",
+		v = "1.12.16", when = "in testing",
 		items = {
 			"Gear that makes your attacks dodged or parried less often, or raises a weapon skill: \"dodged or parried\", \"dagger skill\", \"weapon skill\" (stat:expertise, stat:daggerskill, stat:weaponskill), read from the items' own tooltips.",
 			"Gear with a proc (\"chance on hit\", \"when struck\": is:proc), with a Use: effect (is:onuse) or that makes you move faster (\"run speed\": is:speed), read from the same tooltips: \"trinkets with a proc\", \"boots that increase run speed\".",
@@ -23,7 +23,7 @@ CL.LOG = {
 			"Pick which addon answers first where two can (.sources): BiS lists, AH prices, upgrades, item sets and Library Books; \".sources bis atlasloot\", \".sources prices auctionator\", \".sources upgrades oneforall\", \".sources reset\".",
 			"With OneForAll: a boat's, zeppelin's, airship's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport): OneForAll's own times.",
 			"Fixed: @guild lists your guild again (it stopped with \"couldn't read the list\" since the game began keeping the guild's member roster from addons); @loot no longer lists AtlasLoot's BiS lists as places items drop.",
-			"Fixed after a review: gear words, tooltip reading, tabards, faster @loot searches; what judges upgrades, BiS lists' source and slots; explanations and Why, the overview, faster typing",
+			"Fixed after a review: gear words, tooltip reading, tabards, faster @loot searches; what judges upgrades, BiS lists' source and slots; explanations and Why, the overview, faster typing; menus, focus and tooltips, privacy in .report and .debug log",
 		},
 	},
 	{

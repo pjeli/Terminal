@@ -72,11 +72,12 @@ do
 	UI:Open(""); T.FlushAll()
 	UI:SetQuery("@npc is:innkeeper sort:distance"); T.FlushAll()
 	local shown = {}
-	local realTip = _G.GameTooltip
-	_G.GameTooltip = T.Obj("GameTooltip")
-	_G.GameTooltip.AddLine = function(_, l) shown[#shown + 1] = l end
+	-- (Terminal's own tooltip, never the game's GameTooltip: review)
+	local tip = UI.BusyTip()
+	local addLine = tip.AddLine
+	tip.AddLine = function(_, l) shown[#shown + 1] = l end
 	UI.hit.scripts.OnEnter(UI.hit)
-	check(shown[1] == "Innkeepers, nearest first" and _G.GameTooltip.text == ns.L["In plain words"], "hovered: said in plain words: " .. tostring(shown[1]))
+	check(shown[1] == "Innkeepers, nearest first" and tip.text == ns.L["In plain words"], "hovered: said in plain words: " .. tostring(shown[1]))
 	UI.hit.scripts.OnLeave(UI.hit)
 	shown = {}
 	UI:SetQuery("hogger"); T.FlushAll()
@@ -89,6 +90,6 @@ do
 	UI:SetQuery("@npc is:innkeeper sort:distance"); T.FlushAll()
 	check(shown[1] == "Innkeepers, nearest first", "typed on with the pointer on it: said again: " .. tostring(shown[1]))
 	UI.hit.scripts.OnLeave(UI.hit)
-	_G.GameTooltip = realTip
+	tip.AddLine = addLine
 	UI:Hide(); T.FlushAll()
 end

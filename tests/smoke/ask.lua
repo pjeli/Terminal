@@ -476,3 +476,17 @@ do
 	net.run(5)
 	check(#net.said == 1 and net.said[1].chat == "INSTANCE_CHAT", "a dungeon's instance chat: answered")
 end
+
+io.write("[ask: an !t answer's search leaves the terminal's bonus search waiting on tooltips as it was]\n")
+do
+	local F, BN = ns.Filters, ns.Bonus
+	local wantedWas, loadingWas = BN.wantedText, F.bonusLoading
+	BN.wantedText, F.bonusLoading = "@loot bonus:troll", true
+	A.Rows("zzqq nothing", { name = "Bob" })
+	check(BN.wantedText == "@loot bonus:troll", "the open bonus search still refreshed as tooltips load: " .. tostring(BN.wantedText))
+	check(F.bonusLoading == true, "its loading note kept: " .. tostring(F.bonusLoading))
+	BN.wantedText, F.bonusLoading = nil, nil
+	A.Rows("@loot bonus:troll", { name = "Bob" })
+	check(BN.wantedText == nil, "the asker's bonus search isn't taken for the terminal's: " .. tostring(BN.wantedText))
+	BN.wantedText, F.bonusLoading = wantedWas, loadingWas
+end

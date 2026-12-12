@@ -39,11 +39,17 @@ do -- (1.10.13, a CurseForge report) the list drawn under a resting pointer does
 		r3.scripts.OnEnter(r3) -- (the game: the pointer entered row 3, the rows having come in under it)
 		check(UI.Selected() == 1, "the rows came in under a resting pointer: the first stays selected, Enter picks it")
 		check(UI.pointerWatch:IsShown(), "waiting for the pointer to move")
-		UI.pointerWatch.scripts.OnUpdate(UI.pointerWatch, 0.01)
+		UI.pointerWatch.scripts.OnUpdate(UI.pointerWatch, UI.POINTER_POLL)
 		check(UI.Selected() == 1 and UI.pointerWatch:IsShown(), "still resting: still the first")
 		px = px + 3
+		-- (review) read a few times a second, not every frame: a resting pointer kept it reading the whole session
+		local reads, get = 0, _G.GetCursorPosition
+		_G.GetCursorPosition = function() reads = reads + 1 return get() end
 		UI.pointerWatch.scripts.OnUpdate(UI.pointerWatch, 0.01)
-		check(UI.Selected() == 3 and not UI.pointerWatch:IsShown(), "the pointer moved: the row it's on is picked")
+		check(reads == 0 and UI.Selected() == 1, "a frame later: the pointer not read yet")
+		UI.pointerWatch.scripts.OnUpdate(UI.pointerWatch, UI.POINTER_POLL)
+		_G.GetCursorPosition = get
+		check(reads == 1 and UI.Selected() == 3 and not UI.pointerWatch:IsShown(), "the pointer moved: the row it's on is picked")
 		over[3], over[2] = nil, true
 		py = py + 14
 		local r2 = UI.rows[2]
@@ -736,4 +742,16 @@ do -- (1.4.17, the release review) a list a search built before the warm-up came
 	ns:AliasesChanged()
 	W.queue, W.done, W.seen, W.tries, ns.background = was.queue, was.done, was.seen, was.tries, was.bg
 	T.FlushAll()
+end
+
+io.write("[core: review: the chat box's macro is one line; a command named with an accented capital found]\n")
+do
+	-- (a line break split the macro: what followed it was sent as a /say line)
+	local m = ns.ChatBoxMacro("first\nsecond\r\nthird")
+	check(m and not m:find("[\r\n]") and m:find("first second third", 1, true), "a line break in the text: one /run line: " .. tostring(m))
+	-- (RegisterCommand folded names with :lower(), ASCII only; FindCommand with ns.Lower: "Été" was never found)
+	ns:RegisterCommand("Ét\195\169zzq", { desc = "test", run = function() return {} end })
+	check(ns:FindCommand("\195\137T\195\137ZZQ") ~= nil and ns:FindCommand("\195\169t\195\169zzq") ~= nil, "found by any case")
+	ns:UnregisterCommand("\195\137t\195\169zzq")
+	check(ns:FindCommand("\195\169t\195\169zzq") == nil and ns.commands["\195\169t\195\169zzq"] == nil, "and dropped again")
 end

@@ -92,7 +92,9 @@ end
 --- Blizzard Lua, and Terminal's code running it would taint what it writes (see CLAUDE.md, delayed taint).
 function ns.ChatBoxMacro(text)
 	if type(text) ~= "string" or text == "" then return nil end
-	local lit = text:gsub("\\", "\\\\"):gsub("\"", "\\\""):gsub("|", "\\124")
+	-- (a line break would end the /run line there, and the game send what follows as a /say line: a space instead,
+	-- the chat box is one line anyway)
+	local lit = text:gsub("[\r\n]+", " "):gsub("\\", "\\\\"):gsub("\"", "\\\""):gsub("|", "\\124")
 	-- (into what's being typed when the box is open, as ns.LinkInChat does; else the box opened with it)
 	local run = "/run C_Timer.After(.1,function() local t=\"" .. lit .. "\" if not ChatEdit_InsertLink(t) then ChatFrame_OpenChat(t) end end)"
 	local max = ns.Secure and ns.Secure.MACRO_MAX or 255
@@ -389,8 +391,12 @@ end
 -- })                                                                -- keep the terminal open
 ----------------------------------------------------------------------
 
+-- (names folded as FindCommand folds them, ns.Lower: :lower() is ASCII only, and a name with an accented capital was
+-- never found; Locale.lua loads after this file, so ASCII until it has)
+local function CommandKey(name) return ns.Lower and ns.Lower(name) or name:lower() end
+
 function ns:RegisterCommand(name, def)
-	name = name:lower()
+	name = CommandKey(name)
 	def.name = name
 	def.aliases = def.aliases or {}
 	if not self.commands[name] then
@@ -404,7 +410,7 @@ end
 
 --- A command gone (the player's own aliases, Aliases.lua): its rows made again.
 function ns:UnregisterCommand(name)
-	name = name:lower()
+	name = CommandKey(name)
 	if not self.commands[name] then return end
 	self.commands[name] = nil
 	for i = #self.commandOrder, 1, -1 do

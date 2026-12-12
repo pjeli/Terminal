@@ -5230,9 +5230,13 @@ do
 	local shownTip = {}
 	local realTip = _G.GameTooltip
 	_G.GameTooltip = Obj("GameTooltip")
-	_G.GameTooltip.AddLine = function(_, l) shownTip[#shownTip + 1] = l end
+	local busyTip = UI.BusyTip() -- (Terminal's own: never the game's GameTooltip, review)
+	local addLine = busyTip.AddLine
+	busyTip.AddLine = function(_, l) shownTip[#shownTip + 1] = l end
 	B.scripts.OnEnter(B)
+	busyTip.AddLine = addLine
 	check(shownTip[1] and shownTip[1]:find("Syndicator", 1, true), "mouse-over lists it")
+	B.scripts.OnLeave(B)
 	B.scripts.OnUpdate(B, 0.25)
 	local alphas = {}
 	for i, d in ipairs(B.dots) do alphas[i] = d.alpha end
