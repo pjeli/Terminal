@@ -3874,4 +3874,12 @@ L["with a proc (chance on hit, when struck)"] = "有触发效果的（击中时�
 L["with a weapon skill bonus"] = "有武器技能加成的"
 L["with less chance to be dodged or parried"] = "降低被躲闪或招架几率的"
 L["your talents"] = "你的天赋"
+L["%s is unavailable."] = "%s 不可用。"
+L[".weights <tree> picks one (.weights %s); .weights all goes back to OneForAll's gear value."] = ".weights <tree> 选择一个（.weights %s）；.weights all 改回 OneForAll 的装备评分。"
+L["Indexing Questie's objects"] = "正在索引 Questie 的物体"
+L["a string or the output grew too big"] = "字符串或输出过大"
+L["didn't pass %s"] = "未通过 %s"
+L["its initials"] = "其首字母"
+L["not used: OneForAll's gear value judges is:upgrade first (.sources upgrades pawn puts Pawn's scales first)"] = "未使用：OneForAll 的装备评分优先判断 is:upgrade（.sources upgrades pawn 让 Pawn 的权重优先）"
+L["short for %s"] = "%s 的简写"
 --@end-do-not-package@

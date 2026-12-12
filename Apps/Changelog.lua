@@ -14,16 +14,13 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.12.20", when = "in testing",
+		v = "1.13.0", when = "released December 2026",
 		items = {
-			"Gear that makes your attacks dodged or parried less often, or raises a weapon skill: \"dodged or parried\", \"dagger skill\", \"weapon skill\" (stat:expertise, stat:daggerskill, stat:weaponskill), read from the items' own tooltips.",
-			"Gear with a proc (\"chance on hit\", \"when struck\": is:proc), with a Use: effect (is:onuse) or that makes you move faster (\"run speed\": is:speed), read from the same tooltips: \"trinkets with a proc\", \"boots that increase run speed\".",
-			"Gear that improves a spell or ability: \"helm that improves renew\", \"gear that improves my spells\" (affects:renew, affects:shadow, affects:mine), from its Equip:, set and Use: lines.",
-			"Pre-raid BiS lists (@bis), OneForAll's, else AtlasLoot's (its BestInSlot lists): \"my bis\", \"bis i'm missing\", \"bis trinkets\", \"bis for fire mage\"; the picks listed first, then the first alternatives, then the second...; each item says its slot, whether it's the pick or an alternative, where it drops and whether you have it. Your spec is the one picked in .weights, else your talents'; is:bis keeps any list's items on yours (\"@loot is:bis\").",
-			"Pick which addon answers first where two can (.sources): BiS lists, AH prices, upgrades, item sets and Library Books; \".sources bis atlasloot\", \".sources prices auctionator\", \".sources upgrades oneforall\", \".sources reset\".",
-			"With OneForAll: a boat's, zeppelin's, airship's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport): OneForAll's own times.",
-			"Fixed: @guild lists your guild again (it stopped with \"couldn't read the list\" since the game began keeping the guild's member roster from addons); @loot no longer lists AtlasLoot's BiS lists as places items drop.",
-			"Fixed after a review: gear words, tooltip reading, tabards, faster @loot searches; what judges upgrades, BiS lists' source and slots; explanations and Why, the overview, faster typing; menus, focus and tooltips, privacy in .report and .debug log; big .share snapshots arrive, awk can't freeze the game; questions with apostrophes, quest givers, NPC drops after login; What's Training rows, mailboxes on other languages, Attune's percent; lockboxes, bag addons, quest tracking, percentage costs",
+			"Pre-raid BiS lists (@bis), OneForAll's, else AtlasLoot's: \"my bis\", \"bis i'm missing\", \"bis trinkets\", \"bis for fire mage\"; the picks first, then the alternatives; each item says its slot, where it drops and whether you have it. Your spec is the one picked in .weights, else your talents'; is:bis keeps any list's items on yours (\"@loot is:bis\").",
+			"Gear by what it does, read from its tooltip: \"dodged or parried\" and weapon skills (stat:expertise, stat:daggerskill), procs (is:proc), Use: effects (is:onuse), run speed (is:speed), and the spell it improves: \"helm that improves renew\", \"gear that improves my spells\" (affects:renew, affects:mine).",
+			"Pick which addon answers first where two can (.sources): BiS lists, AH prices, upgrades, item sets and Library Books; \".sources bis atlasloot\", \".sources prices auctionator\", \".sources reset\".",
+			"With OneForAll: a boat's, zeppelin's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport).",
+			"Fixed: @guild lists your guild again; @loot no longer lists AtlasLoot's BiS lists as drops; and the fixes of a review of the whole addon: upgrades, questions with apostrophes, lockboxes, quest tracking, What's Training, mailboxes on other languages, Attune's percent, big .share snapshots, privacy in .report, faster @loot searches.",
 		},
 	},
 	{

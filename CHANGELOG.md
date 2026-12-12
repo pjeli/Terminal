@@ -1,262 +1,90 @@
 # Changelog
 
-## 1.12.20 (in testing)
+## 1.13.0
 
-**Review fixes: lists**
-- Enter on a lockbox you don't carry shows where it comes from again (the terminal closed instead).
-- With a bag addon that replaces only "toggle bags", Terminal no longer calls the game's own bag opener (taint); it
-  asks you to open your bags.
-- The "Achievements" panel row no longer closes the Legacy window's Challenges page it should point at.
-- Shift+Enter "track" on a quest puts it on the quest tracker.
-- Spells that cost a percentage of your mana are no longer "free" (`cost:free`, `cost:mana`).
-- `@book` and `@enchant` have colours of their own.
-- Weapon and language skill points no longer rebuild your recipe lists; a failed profession read no longer loses
-  the next one; another class's talents stop asking after three tries; repair costs keep two generations.
-- Class spells' rows say "Lv 30" like other rows.
+Terminal 1.13: pre-raid BiS lists from OneForAll or AtlasLoot; gear searched by its effects (procs, Use: effects, run
+speed, the spell it improves, weapon skills, "dodged or parried"); `.sources`, which addon answers first where two
+can; with OneForAll, when the boats and zeppelins leave. With the fixes of a whole-addon bug, quality, consistency and
+speed pass.
 
-## 1.12.19 (in testing)
+**Pre-raid BiS lists** (`@bis`; the player: "check against AtlasLoot and OFA and see if you can find their BiS lists",
+then "Atlasloot now has BiS lists; use it as a fallback if OFA is not installed")
+- OneForAll's lists (6.10 or later, its public API: wowtbc.gg's pre-raid lists for WoW Forever), else AtlasLoot's
+  BestInSlot lists (its AtlasLootClassic_BiS module, the latest phase it has), read while installed, never copied.
+- `@bis` lists your class's specs, a row per item: its spec, slot, "BiS" or "alternative N", where it drops
+  (`@loot`'s boss and instance, or OneForAll's planner) and "worn" or "yours". Every slot's pick first, then every
+  first alternative, then the second... (the player: "bis > alt1 > alt2"). Enter links it in chat; `is:done` /
+  `is:todo`: whether you have it.
+- Your spec: the tree picked in `.weights` (bear is Feral Tank, cat Feral DPS), else your talents'. `is:bis` keeps the
+  items on your spec's list on any list (`@loot is:bis`); `spec:fury` another spec; `slot:trinket`, `slot:boots`,
+  `slot:2h` on its rows.
+- Questions: "my bis", "bis for my spec", "bis i'm missing", "bis trinkets", "best in slot rings", and another class's
+  lists, "bis for fire mage".
+- The tooltip, the footer and `.integrations` say whose lists they are. AtlasLoot's are read when first asked, out of
+  combat (in combat `@bis` says it loads after, and is made again then).
 
-**Review fixes: integrations**
-- What's Training: Enter on an `@training` row points at its row again (the addon moved its rows to a page of their
-  own) and switches from its professions view.
-- `@mailbox`, `@forge`, `@anvil`, `@moonwell` work on non-English clients (QuestieDB's untranslated names); the object
-  index is read a slice at a time and rebuilt per language.
-- `@attune`: steps your race can't do and Attune's own "follow" steps no longer count, so the percent matches Attune.
-- `@loot`: one AtlasLoot module that can't be read no longer leaves "indexing" for the whole session; the saved index
-  is per client language; the item-name listener runs only while names are awaited.
-- `.integrations` no longer says "indexing NPCs" after Questie's NPCs failed; `@book`, `@itemset`, `@bis` and
-  `@enchant` say in chat when they couldn't start.
-- English NPC names are looked up from one map instead of a walk per name (non-English clients).
+**Gear by what it does** (the player: "searching for 'reduces chance to be dodged and parried' style gear, and also for
+gear that gives weapon skill bonuses", then "build for all of those")
+- Read from each item's own tooltip with `bonus:` (the same background reading of `@loot`, kept between sessions, read
+  again for a new client build), English wording only:
+  - `stat:expertise` ("Reduces the chance for your attacks to be dodged or parried by 2%", with a number the percent);
+    `stat:weaponskill`, `stat:daggerskill`, `stat:swordskill`... (with a number the points). Set bonuses count.
+  - `is:proc` (chance on hit, when struck), `is:onuse` (a Use: effect; a potion's doesn't count), `is:speed` (run,
+    mount or swim speed; not attack speed, nor a proc that slows a foe).
+  - `affects:renew`: gear whose Equip:, set or Use: line names that spell, ability or school ("Increases the duration
+    of your Renew spell"); `affects:mine` one of your spells, `affects:any` any.
+- Simple mode: "dodged or parried", "dagger skill", "trinkets with a proc", "boots that increase run speed", "helm with
+  a use effect", "helm that improves renew", "improves the duration of renew", "gear that improves my spells".
+- The game already reports an Equip line's crit, hit and attack power as stats: `stat:crit` and the rest find them.
 
-## 1.12.18 (in testing)
-
-**Review fixes: questions and chains**
-- "Quests near me" names each quest's giver again; "turn ins near me" points at your side's NPC; a boss given as
-  "60-62" says so.
-- Names with an apostrophe work in questions: "what level is zul'farrak", "onyxia's lair bosses", "how many elixir of
-  giant's strength do i have", "npcid mor'ladim".
-- "What's new" is no longer the training list; "my chains" searches for chains again (quest chains need a quest word).
-- "What does hogger drop" right after login waits for Questie's NPC items instead of showing nothing; "dungeon loot"
-  no longer reads every loot row on a keystroke; "bigger bags" keeps the loot list's bags.
-- The "quest items you no longer need" tip counts only ordinary bags as room (not quivers, soul or herb bags).
-- Every question in the registry has examples; "what are my bags worth" goes to the auction value with TSM or
-  Auctionator.
-
-## 1.12.17 (in testing)
-
-**Review fixes: Terminal_Share and Terminal_Extras**
-- `.share`: a big snapshot (alts and banks, more pieces than arrive in 30 seconds) now arrives; before, it was thrown
-  away and sent again forever. A friend's location on a map the game doesn't know is ignored.
-- `.share` no longer rebuilds your alts' list inside a bag event after it was freed for being unused.
-- `.share off` and `.share leave` let an invite you accepted run out and say so.
-- The console's `share settings` lists the settings instead of closing the console; `awk` can no longer freeze the
-  game with nested loops or a string that keeps doubling.
-- Friends' dots on the map are worked out again only for those who moved.
-
-## 1.12.16 (in testing)
-
-**Review fixes: core and the terminal's window**
-- A `!t` answer no longer clears the open terminal's `bonus:` search state (it stopped refreshing as tooltips came in).
-- Privacy: other players' names no longer reach `.report` or `.debug log` (thanks, macro lines, slash rows); `.debug log`
-  scrubs names like `.report`.
-- Esc on a right-clicked menu closes only the menu; an Alt+clicked chat link or the fuzzy/Advanced-once keys give the
-  terminal its focus back; the footer offers Shift+Right only where it works, and says plain words in Simple mode.
-- Terminal no longer hides the game's item-comparison tooltips, and its spinner and "In plain words" tips use its own
-  tooltip, never the game's.
-- `.zen` and the resting-pointer watch no longer run every frame; F1 no longer says Ctrl+R reaches the game.
-
-## 1.12.15 (in testing)
-
-**Review fixes: the search engine and its explanations**
-- Simple mode's overview no longer lists an item set, book or crate only because its text has the word; Advanced
-  already didn't.
-- Why tests each filter on the row ("didn't pass epic" for a relaxed match), says "its initials" or "short for ..."
-  instead of "a close spelling", and shows only plain words in Simple mode.
-- Explanations read negated and `&` pieces: `-q:poor|type:sword` is "not poor or sword"; "rare sword or rare axe" is
-  "rare and sword or rare and axe".
-- Faster typing: favourites read once per search, the second reading keeps its own narrowing, and "nothing has that"
-  looks only at the lists the search covered, a slice at a time.
-
-## 1.12.14 (in testing)
-
-**Review fixes: `.sources`, upgrades and `@bis`**
-- `is:upgrade`: a two-hander is no longer an "upgrade" over a weapon whose stats the game hadn't sent yet (item levels
-  decide then).
-- `.weights`, `.integrations` and the completions say what really judges `is:upgrade` (Pawn's scales, OneForAll's
-  gear value or your talents), following `.sources upgrades`; `.integrations` words Auctionator's line by
-  `.sources prices`, and `@auction` refreshes when that order changes.
-- `@bis`: the source is the first one (in `.sources` order) with lists for your class, so OneForAll without your
-  class's lists falls back to AtlasLoot's; built in combat, it is made again after combat; `slot:boots`, `slot:2h`,
-  `slot:1h` work on its rows; no longer walks the whole `@loot` list on every rebuild.
-- "<faction> recipes" and "<faction> gear" include AtlasLoot's reward rows; "what can i tame at my level" keeps the
-  level in its Advanced line.
-
-## 1.12.13 (in testing)
-
-**Review fixes: gear words and tooltip reading**
-- A new client build now reads item tooltips again (the build number was never part of the saved key).
-- Simple mode: "improves the duration of renew" finds Renew's gear; "enhance shaman trinkets", "improve cooking",
-  "boost reputation" are no longer read as spells. "dodge or parry" no longer means expertise (the opposite of a
-  tank's avoidance). "ranged weapons with a proc" keeps "ranged".
-- `is:proc` no longer counts "chance to resist/dodge/hit"; `is:speed` reads a second speed on a line and "speed of
-  your mount". A Use: line's "(2 Min Cooldown)" is no longer read as a spell (`affects:`); kept tooltips are read again.
-- `is:use` means usable again (1.12.9 had changed it to a Use: effect; that is `is:onuse`).
-- Tabards are gear (`@gear`, "equip").
-- Faster repeat searches over `@loot`: the item caches hold 20,000 items (they were too small for AtlasLoot's ~7,000
-  and never warmed up).
-
-## 1.12.12 (in testing)
-
-**Which addon answers first** (the player: "allow users to specify which sources they prefer for priority in
-Terminal; can be a dot setting")
-- `.sources`: where two addons can give the same thing, which one Terminal asks first. `.sources` alone lists each,
-  its order and which one answers now (one not installed is passed over, the next one answering).
-  - `bis` (`@bis`): OneForAll, AtlasLoot.
-  - `prices` (AH prices): TSM, Auctionator; the other first, an item it has no price for is still asked of the next.
-  - `upgrades` (`is:upgrade` with nothing picked in `.weights`): Pawn's scales, OneForAll's gear value.
-  - `itemsets` (`@itemset`): OneForAll, AtlasLoot (AtlasLoot's once its loot list is read).
-  - `books` (`@book`): OneForAll, QuestieDB (QuestieDB's once its quests are read).
-- `.sources bis atlasloot` puts one first, `.sources bis reset` goes back to the usual order, `.sources reset` resets
-  all of them. Kept in the settings, for every character.
-
-## 1.12.11 (in testing)
-
-**BiS lists from AtlasLoot** (the player: "Atlasloot now has BiS lists; use it as a fallback if OFA is not installed")
-- `@bis` without OneForAll: AtlasLoot's BestInSlot lists (its AtlasLootClassic_BiS module), read through AtlasLoot's
-  own item database as `@loot` reads its other modules. Each spec's list, the latest phase AtlasLoot has; an item's
-  place in its slot's list is its rank (the BiS pick, then alternative 1, 2...), as AtlasLoot's own BiS tooltip ranks
-  them. Read when first asked, out of combat (in combat `@bis` says it loads after).
-- Everything else as with OneForAll's lists: your spec from `.weights` or your talents, `is:bis`, `spec:`, `slot:`,
-  `is:todo`, the questions ("my bis", "bis for fire mage"). With both installed, OneForAll's lists are used.
-- The tooltip, the footer and `.integrations` ("BiS lists: 25 from AtlasLoot") say whose lists they are.
-- Fixed: `@loot` no longer lists AtlasLoot's BiS lists as places items drop ("Warrior Tank BiS (Phase 0), Head"); AtlasLoot's
-  own source tooltips leave that module out too.
-
-## 1.12.10 (in testing)
-
-**Gear that improves a spell** (the player: "build for all of those")
-- `affects:renew`: gear whose Equip:, set or Use: line names that spell, ability or school ("Increases the duration of
-  your Renew spell by 3 sec.", "Increases damage done by Shadow spells", "while in Bear, Cat, or Travel Form").
-  `affects:shadow_bolt` finds Shadow spells' gear too, `affects:shock` the Shock spells'. `affects:mine`: one of your
-  spells (your spellbook's names); `affects:any`: any.
-- Read from each item's own tooltip with `bonus:`, `is:proc` and the rest, kept between sessions (what an older version
-  kept is read once more). A proc's line doesn't count ("Chance on hit: ... 50 Nature damage" doesn't improve Nature
-  spells), nor a stat's or resource's words ("Attack Power", "Mana").
-- Simple mode: "improves", "boosts", "empowers", "enhances" before a spell: "helm that improves renew", "boosts my
-  healing touch", "gear that improves my spells"; not a stat ("improves stamina", "improves my chance to hit").
-- English tooltip wording only, as for `bonus:`.
-
-## 1.12.9 (in testing)
-
-**Gear with procs, Use: effects and run speed** (the player: "build for all of those")
-- `is:proc`: gear with a chance on hit or when struck ("Chance on hit: ...", "When struck in combat has a 2% chance
-  of ...", "2% chance on hit to ...", "Your spells have a chance to ..."). `is:onuse`: gear with a "Use:" effect.
-  `is:speed`: gear that makes you move faster (run, mount or swim speed, always or on use or as a proc; not attack or
-  casting speed, nor a proc that slows a foe).
-- Read from each item's own tooltip with `bonus:` and `stat:expertise`: the same background reading of `@loot`, kept
-  between sessions (what an older version kept is read once more). A potion's Use: or an oil's chance isn't counted;
-  a potion that makes you faster is.
-- Simple mode: "proc", "chance on hit", "when struck", "on use", "use effect", "run speed", "movement speed", "mount
-  speed", "move faster": "trinkets with a proc", "boots that increase run speed".
-- English tooltip wording only, as for `bonus:`.
-
-## 1.12.8 (in testing)
-
-**`@bis` lists the picks first** (the player: "sort them in order by their alternatives rankings, bis > alt1 > alt2")
-- Each spec's rows: every slot's BiS pick first, then every first alternative, then the second, and so on; the slots
-  in the character window's order within each. The specs stay apart, one after another.
-
-## 1.12.7 (in testing)
-
-**Searching gear for "dodged or parried" and weapon skills** (the player: "searching for 'reduces chance to be dodged and
-parried' style gear, and also for gear that gives weapon skill bonuses")
-- WoW Forever's items give these as Equip and set lines, not item stats ("Reduces the chance for your attacks to be
-  dodged or parried by 2%.", "Increased Daggers +7."), so they're read from each item's own tooltip, with the area and
-  creature bonuses `bonus:` already reads: the same background reading of `@loot`, kept between sessions (what an
-  older version kept is read once more).
-- `stat:expertise` (with a number, the percent: `stat:expertise>=2`); `stat:weaponskill` any weapon skill;
-  `stat:daggerskill`, `stat:swordskill` (one- and two-handed), `stat:twohandswordskill`, `stat:axeskill`... with a
-  number, the points: `stat:daggerskill>=5`. Set bonuses count, as the tooltip shows them on each piece.
-- Simple mode: "dodged or parried", "dodge and parry", "expertise", "weapon skill", "dagger skill", "sword skill"...;
-  the words of a whole sentence ("helm that reduces the chance to be dodged or parried") aren't looked for in names.
-- English tooltip wording only, as for `bonus:`.
-
-## 1.12.6 (in testing)
-
-**BiS lists from OneForAll** (`@bis`; the player: "check against AtlasLoot and OFA and see if you can find their BiS
-lists", then "build it")
-- OneForAll (6.10 or later) shares its pre-raid BiS lists through its public API (wowtbc.gg's lists for WoW Forever: 9
-  classes, 30 specs). Terminal reads them there while it's installed, never copies them. AtlasLoot's BiS add-on
-  (AtlasBIStooltips) holds no items, so it isn't used.
-- `@bis` lists your class's specs, a row per item: its spec, its slot (the two rings and the two trinkets one slot
-  each: both picks first, then the alternatives once), "BiS" or "alternative N", where it comes from (`@loot`'s boss
-  and instance, or OneForAll's planner), and "worn" or "yours". Enter links it in chat; `is:done` / `is:todo`: whether
-  you have it.
-- Your spec: the tree picked in `.weights` (bear is Feral Tank, cat Feral DPS), else your talents'; neither: every spec
-  of your class. `is:bis` keeps the items on your spec's list, on `@bis` and on any item list (`@loot is:bis`);
-  `spec:fury` another of your specs; `slot:trinket` on `@bis` reads the list's own slot.
-- Questions: "my bis", "bis for my spec", "bis i'm missing", "bis trinkets", "best in slot rings", "bis for arms",
-  and another class's lists, "bis for fire mage", "bis for mages" (their own answer: `@bis` holds your class's).
-- A new file (Providers/Integrations/OneForAll/Bis.lua): restart the game, a /reload isn't enough.
-
-## 1.12.5 (in testing)
-
-**`@guild` lists the guild again** (the player's report: "Guild: couldn't read the list: ... bad argument #1 to 'ipairs'
-(table expected, got secret)")
-- The game now hands the guild's club roster (`C_Club.GetClubMembers`) to addons as a secret value, and walking it
-  stopped `@guild` from reading anything. A secret roster is no longer walked: the guild's professions come from the
-  older profession list instead (online members), and the members themselves from the guild roster as always.
-- Whatever the club roster hands back, an error inside it no longer costs the guild list; a member's yes/no values
-  (online, "this is you") read as no when secret instead of being tested.
-- New shared helpers `ns.Bool` and `ns.Readable` (Core/Util.lua). No new files: a /reload is enough.
-
-## 1.12.4 (in testing)
-
-**Terminal's page in OneForAll's window removed** (the player: "I don't think it works that well")
-- The "Terminal" page in OneForAll's plugins tab (1.12.2) is gone, and with it the terminal's docked mode: it opens
-  where you put it, as before. 1.12.3's use of OneForAll's public API (`@panel`'s tabs, its thanking option) stays.
-- A file removed: restart the game (a /reload isn't enough).
-
-## 1.12.3 (in testing)
-
-**OneForAll's public API first**
-- OneForAll now has a public API (`OneForAll_API`), the one part of it other addons are asked to rely on. Where it
-  covers what Terminal reads, Terminal asks it first: its window's tabs in `@panel` (which tabs there are, opened
-  through it; their names and order still from its own list when that's readable, else the tab's key), and its "Thank
-  players who buff you" option (`.set thankBuffs` leaves the thanking to OneForAll while that's on).
-- Everything else Terminal shows from OneForAll (Library Books, hunter pets, Waylaid Crates, Ley Lines, boats and
-  their times, gear value, reputation rewards, item sets, drop chances, bosses, enchants) isn't in its API yet: read
-  from its tables as before, each checked, and said in chat if it changes shape.
-- No new files: a /reload is enough.
-
-## 1.12.2 (in testing)
-
-**Terminal in OneForAll's window** (with OneForAll 6.10 or later; the player: "implement Terminal into here for better
-searching")
-- OneForAll's "3rd party plugins" tab (the jigsaw at the right of its tabs) has a page "Terminal". Opened, Terminal's
-  own search opens inside the page: as wide as the page, as many rows as fit, everything working as it does on its own
-  (Simple and Advanced mode, the bar, tabs, Enter, the row menu).
-- It closes as it always does (Enter on most rows, Esc); a click on the bar at the top of the page opens it again.
-  Closing OneForAll's window or picking another of its tabs closes it too. The next time it opens with its key, it's
-  back where you put it.
-- In combat it doesn't open by itself when the page shows (it takes the keyboard): a click on the bar opens it.
-- While it's in the page it can't be dragged, and `.zen` doesn't fade the interface.
-- Made through OneForAll's public API (`OneForAll_API.RegisterPanel`); `.integrations` says when the page is there.
-  Without OneForAll, or with one older than its plugins tab, nothing changes.
-- A new file: restart the game (a /reload isn't enough).
-
-## 1.12.1 (in testing)
+**Which addon answers first** (`.sources`; the player: "allow users to specify which sources they prefer for priority
+in Terminal; can be a dot setting")
+- Where two addons can give the same thing, `.sources` lists the order Terminal asks them in and which one answers now
+  (one not installed is passed over): `bis` (OneForAll, AtlasLoot), `prices` (TSM, Auctionator), `upgrades` (Pawn's
+  scales, OneForAll's gear value), `itemsets` (OneForAll, AtlasLoot), `books` (OneForAll, QuestieDB).
+- `.sources bis atlasloot` puts one first; `.sources bis reset`, `.sources reset` go back. Kept for every character;
+  `.weights`, `.integrations` and the tooltips say which one is answering.
 
 **When the boats and zeppelins leave** (with OneForAll; the player: "tied to having OneForAll")
-- A boat's, zeppelin's, airship's or the Deeprun Tram's row (`@transport`, "boat to auberdine", "nearest boat") says
-  when it leaves ("leaves in 1:23", while it's at the dock) or comes in ("arrives in 4:05"), first in its detail,
-  counting down every second while it shows; its tooltip says it too, and how many seconds off OneForAll says it can be.
-- "when does the next boat to auberdine leave", "zeppelin to orgrimmar times": the boat or zeppelin asked for, with its
-  time.
-- The times are OneForAll's own answer (its `TransportTime`, from the server's clock), asked while it's installed:
-  nothing of it copied. Without OneForAll, or with one older than its times, no times (and no `@transport`).
-  `.integrations` says when it has them.
-- No new files: a /reload is enough.
+- A boat's, zeppelin's, airship's or the Deeprun Tram's row (`@transport`, "boat to auberdine") says when it leaves
+  ("leaves in 1:23") or comes in ("arrives in 4:05"), counting down while it shows; "when does the next boat to
+  auberdine leave" asks it. The times are OneForAll's own answer, asked while it's installed.
+
+**OneForAll's public API first**
+- Where OneForAll's public API (`OneForAll_API`) covers what Terminal reads, Terminal asks it first: its window's tabs
+  in `@panel`, its "Thank players who buff you" option (`.set thankBuffs` leaves thanking to it), the BiS lists.
+- A "Terminal" page in OneForAll's window was tried and removed (the player: "I don't think it works that well").
+
+**Fixed**
+- `@guild` lists your guild again (the game began handing addons the guild's member roster as a secret value).
+- `@loot` no longer lists AtlasLoot's BiS lists as places items drop.
+- From the review of the whole addon:
+  - Gear and upgrades: a two-hander was an "upgrade" over a weapon whose stats the game hadn't sent; tabards are gear;
+    `is:use` means usable again (`is:onuse` is a Use: effect); "chance to resist/dodge/hit" isn't a proc; "dodge or
+    parry" no longer means expertise; "ranged weapons with a proc" keeps "ranged"; "(2 Min Cooldown)" isn't a spell.
+  - Questions: names with an apostrophe work ("what level is zul'farrak", "onyxia's lair bosses"); "quests near me"
+    names the giver; "turn ins near me" points at your side's NPC; "what's new" is no longer the training list; "my
+    chains" searches again; "what does hogger drop" right after login waits for Questie instead of showing nothing.
+  - Lists: Enter on a lockbox you don't carry shows its sources (the terminal closed); Shift+Enter "track" puts a quest
+    on the tracker; percentage-cost spells aren't "free"; the "Achievements" panel row no longer closes Challenges;
+    `@book` and `@enchant` have colours of their own; class spells say "Lv 30".
+  - Integrations: What's Training's row is pointed at again (its rows moved to a page); `@mailbox`, `@forge`, `@anvil`
+    work on other languages; `@attune`'s percent matches Attune (race-blocked and "follow" steps); one bad AtlasLoot
+    module no longer leaves "indexing" all session; the saved loot index is per client language.
+  - The terminal: Esc on a right-clicked menu closes only the menu; Alt+clicking a chat link gives the terminal its
+    focus back; it no longer hides the game's item-comparison tooltips, and its spinner uses its own tooltip; a `!t`
+    answer no longer stops the open `bonus:` search refreshing; Simple mode's footer and Why say plain words; Why says
+    "didn't pass" and "its initials"; explanations read negated and `&` pieces.
+  - Privacy: other players' names no longer reach `.report` or `.debug log`.
+  - `.share`: a big snapshot (alts and banks) now arrives (it was sent again forever); an invite you accepted runs out
+    after `.share off`; your alts' list isn't rebuilt inside a bag event. The console's `share settings` lists them;
+    `awk` can't freeze the game.
+  - Taint: with a bag addon that replaces only "toggle bags", Terminal no longer calls the game's bag opener.
+  - Speed: repeat searches over `@loot` no longer ask the game for every item again (the item caches were too small);
+    weapon skill points no longer rebuild your recipes; "dungeon loot" doesn't read every loot row on a keystroke;
+    `.zen` and the pointer watch no longer run every frame.
+- Translations: German, French, Spanish, Russian and Chinese for every new text.
+- A new file (Bis.lua) and one removed since 1.12.0: restart the game after updating (a /reload isn't enough).
 
 ## 1.12.0
 

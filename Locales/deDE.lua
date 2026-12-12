@@ -3874,4 +3874,12 @@ L["with a proc (chance on hit, when struck)"] = "mit Proc (Trefferchance, wenn g
 L["with a weapon skill bonus"] = "mit Waffenfertigkeitsbonus"
 L["with less chance to be dodged or parried"] = "mit geringerer Chance, dass ausgewichen oder pariert wird"
 L["your talents"] = "deine Talente"
+L["%s is unavailable."] = "%s ist nicht verfügbar."
+L[".weights <tree> picks one (.weights %s); .weights all goes back to OneForAll's gear value."] = ".weights <tree> wählt einen (.weights %s); .weights all kehrt zu OneForAlls Ausrüstungswert zurück."
+L["Indexing Questie's objects"] = "Questies Objekte werden indiziert"
+L["a string or the output grew too big"] = "eine Zeichenkette oder die Ausgabe wurde zu groß"
+L["didn't pass %s"] = "%s nicht erfüllt"
+L["its initials"] = "seine Anfangsbuchstaben"
+L["not used: OneForAll's gear value judges is:upgrade first (.sources upgrades pawn puts Pawn's scales first)"] = "nicht verwendet: OneForAlls Ausrüstungswert bewertet is:upgrade zuerst (.sources upgrades pawn setzt Pawns Skalen an erste Stelle)"
+L["short for %s"] = "kurz für %s"
 --@end-do-not-package@
