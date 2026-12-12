@@ -14,6 +14,12 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.13.1", when = "in testing",
+		items = {
+			"Questie's data is asked of QuestieDB the way its author asks addons to (by name, for the version Terminal is written for), ready for when QuestieDB stops sharing it the old way.",
+		},
+	},
+	{
 		v = "1.13.0", when = "released December 2026",
 		items = {
 			"Pre-raid BiS lists (@bis), OneForAll's, else AtlasLoot's: \"my bis\", \"bis i'm missing\", \"bis trinkets\", \"bis for fire mage\"; the picks first, then the alternatives; each item says its slot, where it drops and whether you have it. Your spec is the one picked in .weights, else your talents'; is:bis keeps any list's items on yours (\"@loot is:bis\").",
@@ -44,14 +50,6 @@ CL.LOG = {
 			"\"Hide all minimap buttons\" (or .minimap hide): every addon's minimap button hidden by its own setting, so it stays hidden; \"show all minimap buttons\" brings them back.",
 			"The empty prompt's \"try:\" hints know the new things, for your character: a rogue's lockboxes, a Skyborne's nearest leyline, crates you can fill, quest items you no longer need, a crowded minimap.",
 			"Fixed: a mouse resting where the list opens no longer picks the row under it (Enter takes the first row until you move the mouse); and the fixes of a review.",
-		},
-	},
-	{
-		v = "1.10.0", when = "released November 2026",
-		items = {
-			"Ask \"what biome am i in\" or \"what biome is duskwood\" (any zone, subzone or dungeon): its area types, from the game's own lists; a dungeon and the building outside it named alike are told apart.",
-			"\"gear with a bonus here\" (bonus:here) finds your gear whose bonus grows where you stand; \"forest biome\" finds gear with a Forest bonus.",
-			".zen: your right, middle and side mouse buttons work outside Terminal (turn the camera, auto run); only a left-click closes it.",
 		},
 	},
 }

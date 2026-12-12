@@ -1,8 +1,8 @@
-local ns = select(2, ...)
+local ADDON, ns = ...
 
 -- Questie's quest, NPC and item data, read from the QuestieDB addon alone or through Questie.
 --
--- Newer Questie keeps its database in a separate addon, QuestieDB, which publishes it as `LibQuestieDB` (entities
+-- Newer Questie keeps its database in a separate addon, QuestieDB, which hands it out as `LibQuestieDB` (entities
 -- `Quest`, `Npc`, `Item` with `Get(id, field)` and `GetAllIds`, plus whole support tables such as the zone maps).
 -- Questie's own `QueryQuestSingle` *is* `LibQuestieDB.Quest.Get`, so reading LibQuestieDB gives the same answers, and
 -- with QuestieDB alone (no Questie: a Blizzard-like UI) @questie, @npc and the Questie filters still work. When Questie
@@ -19,9 +19,31 @@ ns.QuestieData = QD
 
 local Safe = ns.Safe
 
+-- How Terminal gets the library (1.13.1, QuestieDB's author's ask, Terminal's issue #1): from QuestieDB 1.1.12 on, asked
+-- once by name for the contract Terminal is written against, GetLibQuestieDB(6, "Terminal"), so QuestieDB can change
+-- its API without breaking Terminal and name it when it needs an update. A refusal gives nil (QuestieDB tells the
+-- player why): no data from it then, not its global either. Before 1.1.12: its `LibQuestieDB` global, the only way
+-- there was (the global is going away; a later QuestieDB names in chat each addon still reading it).
+QD.CONTRACT = 6
+local given -- what GetLibQuestieDB gave, asked once a session (false: refused, or it failed)
+--- The QuestieDB library as Terminal may read it, or nil.
+function QD.Library()
+	local get = rawget(_G, "GetLibQuestieDB")
+	if type(get) ~= "function" then return rawget(_G, "LibQuestieDB") end
+	if given == nil then
+		local ok, lib, why = pcall(get, QD.CONTRACT, ADDON)
+		given = ok and type(lib) == "table" and lib or false
+		if not given and ns.Trace then
+			ns:Trace("questiedb: GetLibQuestieDB(" .. QD.CONTRACT .. ") gave nothing: " .. tostring(ok and why or lib))
+		end
+	end
+	return given or nil
+end
+function QD.ForgetLibrary() given = nil end -- (tests)
+
 --- The QuestieDB addon's library, when it is loaded and has what Terminal reads.
 function QD.Lib()
-	local L = rawget(_G, "LibQuestieDB")
+	local L = QD.Library()
 	if type(L) ~= "table" then return nil end
 	local q, n = L.Quest, L.Npc
 	if type(q) == "table" and type(q.Get) == "function" and type(n) == "table" and type(n.Get) == "function" then return L end
@@ -99,14 +121,14 @@ local QUESTIE_DB = {} -- (an older Questie: its module, wrapped the same way)
 function QD.DB()
 	-- (the library wrapped already, and nothing it hangs on changed (the same library; Questie's module found, or no
 	-- Questie): at once. NPC filters ask per row on every keystroke)
-	if libDB and rawget(_G, "LibQuestieDB") == libFrom and (libModule or not QD.HasQuestie()) then
+	if libDB and QD.Library() == libFrom and (libModule or not QD.HasQuestie()) then
 		if libModule and type(libModule.npcFlags) == "table" then libDB.npcFlags = libModule.npcFlags end -- (its own, as below)
 		return libDB
 	end
 	-- (an older Questie, no library: its module wrapped already, the same Questie still there: at once, not two
 	-- ImportModule calls per NPC row)
 	local w0 = QUESTIE_DB
-	if w0.module and w0.loader == rawget(_G, "QuestieLoader") and rawget(_G, "LibQuestieDB") == nil and QD.QuestieReady() then
+	if w0.module and w0.loader == rawget(_G, "QuestieLoader") and QD.Library() == nil and QD.QuestieReady() then
 		w0.npcFlags = w0.module.npcFlags
 		return w0
 	end
@@ -161,7 +183,7 @@ function QD.DB()
 		w.NpcIds = function() return SortedKeys(M.NPCPointers) end
 		w.ItemIds = function()
 			if type(M.ItemPointers) == "table" then return SortedKeys(M.ItemPointers) end
-			local L = rawget(_G, "LibQuestieDB") -- (a Questie between the two: ids from the library)
+			local L = QD.Library() -- (a Questie between the two: ids from the library)
 			return type(L) == "table" and LibIds(L.Item) or {}
 		end
 		w.source = "Questie"

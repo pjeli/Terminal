@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.1 (in testing)
+
+**QuestieDB asked for by name** (QuestieDB's author, Terminal's issue #1: "Move to GetLibQuestieDB (QuestieDB contract 6)")
+- With QuestieDB 1.1.12 or later, Terminal asks it once for its library, `GetLibQuestieDB(6, "Terminal")`, instead of
+  reading its `LibQuestieDB` global, which is going away (a later QuestieDB names in chat each addon still reading it).
+  QuestieDB then knows which contract Terminal is written against and can tell players when Terminal needs an update.
+  If it refuses, QuestieDB says why and Terminal reads nothing from it. An older QuestieDB is read through its global.
+- `## OptionalDeps: QuestieDB` in the TOC, so QuestieDB loads before Terminal.
+- No new files: a /reload is enough.
+
 ## 1.13.0
 
 Terminal 1.13: pre-raid BiS lists from OneForAll or AtlasLoot; gear searched by its effects (procs, Use: effects, run

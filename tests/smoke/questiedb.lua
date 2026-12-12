@@ -1286,3 +1286,37 @@ do
 	I.Setup(); FlushAll()
 end
 RestoreLists()
+
+-- (1.13.1, QuestieDB's author's ask, Terminal's issue #1) QuestieDB 1.1.12 and later: the library asked for by name,
+-- once, GetLibQuestieDB(6, "Terminal"); a refusal (nil and why) reads nothing, not the global either; an older
+-- QuestieDB (no GetLibQuestieDB): its LibQuestieDB global as before
+io.write("[QuestieDB: GetLibQuestieDB, contract 6]\n")
+do
+	local save = { get = rawget(_G, "GetLibQuestieDB"), lib = rawget(_G, "LibQuestieDB") }
+	local function Lib() return { Quest = { Get = function() end }, Npc = { Get = function() end } } end
+	local mine, global = Lib(), Lib()
+	local asks = {}
+	local ok, err = pcall(function()
+		_G.LibQuestieDB = global
+		_G.GetLibQuestieDB = function(contract, name) asks[#asks + 1] = tostring(contract) .. " " .. tostring(name) return mine end
+		QD.ForgetLibrary(); QD.ResetForTests()
+		check(QD.Lib() == mine and QD.Library() == mine, "GetLibQuestieDB's library, not the global")
+		check(#asks == 1 and asks[1] == "6 Terminal", "asked once, for contract 6, by Terminal's name: " .. table.concat(asks, "; "))
+		-- refused (a QuestieDB that no longer supports contract 6): nothing, and the global isn't read instead
+		_G.GetLibQuestieDB = function(contract, name) asks[#asks + 1] = "refused" return nil, "update Terminal" end
+		QD.ForgetLibrary(); QD.ResetForTests()
+		check(QD.Library() == nil and QD.Lib() == nil and QD.Library() == nil, "refused: no library, not the global")
+		check(#asks == 2, "a refusal is asked once (QuestieDB prints it): " .. #asks)
+		-- an error inside it: nothing either
+		_G.GetLibQuestieDB = function() error("broken") end
+		QD.ForgetLibrary(); QD.ResetForTests()
+		check(QD.Library() == nil, "an error in GetLibQuestieDB: no library")
+		-- a QuestieDB older than 1.1.12: its global
+		_G.GetLibQuestieDB = nil
+		QD.ForgetLibrary(); QD.ResetForTests()
+		check(QD.Lib() == global, "no GetLibQuestieDB: the LibQuestieDB global")
+	end)
+	_G.GetLibQuestieDB, _G.LibQuestieDB = save.get, save.lib
+	QD.ForgetLibrary(); QD.ResetForTests()
+	if not ok then check(false, "GetLibQuestieDB: " .. tostring(err)) end
+end
