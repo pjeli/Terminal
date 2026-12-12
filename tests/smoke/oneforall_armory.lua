@@ -352,6 +352,18 @@ do
 			check(ns.Filters.Parse("type:pet")({ itemID = 90003 }) and ns.Filters.Parse("type:pets")({ itemID = 90006 })
 				and ns.Filters.Parse("type:mount")({ itemID = 90004 }) and not ns.Filters.Parse("type:pet")({ itemID = 90004 }),
 				"type:pet (companion and battle pets) and type:mount")
+			-- (review) "<faction> recipes", "<faction> gear": AtlasLoot's rewards (no kind of their own) by the item's class,
+			-- as Alt+`'s @reputation line finds them
+			do
+				local gear = A.Answer(A.Question("argent dawn gear"))
+				local plate = false
+				for _, e in ipairs(gear) do if e.itemID == 18182 then plate = true end end
+				TYPES[21210] = { "Recipe", "Tailoring", 9, 2 }
+				local rec = A.Answer(A.Question("brood of nozdormu recipes"))
+				TYPES[21210] = nil
+				check(plate and #rec == 1 and rec[1].itemID == 21210, "AtlasLoot's rewards by their item class: gear and recipes: "
+					.. tostring(plate) .. " / " .. tostring(rec[1] and rec[1].itemID))
+			end
 			C_Item.GetItemInfoInstant = instWas
 			A.ForgetRewards(); ns.providers.reputation._dirty = true
 			if ns.Filters.ClearCache then ns.Filters.ClearCache() end

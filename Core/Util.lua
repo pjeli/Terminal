@@ -813,18 +813,25 @@ SRC.WORDS = { oneforall = "oneforall", ofa = "oneforall", atlasloot = "atlasloot
 
 --- A topic: `t` = { label (its syntax: "@bis"), words (what else it may be called), sources (ids, first to last),
 --- there (fn(id): is it installed with something to give), changed (fn: the order changed) }.
+-- (a topic's order worked out from the player's: kept per topic against the saved list it came from, so a list put in
+-- its place, SRC.Set's or a forgotten settings file's, is read again; review: AN.Price asked on every price not kept)
+local orderKept = {}
 function SRC.Register(id, t)
 	t.id = id
 	if not SRC.topics[id] then SRC.list[#SRC.list + 1] = id end
 	SRC.topics[id] = t
+	orderKept[id] = nil
 end
 
 --- A topic's sources, first to last: the player's order (only its own sources; any left out after, in their order).
+--- (The same table while the order stands: read it, don't change it.)
 function SRC.Order(id)
 	local t = SRC.topics[id]
 	if not t then return {} end
 	local saved = ns.db and type(ns.db.sourceOrder) == "table" and ns.db.sourceOrder[id]
 	if type(saved) ~= "table" then return t.sources end
+	local kept = orderKept[id]
+	if kept and kept.saved == saved then return kept.out end
 	local out, seen, own = {}, {}, {}
 	for _, s in ipairs(t.sources) do own[s] = true end
 	for _, s in ipairs(saved) do
@@ -833,6 +840,7 @@ function SRC.Order(id)
 	for _, s in ipairs(t.sources) do
 		if not seen[s] then out[#out + 1] = s end
 	end
+	orderKept[id] = { saved = saved, out = out }
 	return out
 end
 
@@ -859,6 +867,7 @@ end
 function SRC.Set(id, first)
 	local t = SRC.topics[id]
 	if not (t and ns.db) then return end
+	orderKept[id] = nil
 	ns.db.sourceOrder = type(ns.db.sourceOrder) == "table" and ns.db.sourceOrder or {}
 	if first then
 		local order = { first }

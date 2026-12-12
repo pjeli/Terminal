@@ -414,6 +414,15 @@ function F.OneForAllFirst()
 	local S, G = ns.Sources, ns.OneForAllGear
 	return S ~= nil and S.Before("upgrades", "oneforall", "pawn") and G ~= nil and G.Available() or false
 end
+--- Who judges is:upgrade with no tree picked in .weights: "pawn" (its scales shown in tooltips), "oneforall" (its gear
+--- value), nil (the tree your talent points are in). As F.PawnJudges and ns.OneForAllGear.Judge decide it; what the
+--- texts say (review: they named Pawn's scales or your talents while OneForAll's gear value judged).
+function F.UnpickedJudge()
+	if F.PawnScales() and not F.OneForAllFirst() then return "pawn" end
+	local G = ns.OneForAllGear
+	if G and G.Available() then return "oneforall" end
+	return nil
+end
 if ns.Sources then
 	ns.Sources.Register("upgrades", { label = "is:upgrade", words = "upgrade weights", sources = { "pawn", "oneforall" },
 		there = function(id)
@@ -422,6 +431,8 @@ if ns.Sources then
 		end,
 		changed = function() if F.ForgetPawn then F.ForgetPawn() end end })
 end
+-- (OneForAll's gear value judging, said as its own .integrations line says it)
+local function OneForAllSay() return "OneForAll: " .. L["its gear value decides is:upgrade"] end
 --- .integrations' Pawn line, or nil when Pawn isn't there.
 function F.PawnStatus()
 	if not F.PawnLoaded() then return nil end
@@ -436,6 +447,8 @@ function F.PawnStatus()
 	if picked then
 		return L["found, not used: you picked %s in .weights (.weights pawn uses its scales again)"]:format(F.ROLE_SAY[picked[1]] or picked[1])
 	end
+	-- (.sources upgrades oneforall: its gear value ahead of them; review)
+	if F.OneForAllFirst() then return L["not used: OneForAll's gear value judges is:upgrade first (.sources upgrades pawn puts Pawn's scales first)"] end
 	return L["found: its scales shown in tooltips judge is:upgrade (%s)"]:format(table.concat(names, ", "))
 end
 
@@ -1040,10 +1053,15 @@ GearFitWith = function(weights, role)
 				local mv, ov = wornValue[16], 0
 				if not wornValue.twoHand and worn[17] then ov = wornValue[17] end -- (nil: the off hand's worth unknown)
 				wVal = (mv and ov) and (mv + ov) or nil
-				wKinds = {}
-				for k, v in pairs(wornKinds[16] or {}) do wKinds[k] = v end
-				if not wornValue.twoHand then
-					for k, v in pairs(wornKinds[17] or {}) do wKinds[k] = (wKinds[k] or 0) + v end
+				-- (a hand whose stats weren't read: no stats to weigh against, item levels decide; never a stat against
+				-- nothing, as WornGear leaves it: review)
+				local offOwn = not wornValue.twoHand and worn[17]
+				if wornKinds[16] and not (offOwn and not wornKinds[17]) then
+					wKinds = {}
+					for k, v in pairs(wornKinds[16]) do wKinds[k] = v end
+					if offOwn then
+						for k, v in pairs(wornKinds[17]) do wKinds[k] = (wKinds[k] or 0) + v end
+					end
 				end
 			end
 		else
@@ -1207,9 +1225,14 @@ ns:RegisterCommand("weights", {
 		for _, r in ipairs(F.RolesOf(MyClass())) do
 			out[#out + 1] = { r[1], r[1] == "custom" and F.WeightsText(F.CustomWeights().w, 4) or F.WeightsText(r[2], 4) }
 		end
-		out[#out + 1] = { "all", (F.PawnScales() and not F.OneForAllFirst()) and L["your Pawn scales, as Pawn shows them"] or L["the tree your talent points are in"] }
+		-- (what judges with none picked, said as it is: review)
+		local who = F.UnpickedJudge()
+		out[#out + 1] = { "all", who == "pawn" and L["your Pawn scales, as Pawn shows them"] or who == "oneforall" and OneForAllSay()
+			or L["the tree your talent points are in"] }
 		out[#out + 1] = { "set", L["your own: .weights set str=2 agi=1 sta=0.5"] }
-		out[#out + 1] = { "pawn", F.PawnScales() and L["your Pawn scales, as Pawn shows them"] or L["paste a Pawn scale string"] }
+		out[#out + 1] = { "pawn", not F.PawnScales() and L["paste a Pawn scale string"]
+			or F.OneForAllFirst() and L["not used: OneForAll's gear value judges is:upgrade first (.sources upgrades pawn puts Pawn's scales first)"]
+			or L["your Pawn scales, as Pawn shows them"] }
 		out[#out + 1] = { "paste", L["paste a Pawn scale string"] }
 		if F.CustomWeights() then out[#out + 1] = { "clear", L["forget your own weights"] } end
 		return out
@@ -1224,7 +1247,9 @@ ns:RegisterCommand("weights", {
 		if args ~= "" then
 			if low == "all" or low == "reset" or low == "none" or low == "allround" or low == "auto" or low == "talents" then
 				F.SetRoles(nil)
-				lines[#lines + 1] = F.PawnJudges() and L["Upgrades: judged by your Pawn scales again."]
+				local who = F.UnpickedJudge()
+				lines[#lines + 1] = who == "pawn" and L["Upgrades: judged by your Pawn scales again."]
+					or who == "oneforall" and OneForAllSay()
 					or L["Upgrades: judged for the tree your talent points are in again."]
 			elseif first == "set" then
 				-- your own: .weights set str=2 agi=1 sta=0.5
@@ -1253,7 +1278,13 @@ ns:RegisterCommand("weights", {
 				-- (Pawn there with a scale shown: its scales again, nothing to paste; 1.7.3)
 				if text == "" and F.PawnScales() then
 					F.SetRoles(nil)
-					lines[#lines + 1] = L["Upgrades: judged by your Pawn scales again."]
+					-- (.sources upgrades oneforall: its gear value judges ahead of them, said so and how; review)
+					if F.OneForAllFirst() then
+						lines[#lines + 1] = OneForAllSay()
+						lines[#lines + 1] = "Pawn: " .. L["not used: OneForAll's gear value judges is:upgrade first (.sources upgrades pawn puts Pawn's scales first)"]
+					else
+						lines[#lines + 1] = L["Upgrades: judged by your Pawn scales again."]
+					end
 				elseif text == "" then
 					local O = ns.Options
 					if O and O.PasteDialog then
@@ -1292,8 +1323,11 @@ ns:RegisterCommand("weights", {
 		local default, fromTalents
 		-- (Pawn's scales shown in its tooltips judge when none is picked: not your talents' tree; 1.7.3)
 		local pawn = not picked and F.PawnJudges() or nil
-		if not picked and not pawn then default, fromTalents = F.UnpickedTree(class) end
-		if not picked and not default and not pawn then lines[#lines + 1] = "  " .. L["Now: %s"]:format(F.WeightsText(GENERIC, 30)) end
+		-- (OneForAll's gear value when it judges: not a tree "from your talents"; review)
+		local ofa = not picked and not pawn and F.UnpickedJudge() == "oneforall"
+		if not picked and not pawn and not ofa then default, fromTalents = F.UnpickedTree(class) end
+		if not picked and not default and not pawn and not ofa then lines[#lines + 1] = "  " .. L["Now: %s"]:format(F.WeightsText(GENERIC, 30)) end
+		if ofa then lines[#lines + 1] = "  |cff40ff40" .. OneForAllSay() .. " " .. L["(now)"] .. "|r" end
 		if default then on[default] = true end
 		local custom = F.CustomWeights()
 		for _, r in ipairs(F.RolesOf(class)) do
@@ -1317,7 +1351,9 @@ ns:RegisterCommand("weights", {
 				.. (#s.ignored > 0 and (" " .. L["(not weighed here: %s)"]:format(table.concat(s.ignored, ", "))) or "")
 		end
 		local tree1 = (F.ROLES[class or ""] and F.ROLES[class][1] and F.ROLES[class][1][1]) or "arms"
-		lines[#lines + 1] = (F.PawnScales() and not F.OneForAllFirst()) and L[".weights <tree> picks one (.weights %s); .weights all goes back to your Pawn scales."]:format(tree1)
+		local who = F.UnpickedJudge()
+		lines[#lines + 1] = who == "pawn" and L[".weights <tree> picks one (.weights %s); .weights all goes back to your Pawn scales."]:format(tree1)
+			or who == "oneforall" and L[".weights <tree> picks one (.weights %s); .weights all goes back to OneForAll's gear value."]:format(tree1)
 			or L[".weights <tree> picks one (.weights %s); .weights all goes back to the tree your talent points are in (none spent: your class's levelling tree)."]:format(tree1)
 		lines[#lines + 1] = "  " .. L["Hit, crit, dodge, parry and block per 1%; defense per point of skill; the rest per point."]
 		-- (the hit cap: what you have now against it)

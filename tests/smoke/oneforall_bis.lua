@@ -89,12 +89,48 @@ do
 			and not byId[101].isDone, "what you wear and carry: " .. byId[100].detail)
 		check(byId[100].detail:find("Fury", 1, true) and byId[100].detail:find(ns.L["BiS"], 1, true) and byId[101].detail:find(ns.L["alternative %d"]:format(1), 1, true),
 			"its spec and rank said: " .. byId[101].detail)
+		-- (review) where an item comes from: @loot's detail, its list walked for the lists' items once, not every time
+		-- @bis is made again
+		do
+			local lootWas, LD, walked = ns.providers.loot, I.LootDetail, 0
+			I.LootDetail = function(dd) walked = walked + 1 return LD(dd) end
+			ns:RegisterProvider("loot", { label = "Loot", aliases = { "loot" }, collect = function()
+				local out = { { name = "Item 100", itemID = 100, key = "l100", detail = "Boss  Place" } }
+				for i = 1, 50 do out[#out + 1] = { name = "Other " .. i, itemID = 5000 + i, key = "o" .. i, detail = "Someone  Somewhere" } end
+				return out
+			end })
+			ns:Changed("bis")
+			local where
+			for _, e in ipairs(ns:GetEntries(ns.providers.bis)) do if e.itemID == 100 then where = e.where end end
+			local first = walked
+			walked = 0
+			ns:Changed("bis")
+			ns:GetEntries(ns.providers.bis)
+			I.LootDetail = LD
+			if lootWas then ns.providers.loot = lootWas else
+				ns.providers.loot = nil
+				for i = #ns.providerOrder, 1, -1 do if ns.providerOrder[i] == "loot" then table.remove(ns.providerOrder, i) end end
+			end
+			ns:AliasesChanged()
+			ns:Changed("bis")
+			check(where == "Boss  Place" and first == 1 and walked == 0, "where it comes from: @loot's; its list read for the lists' items once: "
+				.. tostring(where) .. " / " .. first .. " / " .. walked)
+		end
 
 		-- your spec: your talents', is:bis
 		check(Ids(UI:Search("@bis is:bis sort:list")) == Ids(fury), "is:bis: your talents' spec (Fury): " .. Ids(UI:Search("@bis is:bis sort:list")))
 		check(Ids(UI:Search("@bis is:bis is:todo sort:list")) == "200 203 300 301 101 202 204", "is:todo: the ones you don't have: " .. Ids(UI:Search("@bis is:bis is:todo sort:list")))
 		check(Ids(UI:Search("@bis spec:prot sort:list")) == "120 600 601", "spec:prot: another of your specs")
 		check(Ids(UI:Search("@bis is:bis slot:trinket sort:list")) == "300 301", "slot:trinket: the list's own slot")
+		-- (review) slot: takes the words it takes on items: slot:2h, slot:boot, slot:gauntlets... (the lists keep every
+		-- weapon in one slot)
+		check(Ids(UI:Search("@bis spec:arms slot:2h sort:list")) == "500" and Ids(UI:Search("@bis spec:arms slot:1h sort:list")) == "500",
+			"slot:2h, slot:1h: the weapon's list: " .. Ids(UI:Search("@bis spec:arms slot:2h sort:list")))
+		local Fits = B.SlotFits
+		check(Fits({ bisSlot = "feet" }, "boot") and Fits({ bisSlot = "hands" }, "gauntlets") and Fits({ bisSlot = "legs" }, "leg")
+			and Fits({ bisSlot = "waist" }, "girdle") and Fits({ bisSlot = "shoulder" }, "pauldrons") and Fits({ bisSlot = "weapon" }, "two-hand")
+			and Fits({ bisSlot = "offhand" }, "off hand") and not Fits({ bisSlot = "head" }, "boot") and Fits({}, "boot") == nil,
+			"slot:'s words for items on the lists' slots")
 		local f = B.Filter()
 		check(f({ itemID = 300 }) and f({ itemID = 202 }) and not f({ itemID = 110 }) and not f({ itemID = 999 }), "is:bis on any item: your spec's list")
 		tree = nil
@@ -175,6 +211,16 @@ do
 		check(p and B.Source() == B.AtlasLoot and #loads == 0, "AtlasLoot's module there: @bis, not read yet")
 		check(B.Specs("WARRIOR") == nil and #loads == 0 and p.busy(p) == ns.L["AtlasLoot's BiS lists load after combat"],
 			"in combat: its module isn't loaded, and says so")
+		-- (review) @bis made in combat (nothing to read yet) is made again when combat ends; is:bis's items for a
+		-- character whose spec isn't known aren't kept empty
+		tree = nil
+		check(#ns:GetEntries(p) == 0 and next(B.MyIds() or {}) == nil, "(in combat: nothing yet)")
+		_G.InCombatLockdown = save.combat
+		check(B.MyIds() and B.MyIds()[100] ~= nil, "out of combat, no spec known: your class's lists read, not kept empty")
+		check(#ns:GetEntries(p) == 0, "(@bis as made in combat, until it ends)")
+		T.Fire("PLAYER_REGEN_ENABLED")
+		check(#ns:GetEntries(p) > 0, "combat over: @bis made again with AtlasLoot's lists: " .. #ns:GetEntries(p))
+		tree = "fury"
 		_G.InCombatLockdown = save.combat
 		check(table.concat(B.Specs("WARRIOR") or {}, ",") == "Arms,Fury,Protection" and #loads == 1 and loads[1] == "AtlasLootClassic_BiS"
 			and p.busy(p) == nil, "out of combat: loaded once, its specs: " .. table.concat(B.Specs("WARRIOR") or {}, ","))
@@ -201,6 +247,17 @@ do
 		_G.OneForAll_API = API
 		Fresh()
 		check(B.Source() == B.OneForAll and #ns:GetEntries(ns.providers.bis) == 15, "both: OneForAll's lists")
+		-- (review) the first source with lists for your class: OneForAll's API without them, AtlasLoot's
+		do
+			local war = LISTS.WARRIOR
+			LISTS.WARRIOR = nil
+			Fresh()
+			local pb = ns.providers.bis
+			check(pb and B.Source() == B.AtlasLoot and #ns:GetEntries(pb) > 0, "OneForAll without your class's lists: AtlasLoot's: "
+				.. tostring(pb and #ns:GetEntries(pb)))
+			LISTS.WARRIOR = war
+			Fresh()
+		end
 		-- (1.12.12, the player: "allow users to specify which sources they prefer for priority in Terminal; can be a dot
 		-- setting") .sources bis atlasloot: AtlasLoot's lists first; the order said; reset
 		local src = ns.commands.sources
@@ -209,9 +266,28 @@ do
 		for _, e in ipairs(ns:GetEntries(ns.providers.bis)) do if e.itemID == 510 then has510 = true end end
 		check(B.Source() == B.AtlasLoot and has510 and said:find(ns.L["%s: %s, now %s"]:format("bis (@bis)", "AtlasLoot > OneForAll", "AtlasLoot"), 1, true),
 			".sources bis atlasloot: AtlasLoot's lists: " .. said)
+		-- (review) AtlasLoot first, nothing in it for your class: OneForAll's
+		do
+			LISTS.PRIEST = { Holy = { head = { 900 } } }
+			class = "PRIEST"
+			ns:Changed("bis")
+			check(B.Source() == B.OneForAll and Ids(ns:GetEntries(ns.providers.bis)) == "900", "AtlasLoot first without your class's lists: OneForAll's: "
+				.. Ids(ns:GetEntries(ns.providers.bis)))
+			class, LISTS.PRIEST = "WARRIOR", nil
+			B.Forget()
+			ns:Changed("bis")
+		end
 		-- (what's kept: only the topic's own sources, once each; any left out after them)
 		ns.db.sourceOrder = { bis = { "tsm", "atlasloot", "atlasloot" } }
 		check(table.concat(ns.Sources.Order("bis"), ",") == "atlasloot,oneforall", "a kept order read safely: " .. table.concat(ns.Sources.Order("bis"), ","))
+		-- (review) worked out once while the saved order stands (AN.Price asks on every price not kept); a saved order put
+		-- in its place read again
+		check(ns.Sources.Order("bis") == ns.Sources.Order("bis"), "the order worked out once while it stands")
+		ns.db.sourceOrder = { bis = { "oneforall" } }
+		check(table.concat(ns.Sources.Order("bis"), ",") == "oneforall,atlasloot", "a saved order put in its place: read again: "
+			.. table.concat(ns.Sources.Order("bis"), ","))
+		ns.Sources.Set("bis", "atlasloot")
+		check(table.concat(ns.Sources.Order("bis"), ",") == "atlasloot,oneforall", ".sources: the new order")
 		check(src.run("bis tsm")[1] == ns.L["Not one of these: %s"]:format("oneforall, atlasloot"), "an addon that isn't one of its: said")
 		check(src.run("mounts ofa")[1] == ns.L["Not one of these: %s"]:format(table.concat(ns.Sources.list, ", ")) and #ns.Sources.list == 5,
 			"a topic there isn't: said, naming the five: " .. src.run("mounts ofa")[1])

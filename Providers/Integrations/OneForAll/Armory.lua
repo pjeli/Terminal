@@ -946,6 +946,19 @@ local Has = OA.Has
 
 local MyClass = ns.ClassToken
 
+-- what a reward is ("recipe", "gear", "other"): OneForAll's say; AtlasLoot's rows (Loot.lua's I.FactionLoot) by the
+-- item's class in the client's data (9 a recipe, 2 a weapon and 4 armor gear), as Alt+`'s @reputation line finds them by
+-- their type words (review: "<faction> recipes" left AtlasLoot's own out)
+local function WhatOf(e)
+	if e.what ~= nil then return e.what end
+	local id = Num(e.itemID)
+	local get = C_Item and C_Item.GetItemInfoInstant
+	local cls = id and get and select(6, ns.Safe(get, id))
+	if cls == 9 then return "recipe" end
+	if cls == 2 or cls == 4 then return "gear" end
+	return "other"
+end
+
 function A.Answer(q)
 	q = q or {}
 	if q.what == "pieces" then
@@ -989,7 +1002,7 @@ function A.Answer(q)
 	for _, e in ipairs(all) do
 		local ok = (not q.faction or (q.faction.id and e.factionID == q.faction.id) or (not e.factionID and Lower(tostring(e.faction)) == lf))
 			and (not q.standing or (q.upTo and e.reaction <= q.standing) or e.reaction == q.standing)
-			and (not q.kind or e.what == q.kind) and (not q.now or e.canBuy) and Has(e, q.words)
+			and (not q.kind or WhatOf(e) == q.kind) and (not q.now or e.canBuy) and Has(e, q.words)
 			and (#bonus == 0 or ns.Filters.Pass(e, bonus))
 		if ok then rows[#rows + 1] = e end
 	end

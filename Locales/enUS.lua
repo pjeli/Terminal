@@ -426,6 +426,7 @@ L[".saved keep <name> <level>, .saved keep all minimal|normal|everything, .saved
 L[".share off to disconnect"] = true
 L[".theme lists the themes (.theme dracula applies one); \"terminal settings\" has the font, size and colours."] = true
 L[".tour shows the basics in a few short steps."] = true
+L[".weights <tree> picks one (.weights %s); .weights all goes back to OneForAll's gear value."] = true
 L[".weights <tree> picks one (.weights %s); .weights all goes back to the tree your talent points are in (none spent: your class's levelling tree)."] = true
 L[".weights <tree> picks one (.weights %s); .weights all goes back to your Pawn scales."] = true
 L[".zen fades the rest of the interface while Terminal is open; .zen again turns it off."] = true
@@ -3297,6 +3298,7 @@ L["not started"] = true
 L["not switched on"] = true
 L["not that: - or ! before a filter or a word (-is:boe, !q:poor, -cloth)"] = true
 L["not used: BagBrother's records are there but Bagnon isn't loaded (they'd be stale)"] = true
+L["not used: OneForAll's gear value judges is:upgrade first (.sources upgrades pawn puts Pawn's scales first)"] = true
 L["nothing"] = true
 L["nothing found for \"%s\" (!t help)"] = true
 L["nothing matches every word: the closest"] = true

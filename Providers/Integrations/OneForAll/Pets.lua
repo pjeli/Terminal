@@ -576,5 +576,7 @@ function P.ToAdvanced(q)
 		return "@spell is:ability " .. Lower(q.ability.name) .. " " .. (q.rank and (q.rank .. " ") or "")
 	end
 	if q.what == "abilities" then return "@spell is:ability " .. (q.family and (Lower(q.family.name) .. " ") or "") end
-	return "@npc is:tameable " .. (q.family and (Lower(q.family.name) .. " ") or "") .. (q.rare and "rare " or "") .. (q.near and "sort:distance " or "") .. w
+	-- (at your level: none above it, as the answer leaves them out; review)
+	return "@npc is:tameable " .. (q.family and (Lower(q.family.name) .. " ") or "") .. (q.rare and "rare " or "") .. (q.mine and "lvl:<=me " or "")
+		.. (q.near and "sort:distance " or "") .. w
 end

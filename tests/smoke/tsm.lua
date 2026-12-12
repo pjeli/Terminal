@@ -111,7 +111,14 @@ check(AN.Said() == L["%s and %s"]:format("TSM", "Auctionator"), "both shown: bot
 -- (1.12.12, the player: "allow users to specify which sources they prefer for priority") .sources prices auctionator:
 -- Auctionator's price first, TSM's where it has none; reset: TSM's first again
 local srcCmd = ns.commands.sources
+-- (review) @auction works out its market prices and undercuts as it's made: made again when the order changes
+ns:GetEntries(ns.providers.auctions)
+ns.providers.auctions._dirty = false
 local said = table.concat(srcCmd.run("prices auctionator"), "\n")
+check(ns.providers.auctions._dirty == true, ".sources prices: @auction made again")
+-- (review) Auctionator's line follows the order: put first, not the fallback
+check(AN.Status() == L["found (%s). Auction house prices on items (sort:ahvalue, | sum ahvalue, is:auctionable) and @auction (is:undercut)"]
+	:format(tostring(I._.AddOnVersion("Auctionator") or "?")), "Auctionator first: its line doesn't say it's the fallback: " .. AN.Status())
 check(AN.Price(2589) == 50 and AN.SourceOf(2589) == "Auctionator" and AN.Price(4306) == 310 and AN.SourceOf(4306) == "TSM",
 	".sources prices auctionator: Auctionator's first, TSM's where it has none: " .. tostring(AN.Price(2589)))
 check(said:find("Auctionator > TSM", 1, true) and said:find(L["%s: %s, now %s"]:format("prices (ahprice)", "Auctionator > TSM", "Auctionator"), 1, true),

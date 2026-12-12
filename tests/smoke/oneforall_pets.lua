@@ -212,6 +212,20 @@ do
 		check(names.Bite == 1 and names.Growl == 1 and not names.Charge and not names["?"], "cat abilities: each once, not the boar's: " .. Names(r))
 		UI:Hide(); FlushAll()
 		check(P.ToAdvanced(P.Question("tameable cats")) == "@npc is:tameable cat ", "to Advanced: " .. P.ToAdvanced(P.Question("tameable cats")))
+		-- (review) at your level: Alt+`'s line leaves the beasts above it out too, as the answer does (its level filter on
+		-- @npc's rows of the same beasts, their levels as QuestieDB gives them)
+		do
+			local adv = P.ToAdvanced(P.Question("what can i tame at my level"))
+			local f = ns.Filters.Parse(adv:match("lvl:%S+") or "")
+			local same, n = f ~= nil, 0
+			for _, b in ipairs(P.Beasts()) do
+				local row = { kind = "npc", key = b.npcID, name = b.name, fields = { minLevel = b.minLevel, maxLevel = b.maxLevel } }
+				local yes = f and f(row) and true or false
+				if yes ~= ((b.minLevel or 0) <= 20) then same = false end
+				if yes then n = n + 1 end
+			end
+			check(adv:find(" lvl:<=me ", 1, true) and same and n > 0 and n < #P.Beasts(), "at my level, to Advanced: none above it: " .. adv .. " (" .. n .. ")")
+		end
 		check(P.ToAdvanced(P.Question("cat abilities")) == "@spell is:ability cat ", "to Advanced: " .. P.ToAdvanced(P.Question("cat abilities")))
 		check(P.ToAdvanced(P.Question("who teaches bite 2")) == '@npc "' .. L["teaches %s"]:format("bite 2") .. ';" sort:distance ', "to Advanced: " .. P.ToAdvanced(P.Question("who teaches bite 2")))
 		res = UI:Search(P.ToAdvanced(P.Question("cat abilities")))

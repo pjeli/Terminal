@@ -170,7 +170,8 @@ AN.ORDER = { "tsm", "auctionator" }
 if ns.Sources then
 	ns.Sources.Register("prices", { label = "ahprice", words = "price ah auction auctions", sources = AN.ORDER,
 		there = function(id) if id == "tsm" then return TSM.On() end return AN.AtrOn() end,
-		changed = function() AN.Forget() end })
+		-- (@auction's market prices and undercuts are worked out as it's made: made again; review)
+		changed = function() AN.Forget(); ns:Changed("auctions") end })
 end
 --- Which addon gave its price: "TSM", "Auctionator", or nil (none). (`now` as AN.Price's)
 function AN.SourceOf(id, link, now)
@@ -775,7 +776,11 @@ function AN.Status()
 	if not AN.Loaded() then return L["not found"] end
 	local ver = Version(AN.ADDON)
 	if not AN.AtrOn() then return L["found (%s), but not its API for other addons: update %s"]:format(ver, "Auctionator") end
-	if TSM.On() then return L["found (%s). Auction house prices for the items TSM has none for"]:format(ver) end
+	-- (the fallback only while TSM comes first in .sources prices: put first, its prices are the ones shown; review)
+	local S = ns.Sources
+	if TSM.On() and not (S and S.Before("prices", "auctionator", "tsm")) then
+		return L["found (%s). Auction house prices for the items TSM has none for"]:format(ver)
+	end
 	return L["found (%s). Auction house prices on items (sort:ahvalue, | sum ahvalue, is:auctionable) and @auction (is:undercut)"]:format(ver)
 end
 --- .integrations' line for TradeSkillMaster.

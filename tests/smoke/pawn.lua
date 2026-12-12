@@ -169,8 +169,37 @@ do
 			".sources upgrades oneforall: Pawn's scales step aside")
 		local sets = F.MyWeightSets()
 		check(not tostring(sets[1] and sets[1][2] or ""):find("Pawn", 1, true), "and don't weigh the rest: " .. tostring(sets[1] and sets[1][2]))
+		-- (review) the texts say what judges: OneForAll's gear value, not Pawn's scales
+		local OFA_SAY = "OneForAll: " .. L["its gear value decides is:upgrade"]
+		local OFA_NOW = OFA_SAY .. " " .. L["(now)"]
+		local NOT_USED = L["not used: OneForAll's gear value judges is:upgrade first (.sources upgrades pawn puts Pawn's scales first)"]
+		check(Integrations():find("Pawn: " .. NOT_USED, 1, true)
+			and not Integrations():find(L["found: its scales shown in tooltips judge is:upgrade (%s)"]:format('"Healer"'), 1, true),
+			".integrations: Pawn's scales not used, OneForAll's gear value first: " .. Integrations())
+		local said = {}
+		for _, o in ipairs(weights.complete("") or {}) do said[o[1]] = o[2] end
+		check(said.all == OFA_SAY and said.pawn == NOT_USED,
+			"the completions of all and pawn say so: " .. tostring(said.all) .. " / " .. tostring(said.pawn))
+		local out = table.concat(weights.run("pawn", ns), "\n")
+		check(out:find(OFA_SAY, 1, true) and not out:find(L["Upgrades: judged by your Pawn scales again."], 1, true)
+			and out:find("Pawn: " .. NOT_USED, 1, true),
+			".weights pawn: OneForAll's gear value judges, and how to put Pawn's first: " .. out)
+		out = table.concat(weights.run("", ns), "\n")
+		check(out:find(OFA_NOW, 1, true) and not out:find(L["(now: from Pawn)"], 1, true)
+			and out:find(L[".weights <tree> picks one (.weights %s); .weights all goes back to OneForAll's gear value."]:format("balance"), 1, true), ".weights: OneForAll's gear value now: " .. out)
 		ns.Sources.Set("upgrades", nil)
 		check(F.PawnJudges() ~= nil and ns.db.sourceOrder == nil, "reset: Pawn's scales first again")
+		-- (no scale shown, OneForAll there: its gear value judges, not the tree your talents are in)
+		SCALES[1].IsVisible = false
+		F.ForgetPawn()
+		out = table.concat(weights.run("", ns), "\n")
+		check(out:find(OFA_NOW, 1, true) and not out:find(L["(now: from your talents)"], 1, true)
+			and not out:find(L["(now: your class's levelling tree)"], 1, true), ".weights: no Pawn scale, OneForAll's gear value now: " .. out)
+		out = table.concat(weights.run("all", ns), "\n")
+		check(out:find(OFA_SAY, 1, true) and not out:find(L["Upgrades: judged for the tree your talent points are in again."], 1, true),
+			".weights all: OneForAll's gear value again: " .. out)
+		SCALES[1].IsVisible = true
+		F.ForgetPawn()
 		G.Available = avail
 	end
 	-- a pasted Pawn string is read as before

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.14 (in testing)
+
+**Review fixes: `.sources`, upgrades and `@bis`**
+- `is:upgrade`: a two-hander is no longer an "upgrade" over a weapon whose stats the game hadn't sent yet (item levels
+  decide then).
+- `.weights`, `.integrations` and the completions say what really judges `is:upgrade` (Pawn's scales, OneForAll's
+  gear value or your talents), following `.sources upgrades`; `.integrations` words Auctionator's line by
+  `.sources prices`, and `@auction` refreshes when that order changes.
+- `@bis`: the source is the first one (in `.sources` order) with lists for your class, so OneForAll without your
+  class's lists falls back to AtlasLoot's; built in combat, it is made again after combat; `slot:boots`, `slot:2h`,
+  `slot:1h` work on its rows; no longer walks the whole `@loot` list on every rebuild.
+- "<faction> recipes" and "<faction> gear" include AtlasLoot's reward rows; "what can i tame at my level" keeps the
+  level in its Advanced line.
+
 ## 1.12.13 (in testing)
 
 **Review fixes: gear words and tooltip reading**
