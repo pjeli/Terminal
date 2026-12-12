@@ -49,9 +49,10 @@ B.OneForAll = OFA
 B.SOURCES = { oneforall = OFA } -- (atlasloot: below)
 B.SOURCE_ORDER = { "oneforall", "atlasloot" }
 
---- The source @bis reads: the first whose lists are there, or nil.
+--- The source @bis reads: the first whose lists are there (in .sources' order), or nil.
 function B.Source()
-	for _, id in ipairs(B.SOURCE_ORDER) do
+	local S = ns.Sources
+	for _, id in ipairs(S and S.Order("bis") or B.SOURCE_ORDER) do
 		local s = B.SOURCES[id]
 		if s and s.Available() then return s end
 	end
@@ -520,6 +521,15 @@ function B.Setup()
 end
 OA.AddSetup(B.Setup)
 if ns.Integrations and ns.Integrations._ then ns.Integrations._.SetupBis = B.Setup end
+-- (.sources bis atlasloot: AtlasLoot's lists first)
+if ns.Sources then
+	ns.Sources.Register("bis", { label = "@bis", words = "bestinslot prebis", sources = B.SOURCE_ORDER,
+		there = function(id) local s = B.SOURCES[id] return s ~= nil and s.Available() end,
+		changed = function()
+			B.Forget()
+			if ns.providers.bis then ns:Changed("bis") else B.Setup() end
+		end })
+end
 
 --- .integrations' "BiS lists:" line: how many specs' lists and whose; nil without any. (Its own line whoever gives them,
 --- as the item sets.)

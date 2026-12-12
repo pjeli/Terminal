@@ -375,7 +375,7 @@ end
 --- the sets would be AtlasLoot's.
 function A.WarmAtlasSets()
 	local IS = AtlasApi()
-	if not IS or not I.RunSliced or (OA.Loaded() and A.OFASets()) then return end
+	if not IS or not I.RunSliced or (OA.Loaded() and A.OFASets() and not A.AtlasFirst()) then return end
 	local list = AtlasRows()
 	if Current(atlas, list) then return end
 	local x = AtlasFresh(list)
@@ -389,13 +389,35 @@ end
 ns:AfterWarm("loot", A.WarmAtlasSets)
 function A.ForgetAtlasSets() atlas = nil end -- (tests)
 
---- The item sets and whose list they are: OneForAll's when it has them, else AtlasLoot's (nil: neither).
+--- .sources itemsets atlasloot (1.12.12): AtlasLoot's sets ahead of OneForAll's.
+function A.AtlasFirst()
+	local S = ns.Sources
+	return S ~= nil and S.Before("itemsets", "atlasloot", "oneforall")
+end
+--- The item sets and whose list they are: OneForAll's when it has them, else AtlasLoot's (nil: neither); AtlasLoot's
+--- first with .sources itemsets atlasloot, once it has any (its loot list read).
 function A.Sets()
 	local ofa = OA.Loaded() and A.OFASets() or nil
-	if ofa then return ofa, "OneForAll" end
+	if ofa and not A.AtlasFirst() then return ofa, "OneForAll" end
 	local al = A.AtlasSets()
-	if al then return al, "AtlasLoot" end
+	if al and (#al > 0 or not ofa) then return al, "AtlasLoot" end
+	if ofa then return ofa, "OneForAll" end
 	return nil
+end
+if ns.Sources then
+	ns.Sources.Register("itemsets", { label = "@itemset", words = "itemset sets set tiersets", sources = { "oneforall", "atlasloot" },
+		there = function(id)
+			if id == "oneforall" then return OA.Loaded() and A.OFASets() ~= nil end
+			return AtlasApi() ~= nil
+		end,
+		changed = function()
+			local p = ns.providers.itemset
+			if p then
+				p.follows = (AtlasApi() and (A.AtlasFirst() or not (OA.Loaded() and A.OFASets()))) and "loot" or nil
+				ns:Changed("itemset")
+			elseif A.SetupSets then A.SetupSets() end
+			if A.WarmAtlasSets then A.WarmAtlasSets() end
+		end })
 end
 
 --- A piece's name: its own (OneForAll's), else the game's once it's come (AtlasLoot's index, the client); kept then.
@@ -729,12 +751,14 @@ function A.SetupSets()
 		aliases = { "itemset", "itemsets", "tierset", "tiersets", "setpiece", "setpieces" },
 		namesOnly = true, -- (a search that doesn't name it: by the sets' names only, Search.lua's Scan.NameMode)
 		lazy = true, events = ev, guard = 1, collect = A.SetRows,
-		-- (AtlasLoot's: its sets are those of its loot list, read a moment after login; while that's built, its line)
-		follows = (not ofa) and "loot" or nil,
-		busy = (not ofa) and function()
+		-- (AtlasLoot's: its sets are those of its loot list, read a moment after login; while that's built, its line.
+		-- OneForAll's with AtlasLoot there too: .sources may put AtlasLoot's first)
+		follows = (not ofa or A.AtlasFirst()) and "loot" or nil,
+		busy = function()
+			if ofa and not A.AtlasFirst() then return nil end
 			local lp = ns.providers.loot
 			return lp and type(lp.busy) == "function" and lp.busy(lp) or nil
-		end or nil,
+		end,
 	})
 	-- "<set> > pieces": its pieces, first to last
 	if ns.RegisterRelation and not A.piecesRelation then

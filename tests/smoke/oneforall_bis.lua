@@ -201,6 +201,25 @@ do
 		_G.OneForAll_API = API
 		Fresh()
 		check(B.Source() == B.OneForAll and #ns:GetEntries(ns.providers.bis) == 15, "both: OneForAll's lists")
+		-- (1.12.12, the player: "allow users to specify which sources they prefer for priority in Terminal; can be a dot
+		-- setting") .sources bis atlasloot: AtlasLoot's lists first; the order said; reset
+		local src = ns.commands.sources
+		local said = table.concat(src.run("bis atlasloot"), "\n")
+		local has510 = false
+		for _, e in ipairs(ns:GetEntries(ns.providers.bis)) do if e.itemID == 510 then has510 = true end end
+		check(B.Source() == B.AtlasLoot and has510 and said:find(ns.L["%s: %s, now %s"]:format("bis (@bis)", "AtlasLoot > OneForAll", "AtlasLoot"), 1, true),
+			".sources bis atlasloot: AtlasLoot's lists: " .. said)
+		-- (what's kept: only the topic's own sources, once each; any left out after them)
+		ns.db.sourceOrder = { bis = { "tsm", "atlasloot", "atlasloot" } }
+		check(table.concat(ns.Sources.Order("bis"), ",") == "atlasloot,oneforall", "a kept order read safely: " .. table.concat(ns.Sources.Order("bis"), ","))
+		check(src.run("bis tsm")[1] == ns.L["Not one of these: %s"]:format("oneforall, atlasloot"), "an addon that isn't one of its: said")
+		check(src.run("mounts ofa")[1] == ns.L["Not one of these: %s"]:format(table.concat(ns.Sources.list, ", ")) and #ns.Sources.list == 5,
+			"a topic there isn't: said, naming the five: " .. src.run("mounts ofa")[1])
+		local all = table.concat(src.run(""), "\n")
+		check(all:find("bis (@bis)", 1, true) and all:find("prices (ahprice)", 1, true) and all:find("upgrades (is:upgrade)", 1, true)
+			and all:find("itemsets (@itemset)", 1, true) and all:find("books (@book)", 1, true), ".sources lists every topic: " .. all)
+		src.run("reset")
+		check(ns.db.sourceOrder == nil and B.Source() == B.OneForAll, "reset: OneForAll's first again")
 		-- (and @loot leaves the module out: its lists aren't where items drop)
 		check(table.concat(I.LootModules(_G.AtlasLoot.Loader.GetLootModuleList()), ",") == "AtlasLootClassic_DungeonsAndRaids",
 			"@loot indexes every loot module but the BiS lists: " .. table.concat(I.LootModules(_G.AtlasLoot.Loader.GetLootModuleList()), ","))

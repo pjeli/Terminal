@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.12 (in testing)
+
+**Which addon answers first** (the player: "allow users to specify which sources they prefer for priority in
+Terminal; can be a dot setting")
+- `.sources`: where two addons can give the same thing, which one Terminal asks first. `.sources` alone lists each,
+  its order and which one answers now (one not installed is passed over, the next one answering).
+  - `bis` (`@bis`): OneForAll, AtlasLoot.
+  - `prices` (AH prices): TSM, Auctionator; the other first, an item it has no price for is still asked of the next.
+  - `upgrades` (`is:upgrade` with nothing picked in `.weights`): Pawn's scales, OneForAll's gear value.
+  - `itemsets` (`@itemset`): OneForAll, AtlasLoot (AtlasLoot's once its loot list is read).
+  - `books` (`@book`): OneForAll, QuestieDB (QuestieDB's once its quests are read).
+- `.sources bis atlasloot` puts one first, `.sources bis reset` goes back to the usual order, `.sources reset` resets
+  all of them. Kept in the settings, for every character.
+
 ## 1.12.11 (in testing)
 
 **BiS lists from AtlasLoot** (the player: "Atlasloot now has BiS lists; use it as a fallback if OFA is not installed")

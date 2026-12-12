@@ -245,6 +245,15 @@ do
 		Fresh()
 		local d, source = B.Data()
 		check(source == "OneForAll" and d and d[1].name == "Its Own Tome" and asked == 0, "with OneForAll: its books, QuestieDB's quests not read: " .. tostring(source) .. " / " .. asked)
+		-- (1.12.12) .sources books questiedb: QuestieDB's quests read then, its books first once read
+		ns.commands.sources.run("books questie")
+		FlushAll()
+		d, source = B.Data()
+		check(source == "QuestieDB" and asked > 0 and d[1].name ~= "Its Own Tome" and B.FromQuestie(), ".sources books questiedb: QuestieDB's: " .. tostring(source) .. " / " .. asked)
+		ns.commands.sources.run("books reset")
+		d, source = B.Data()
+		check(source == "OneForAll" and not B.FromQuestie() and ns.db.sourceOrder == nil, "reset: OneForAll's first again")
+		B.ForgetQuestie()
 		lines = table.concat(ns.commands.integrations.run(""), "\n")
 		check(lines:find("  " .. L["Library Books:"] .. " " .. L["%d from %s (%s)"]:format(1, "OneForAll", "@book"), 1, true),
 			".integrations: its own line, naming OneForAll then (1.4.16): " .. lines)

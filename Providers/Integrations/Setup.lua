@@ -155,6 +155,67 @@ ns:RegisterCommand("integrations", {
 	end,
 })
 ----------------------------------------------------------------------
+-- .sources: which addon answers first where two can (1.12.12; ns.Sources, Core/Util.lua)
+----------------------------------------------------------------------
+
+local function SourcesLine(id)
+	local S = ns.Sources
+	local t = S.topics[id]
+	local names = {}
+	for _, s in ipairs(S.Order(id)) do
+		local there = not t.there or ns.Safe(t.there, s)
+		names[#names + 1] = (S.NAMES[s] or s) .. (there and "" or (" (" .. L["not installed"] .. ")"))
+	end
+	local now = S.Now(id)
+	return "  " .. L["%s: %s, now %s"]:format(id .. " (" .. t.label .. ")", table.concat(names, " > "), now and (S.NAMES[now] or now) or L["none"])
+end
+ns:RegisterCommand("sources", {
+	desc = L["Which addon answers first where two can: .sources <what> <addon> puts it first; .sources <what> reset, or .sources reset, goes back"],
+	aliases = { "source", "priority" },
+	complete = function()
+		local S, out = ns.Sources, {}
+		for _, id in ipairs(S.list) do
+			for _, s in ipairs(S.Order(id)) do out[#out + 1] = { id .. " " .. s, S.topics[id].label } end
+		end
+		out[#out + 1] = { "reset", L["none"] }
+		return out
+	end,
+	run = function(args)
+		local S = ns.Sources
+		local words = {}
+		for w in ns.Lower(tostring(args or "")):gmatch("%S+") do words[#words + 1] = w end
+		local function All()
+			local lines = { L["Which addon answers first where two can: .sources <what> <addon> puts it first; .sources <what> reset, or .sources reset, goes back"] }
+			for _, id in ipairs(S.list) do lines[#lines + 1] = SourcesLine(id) end
+			return lines
+		end
+		if #words == 0 then return All() end
+		if words[1] == "reset" and #words == 1 then
+			for _, id in ipairs(S.list) do S.Set(id, nil) end
+			return All()
+		end
+		local id = S.TopicOf(words[1])
+		if not id then return { L["Not one of these: %s"]:format(table.concat(S.list, ", ")) } end
+		local t = S.topics[id]
+		if not words[2] then return { SourcesLine(id) } end
+		if words[2] == "reset" or words[2] == "default" then
+			S.Set(id, nil)
+			return { SourcesLine(id) }
+		end
+		local want = S.WORDS[words[2]]
+		local own = false
+		for _, s in ipairs(t.sources) do if s == want then own = true end end
+		if not own then
+			local names = {}
+			for _, s in ipairs(t.sources) do names[#names + 1] = s end
+			return { L["Not one of these: %s"]:format(table.concat(names, ", ")) }
+		end
+		S.Set(id, want)
+		return { SourcesLine(id) }
+	end,
+})
+
+----------------------------------------------------------------------
 -- Reaching for an addon that isn't there: @questie, @npc, @loot, @attune, @stored, their chains (> chain, > steps),
 -- filters (reward:, sells:) and plain words (an NPC's role in Simple mode, "loot", "attunements", "how do i get into")
 -- say in an extra footer line which addon to install for it. Nothing changes in the search itself.

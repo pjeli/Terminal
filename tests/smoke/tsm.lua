@@ -108,6 +108,16 @@ check(AN.Said() == "TSM", "only TSM's shown so far")
 check(AN.Price(6948) == 75 and AN.SourceOf(6948) == "Auctionator", "one TSM has no price for: Auctionator's")
 check(AN.Age(6948) == 3, "and its age, Auctionator's")
 check(AN.Said() == L["%s and %s"]:format("TSM", "Auctionator"), "both shown: both named: " .. AN.Said())
+-- (1.12.12, the player: "allow users to specify which sources they prefer for priority") .sources prices auctionator:
+-- Auctionator's price first, TSM's where it has none; reset: TSM's first again
+local srcCmd = ns.commands.sources
+local said = table.concat(srcCmd.run("prices auctionator"), "\n")
+check(AN.Price(2589) == 50 and AN.SourceOf(2589) == "Auctionator" and AN.Price(4306) == 310 and AN.SourceOf(4306) == "TSM",
+	".sources prices auctionator: Auctionator's first, TSM's where it has none: " .. tostring(AN.Price(2589)))
+check(said:find("Auctionator > TSM", 1, true) and said:find(L["%s: %s, now %s"]:format("prices (ahprice)", "Auctionator > TSM", "Auctionator"), 1, true),
+	"and says the order: " .. said)
+srcCmd.run("ah reset")
+check(AN.Price(2589) == 40 and AN.SourceOf(2589) == "TSM" and ns.db.sourceOrder == nil, "reset: TSM's first again, nothing kept")
 check(AN.Said({ { 2589 } }) == "TSM" and AN.Said({ { 6948 } }) == "Auctionator", "(review) the rows shown: only their addons named")
 check(AN.NoPrices(false) == L["TSM and Auctionator have no prices yet: scan the auction house with Auctionator"], "no prices: both named")
 check(AN.Status() == L["found (%s). Auction house prices for the items TSM has none for"]:format(tostring(I._.AddOnVersion("Auctionator") or "?")),

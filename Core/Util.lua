@@ -794,3 +794,92 @@ function ns.KeyHint(s)
 	for word in label:gmatch("(%a+)%+") do s = s:gsub(word .. "%+`", "`") end
 	return (s:gsub("`", (label:gsub("%%", "%%%%"))))
 end
+
+----------------------------------------------------------------------
+-- Which addon answers first where two can (1.12.12, the player: "allow users to specify which sources they prefer for
+-- priority in Terminal; can be a dot setting"): .sources (Providers/Integrations/Setup.lua). Each topic is registered by
+-- the file that asks (its sources, first to last by default; what to forget when the order changes); the player's
+-- order is kept in the settings (sourceOrder), one not installed passed over: the next one answers.
+----------------------------------------------------------------------
+
+local SRC = { topics = {}, list = {} }
+ns.Sources = SRC
+SRC.NAMES = { oneforall = "OneForAll", atlasloot = "AtlasLoot", tsm = "TSM", auctionator = "Auctionator", pawn = "Pawn",
+	questiedb = "QuestieDB" }
+-- (the words an addon may be said as)
+SRC.WORDS = { oneforall = "oneforall", ofa = "oneforall", atlasloot = "atlasloot", atlas = "atlasloot", al = "atlasloot",
+	tsm = "tsm", tradeskillmaster = "tsm", auctionator = "auctionator", atr = "auctionator", pawn = "pawn",
+	questiedb = "questiedb", questie = "questiedb" }
+
+--- A topic: `t` = { label (its syntax: "@bis"), words (what else it may be called), sources (ids, first to last),
+--- there (fn(id): is it installed with something to give), changed (fn: the order changed) }.
+function SRC.Register(id, t)
+	t.id = id
+	if not SRC.topics[id] then SRC.list[#SRC.list + 1] = id end
+	SRC.topics[id] = t
+end
+
+--- A topic's sources, first to last: the player's order (only its own sources; any left out after, in their order).
+function SRC.Order(id)
+	local t = SRC.topics[id]
+	if not t then return {} end
+	local saved = ns.db and type(ns.db.sourceOrder) == "table" and ns.db.sourceOrder[id]
+	if type(saved) ~= "table" then return t.sources end
+	local out, seen, own = {}, {}, {}
+	for _, s in ipairs(t.sources) do own[s] = true end
+	for _, s in ipairs(saved) do
+		if own[s] and not seen[s] then seen[s] = true out[#out + 1] = s end
+	end
+	for _, s in ipairs(t.sources) do
+		if not seen[s] then out[#out + 1] = s end
+	end
+	return out
+end
+
+--- Does `a` come before `b` in the topic's order?
+function SRC.Before(id, a, b)
+	for _, s in ipairs(SRC.Order(id)) do
+		if s == a then return true end
+		if s == b then return false end
+	end
+	return false
+end
+
+--- The source that answers now: the first installed, or nil.
+function SRC.Now(id)
+	local t = SRC.topics[id]
+	if not t then return nil end
+	for _, s in ipairs(SRC.Order(id)) do
+		if not t.there or ns.Safe(t.there, s) then return s end
+	end
+	return nil
+end
+
+--- Puts `first` ahead of the topic's others (nil: back to its own order); what the topic keeps is forgotten.
+function SRC.Set(id, first)
+	local t = SRC.topics[id]
+	if not (t and ns.db) then return end
+	ns.db.sourceOrder = type(ns.db.sourceOrder) == "table" and ns.db.sourceOrder or {}
+	if first then
+		local order = { first }
+		for _, s in ipairs(SRC.Order(id)) do if s ~= first then order[#order + 1] = s end end
+		ns.db.sourceOrder[id] = order
+	else
+		ns.db.sourceOrder[id] = nil
+	end
+	if next(ns.db.sourceOrder) == nil then ns.db.sourceOrder = nil end
+	if t.changed then
+		local ok, err = pcall(t.changed)
+		if not ok then ns:Trace("sources: " .. id .. "'s change failed: " .. tostring(err)) end
+	end
+end
+
+--- The topic a word names ("bis", "@bis", "prices"), or nil.
+function SRC.TopicOf(word)
+	word = ns.Lower(tostring(word or "")):gsub("^@", "")
+	for _, id in ipairs(SRC.list) do
+		if id == word then return id end
+		for w in (SRC.topics[id].words or ""):gmatch("%S+") do if w == word then return id end end
+	end
+	return nil
+end

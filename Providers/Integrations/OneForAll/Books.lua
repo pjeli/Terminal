@@ -109,10 +109,15 @@ function B.Progress(rows)
 	return done, #rows
 end
 
+--- Are the books (and their rewards) QuestieDB's: OneForAll not there, or QuestieDB's put first (.sources books
+--- questiedb, 1.12.12) and read?
+function B.FromQuestie()
+	return not OA.Loaded() or select(2, B.Data()) == "QuestieDB"
+end
 --- The next reward tier and how many books it takes; nil when every tier is reached (or none known). OneForAll's tiers,
 --- else QuestieDB's whose count is known (1.5.2).
 function B.NextReward(done)
-	for _, t in ipairs(B.Rewards() or (not OA.Loaded() and B.QuestieRewards(true)) or {}) do
+	for _, t in ipairs((not B.FromQuestie() and B.Rewards()) or (B.FromQuestie() and B.QuestieRewards(true)) or {}) do
 		if t.need and done < t.need then return t end
 	end
 	return nil
@@ -291,11 +296,18 @@ function B.QuestieRewards(quiet)
 	return out
 end
 
---- The books and whose list they are: OneForAll's when it has one, else QuestieDB's (nil: neither, or not read yet).
+--- .sources books questiedb (1.12.12): QuestieDB's books ahead of OneForAll's.
+function B.QuestieFirst()
+	local S = ns.Sources
+	return S ~= nil and S.Before("books", "questiedb", "oneforall")
+end
+--- The books and whose list they are: OneForAll's when it has one, else QuestieDB's (nil: neither, or not read yet);
+--- QuestieDB's first with .sources books questiedb, once read.
 function B.Data()
 	local ofa = OA.Loaded() and B.OFAData() or nil
+	local q = qd.list and #qd.list > 0 and qd.list or nil
+	if q and (B.QuestieFirst() or not ofa) then return q, "QuestieDB" end
 	if ofa then return ofa, "OneForAll" end
-	if qd.list and #qd.list > 0 then return qd.list, "QuestieDB" end
 	return nil
 end
 
@@ -374,11 +386,23 @@ function B.Setup()
 	if OA.Loaded() and B.OFAData() then
 		B.Rewards()
 		RegisterBooks()
-		return
+		-- (QuestieDB's read too when they're put first: they take over once read)
+		if not B.QuestieFirst() then return end
 	end
 	if QD and (QD.HasQuestie() or QD.Lib()) then QD.OnReady(BuildWhenQuiet) end
 end
 OA.AddSetup(B.Setup)
+if ns.Sources then
+	ns.Sources.Register("books", { label = "@book", words = "book library librarybooks", sources = { "oneforall", "questiedb" },
+		there = function(id)
+			if id == "oneforall" then return OA.Loaded() and B.OFAData() ~= nil end
+			return (qd.list and #qd.list > 0) or (QD and (QD.HasQuestie() or QD.Lib())) and true or false
+		end,
+		changed = function()
+			if B.QuestieFirst() and not (qd.list or qd.building) and QD and (QD.HasQuestie() or QD.Lib()) then QD.OnReady(BuildWhenQuiet) end
+			if ns.providers.book then ns:Changed("book") end
+		end })
+end
 if I._ then I._.SetupBooks = B.Setup end
 OA.AddStatus(function()
 	return nil -- (the Library Books: a line of their own, "Library Books:", whoever gives them: B.Status)
@@ -453,14 +477,15 @@ local function RewardRows(done)
 			if r then out[#out + 1] = r end
 		end
 	end
-	local tiers = B.Rewards()
+	local fromQ = B.FromQuestie()
+	local tiers = not fromQ and B.Rewards()
 	if tiers then
 		for _, t in ipairs(tiers) do
 			local title = t.quest or t.label or ""
 			local books = L["%d books"]:format(t.need)
 			Add(t, title .. ": " .. books .. (done >= t.need and ("  " .. L["(reached)"]) or ""), ns.Detail(title, books))
 		end
-	elseif not OA.Loaded() then
+	elseif fromQ then
 		for _, t in ipairs(B.QuestieRewards()) do
 			-- (the books it takes, as OneForAll's say, when its text tells; else the level it's for)
 			local takes = t.need and L["%d books"]:format(t.need) or L["Lv %d"]:format(t.level)
@@ -480,7 +505,7 @@ function B.Answer(q)
 	if q.rewards then
 		local rows = RewardRows(done)
 		if #rows == 0 then
-			return { ns.NoteRow(OA.Loaded() and L["OneForAll lists no rewards for the Library Books"]
+			return { ns.NoteRow(not B.FromQuestie() and L["OneForAll lists no rewards for the Library Books"]
 				or L["QuestieDB lists no rewards for the Library Books"]) }, L["Library Book rewards"]
 		end
 		return rows, L["Library Book rewards"] .. SEP .. progress

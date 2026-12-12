@@ -406,8 +406,21 @@ F.ForgetPawn = function() pawnKept = {} end -- (tests)
 function F.PawnRole(name) return 'Pawn "' .. tostring(name) .. '"' end
 --- Pawn's scales judging is:upgrade now (none picked in .weights), or nil.
 function F.PawnJudges()
-	if F.MyRoles() then return nil end
+	if F.MyRoles() or F.OneForAllFirst() then return nil end
 	return (F.PawnScales())
+end
+--- .sources upgrades oneforall (1.12.12): OneForAll's gear value judges ahead of Pawn's scales, when it's there.
+function F.OneForAllFirst()
+	local S, G = ns.Sources, ns.OneForAllGear
+	return S ~= nil and S.Before("upgrades", "oneforall", "pawn") and G ~= nil and G.Available() or false
+end
+if ns.Sources then
+	ns.Sources.Register("upgrades", { label = "is:upgrade", words = "upgrade weights", sources = { "pawn", "oneforall" },
+		there = function(id)
+			if id == "pawn" then return F.PawnScales() ~= nil end
+			return ns.OneForAllGear ~= nil and ns.OneForAllGear.Available()
+		end,
+		changed = function() if F.ForgetPawn then F.ForgetPawn() end end })
 end
 --- .integrations' Pawn line, or nil when Pawn isn't there.
 function F.PawnStatus()
@@ -511,8 +524,8 @@ function F.MyWeightSets()
 	local class = MyClass()
 	local roles = F.MyRoles()
 	if not roles then
-		-- (Pawn's scales shown in its tooltips, when nothing's picked in .weights: 1.7.3)
-		local pawn = F.PawnScales()
+		-- (Pawn's scales shown in its tooltips, when nothing's picked in .weights: 1.7.3; not with OneForAll first)
+		local pawn = F.PawnJudges()
 		if pawn then
 			local out = {}
 			for i, s in ipairs(pawn) do out[i] = { F.Scaled(s.w), F.PawnRole(s.name) } end
@@ -1194,7 +1207,7 @@ ns:RegisterCommand("weights", {
 		for _, r in ipairs(F.RolesOf(MyClass())) do
 			out[#out + 1] = { r[1], r[1] == "custom" and F.WeightsText(F.CustomWeights().w, 4) or F.WeightsText(r[2], 4) }
 		end
-		out[#out + 1] = { "all", F.PawnScales() and L["your Pawn scales, as Pawn shows them"] or L["the tree your talent points are in"] }
+		out[#out + 1] = { "all", (F.PawnScales() and not F.OneForAllFirst()) and L["your Pawn scales, as Pawn shows them"] or L["the tree your talent points are in"] }
 		out[#out + 1] = { "set", L["your own: .weights set str=2 agi=1 sta=0.5"] }
 		out[#out + 1] = { "pawn", F.PawnScales() and L["your Pawn scales, as Pawn shows them"] or L["paste a Pawn scale string"] }
 		out[#out + 1] = { "paste", L["paste a Pawn scale string"] }
@@ -1211,7 +1224,7 @@ ns:RegisterCommand("weights", {
 		if args ~= "" then
 			if low == "all" or low == "reset" or low == "none" or low == "allround" or low == "auto" or low == "talents" then
 				F.SetRoles(nil)
-				lines[#lines + 1] = F.PawnScales() and L["Upgrades: judged by your Pawn scales again."]
+				lines[#lines + 1] = F.PawnJudges() and L["Upgrades: judged by your Pawn scales again."]
 					or L["Upgrades: judged for the tree your talent points are in again."]
 			elseif first == "set" then
 				-- your own: .weights set str=2 agi=1 sta=0.5
@@ -1278,7 +1291,7 @@ ns:RegisterCommand("weights", {
 		-- repeated it under another name)
 		local default, fromTalents
 		-- (Pawn's scales shown in its tooltips judge when none is picked: not your talents' tree; 1.7.3)
-		local pawn = not picked and F.PawnScales() or nil
+		local pawn = not picked and F.PawnJudges() or nil
 		if not picked and not pawn then default, fromTalents = F.UnpickedTree(class) end
 		if not picked and not default and not pawn then lines[#lines + 1] = "  " .. L["Now: %s"]:format(F.WeightsText(GENERIC, 30)) end
 		if default then on[default] = true end
@@ -1304,7 +1317,7 @@ ns:RegisterCommand("weights", {
 				.. (#s.ignored > 0 and (" " .. L["(not weighed here: %s)"]:format(table.concat(s.ignored, ", "))) or "")
 		end
 		local tree1 = (F.ROLES[class or ""] and F.ROLES[class][1] and F.ROLES[class][1][1]) or "arms"
-		lines[#lines + 1] = F.PawnScales() and L[".weights <tree> picks one (.weights %s); .weights all goes back to your Pawn scales."]:format(tree1)
+		lines[#lines + 1] = (F.PawnScales() and not F.OneForAllFirst()) and L[".weights <tree> picks one (.weights %s); .weights all goes back to your Pawn scales."]:format(tree1)
 			or L[".weights <tree> picks one (.weights %s); .weights all goes back to the tree your talent points are in (none spent: your class's levelling tree)."]:format(tree1)
 		lines[#lines + 1] = "  " .. L["Hit, crit, dodge, parry and block per 1%; defense per point of skill; the rest per point."]
 		-- (the hit cap: what you have now against it)

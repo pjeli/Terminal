@@ -287,6 +287,20 @@ do
 			"with OneForAll: its sets, AtlasLoot's not read: " .. tostring(source) .. " / " .. asked)
 		A.WarmAtlasSets(ns:GetEntries(ns.providers.loot)); FlushAll()
 		check(asked == 0, "nor read ahead")
+		-- (1.12.12) .sources itemsets atlasloot: AtlasLoot's first once it has any, @itemset following its loot list
+		ns.commands.sources.run("sets atlasloot")
+		sets, source = A.Sets()
+		check(source == "AtlasLoot" and sets and #sets > 0 and asked > 0 and ns.providers.itemset.follows == "loot",
+			".sources itemsets atlasloot: AtlasLoot's, following its loot list: " .. tostring(source))
+		local atlasSets = A.AtlasSets
+		A.AtlasSets = function() return {} end
+		sets, source = A.Sets()
+		check(source == "OneForAll", "AtlasLoot first but no sets from it yet: OneForAll's meanwhile: " .. tostring(source))
+		A.AtlasSets = atlasSets
+		ns.commands.sources.run("itemsets reset")
+		sets, source = A.Sets()
+		check(source == "OneForAll" and ns.providers.itemset.follows == nil and ns.db.sourceOrder == nil, "reset: OneForAll's first again")
+		A.ForgetAtlasSets()
 		lines = table.concat(ns.commands.integrations.run(""), "\n")
 		check(lines:find("  " .. L["Item sets:"] .. " " .. L["%d from %s (%s)"]:format(1, "OneForAll", "@itemset"), 1, true),
 			".integrations: its own line, naming OneForAll then (1.4.16): " .. lines)

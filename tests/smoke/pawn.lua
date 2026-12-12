@@ -159,6 +159,20 @@ do
 	check(F.PawnJudges() ~= nil, "Pawn's scales judge (none picked)")
 	local G = ns.OneForAllGear
 	if G and G.Judge then check(G.Judge() == nil, "OneForAll's gear value not used while Pawn's scales judge") end
+	-- (1.12.12) .sources upgrades oneforall: OneForAll's gear value ahead of Pawn's scales, when it's there
+	if G then
+		local avail = G.Available
+		ns.Sources.Set("upgrades", "oneforall")
+		check(F.PawnJudges() ~= nil and not F.OneForAllFirst(), "OneForAll first but its gear value not there: Pawn's scales still")
+		G.Available = function() return true end
+		check(F.PawnJudges() == nil and F.OneForAllFirst() and ns.Sources.Now("upgrades") == "oneforall",
+			".sources upgrades oneforall: Pawn's scales step aside")
+		local sets = F.MyWeightSets()
+		check(not tostring(sets[1] and sets[1][2] or ""):find("Pawn", 1, true), "and don't weigh the rest: " .. tostring(sets[1] and sets[1][2]))
+		ns.Sources.Set("upgrades", nil)
+		check(F.PawnJudges() ~= nil and ns.db.sourceOrder == nil, "reset: Pawn's scales first again")
+		G.Available = avail
+	end
 	-- a pasted Pawn string is read as before
 	local w, name = F.ParsePawn('( Pawn: v1: "Bear": Stamina=1, Armor=0.1, Agility=0.5 )')
 	check(w and name == "Bear" and w.sta == 1 and w.agi == 0.5, "a pasted Pawn string: read as before")

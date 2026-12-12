@@ -1,7 +1,8 @@
 local ns = select(2, ...)
 local L = ns.L
 
--- Auction house prices: TradeSkillMaster first, Auctionator where it has none (1.5.1, the player's ask).
+-- Auction house prices: TradeSkillMaster first, Auctionator where it has none (1.5.1, the player's ask); the other way
+-- round with .sources prices auctionator (1.12.12).
 --
 -- Each read through its public API only, at run time, while it's installed; nothing of either is copied into Terminal
 -- (both licences: all rights reserved), and their files aren't read.
@@ -146,12 +147,17 @@ function AN.Price(id, link, now)
 	local got = prices[key]
 	if got == nil then
 		local from
-		got = AskTSM(id, link, now and TSM.NOW or TSM.KEYS)
-		if got then from = "tsm"
-		else
-			got = Ask("GetAuctionPriceByItemLink", "GetAuctionPriceByItemID", id, link)
-			if got and got <= 0 then got = nil end
-			from = got and "atr" or nil
+		local S = ns.Sources
+		for _, src in ipairs(S and S.Order("prices") or AN.ORDER) do
+			if src == "tsm" then
+				got = AskTSM(id, link, now and TSM.NOW or TSM.KEYS)
+				from = got and "tsm" or nil
+			else
+				got = Ask("GetAuctionPriceByItemLink", "GetAuctionPriceByItemID", id, link)
+				if got and got <= 0 then got = nil end
+				from = got and "atr" or nil
+			end
+			if got then break end
 		end
 		prices[key], by[key] = got or false, from or false
 		if from then used[from] = true end
@@ -160,6 +166,12 @@ function AN.Price(id, link, now)
 end
 
 AN.NAMES = { tsm = TSM.NAME, atr = "Auctionator" }
+AN.ORDER = { "tsm", "auctionator" }
+if ns.Sources then
+	ns.Sources.Register("prices", { label = "ahprice", words = "price ah auction auctions", sources = AN.ORDER,
+		there = function(id) if id == "tsm" then return TSM.On() end return AN.AtrOn() end,
+		changed = function() AN.Forget() end })
+end
 --- Which addon gave its price: "TSM", "Auctionator", or nil (none). (`now` as AN.Price's)
 function AN.SourceOf(id, link, now)
 	local key = ItemLink(link) or id

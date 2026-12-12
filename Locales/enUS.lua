@@ -285,6 +285,7 @@ L["%s/%s worn"] = true
 L["%s:  %d in all"] = true
 L["%s: %d min left"] = true
 L["%s: %s"] = true
+L["%s: %s, now %s"] = true
 L["%s: Questie doesn't know who starts it."] = true
 L["%s: already the default (%s)"] = true
 L["%s: back to %s"] = true
@@ -1529,6 +1530,7 @@ L["Not learned"] = true
 L["Not loaded"] = true
 L["Not on my action bars"] = true
 L["Not once you know %s"] = true
+L["Not one of these: %s"] = true
 L["Not ready yet: try again in a moment."] = true
 L["Not taken"] = true
 L["Not tried again since the game blocked them: %s (.debug reset tries them again)"] = true
@@ -2401,6 +2403,7 @@ L["Where to get reagents by skinning, fishing or disenchanting (OneForAll) is un
 L["Where to learn %s"] = true
 L["Where your friends are"] = true
 L["Which %s?"] = true
+L["Which addon answers first where two can: .sources <what> <addon> puts it first; .sources <what> reset, or .sources reset, goes back"] = true
 L["Which alias? .unalias <name> (.alias lists them)"] = true
 L["Which line? .explain @npc is:vendor sort:distance"] = true
 L["Which stats? .weights set str=2 agi=1 sta=0.5"] = true
