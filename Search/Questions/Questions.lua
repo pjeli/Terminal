@@ -52,7 +52,8 @@ Scan.ANSWERS = {
 	-- "quests to turn in", "turn in quests": your quest log's ready ones (Search/Questions/Suggest.lua)
 	Asks("TurnIn", { examples = { "quests to turn in", "which quests are ready" } }),
 	-- "who gives the defias brotherhood", "where do i turn in ...": its giver, its turn-in NPC (Suggest.lua)
-	Asks("QuestPeople", { custom = "a quest's giver or turn-in NPC: no relation in the search for it" }),
+	Asks("QuestPeople", { custom = "a quest's giver or turn-in NPC: no relation in the search for it",
+		examples = { "who gives wanted hogger", "where do i turn in wanted hogger" } }),
 	-- "why can't i take the defias brotherhood", "can i take ...", "why isn't ... offered": what stops you, each reason a
 	-- row (QuestAccess.lua: QuestieDB's prerequisites, exclusive quests, level cap, breadcrumbs...)
 	Asks("QuestAccess", { examples = { "why cant i take wanted hogger", "can i take wanted hogger", "why isnt wanted hogger offered" },
@@ -65,7 +66,8 @@ Scan.ANSWERS = {
 	Asks("NearQuests", { examples = { "quests near me", "turn ins near me" },
 		custom = "quests by their giver's distance, turn-ins as NPCs" }),
 	-- "deadmines bosses": an instance's bosses from AtlasLoot, each leading to its loot (Suggest.lua)
-	Asks("InstanceBosses", { custom = "boss rows whose Enter walks to the drops chain" }),
+	Asks("InstanceBosses", { custom = "boss rows whose Enter walks to the drops chain",
+		examples = { "deadmines bosses", "bosses in the stockade" } }),
 	-- "quests that start from an item": the quests an item starts (Suggest.lua)
 	Asks("ItemQuests", { examples = { "quests that start from an item" } }),
 	-- "what level is hogger", "duskwood level": the level Terminal has for it (Suggest.lua)
@@ -92,7 +94,8 @@ Scan.ANSWERS = {
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)
 	Asks("XpRate", { examples = { "xp per hour", "how long to level" }, custom = "this session's experience" }),
 	-- "quests for stormwind rep", "how do i get exalted with timbermaw": Rewards.lua's ns.RepQuests
-	Asks("RepQuests", { custom = "ranked by the reputation the faction asked for gives" }),
+	Asks("RepQuests", { custom = "ranked by the reputation the faction asked for gives",
+		examples = { "quests for stormwind rep", "stormwind rep quests" } }),
 	-- "tailoring quests", "daily quests", "quests that need honored with stormwind": Rewards.lua's ns.QuestNeeds
 	Asks("QuestNeeds", { examples = { "tailoring quests", "daily quests" }, custom = "a standing needed: no filter says it" }),
 	Asks("QuestsHere", { over = { "Zones" }, custom = "your level or zone not known: says so", examples = { "quests here", "zone quests" } }),
@@ -110,10 +113,14 @@ Scan.ANSWERS = {
 	Asks("Skyborne", { examples = { "nearest leyline", "leylines in ashenvale", "skyborne spots" } }),
 	-- "what should i auction": your bag items worth more on the auction house, with TSM or Auctionator (AuctionValues.lua;
 	-- was before the auctions' question: "what can i sell on the ah" isn't about what you've posted)
-	Asks("AuctionatorQ", { over = { "Auctions" }, custom = "bags and bank together, your alts', everywhere: one row per item" }),
-	Asks("AhUpgradesQ", { custom = "gain per gold over one row per item" }), -- ("ah upgrades": AuctionValues.lua)
-	-- ("ah value of my mats": "@mats | sum ahvalue", was ahead of the chains' "... mats")
-	Asks("AhValueQ", { over = { "Chains" }, steps = true, line = function(q) return q.line end }),
+	Asks("AuctionatorQ", { over = { "Auctions" }, custom = "bags and bank together, your alts', everywhere: one row per item",
+		examples = { "what should i auction", "items to auction" } }),
+	Asks("AhUpgradesQ", { custom = "gain per gold over one row per item", -- ("ah upgrades": AuctionValues.lua)
+		examples = { "ah upgrades", "cheapest upgrades on the ah" } }),
+	-- ("ah value of my mats": "@mats | sum ahvalue", was ahead of the chains' "... mats"; and of the vendor's worth,
+	-- "what are my bags worth": the auction house's, with TSM or Auctionator)
+	Asks("AhValueQ", { over = { "Chains", "BagWorth" }, steps = true, line = function(q) return q.line end,
+		examples = { "what are my mats worth", "my bags ah value" } }),
 	-- ("what are my bags worth": "in:bags | sum value"; Suggest.lua)
 	Asks("BagWorth", { examples = { "what are my bags worth", "bag value" }, steps = true, line = function(q) return q.line end }),
 	-- "what is in my bank": this character's bank (@bank, Providers/Stored.lua)
@@ -131,6 +138,7 @@ Scan.ANSWERS = {
 	-- "how do i get into mc", "how do i get attuned to onyxia": its steps (Attunements.lua; was before the chains, whose
 	-- "how do i get" is where to get an item)
 	{ id = "AttuneHow", over = { "Chains" }, custom = "a chain already: the same pipeline either way",
+		examples = { "how do i get into mc", "molten core attunement steps" },
 		ask = function(text) local A = ns.Attune and ns.Attune.Q return A and A.How(text) end,
 		answer = function(q) return ns.Attune.Q.Answer(q) end,
 		toAdvanced = function(q) return ns.Attune.Q.ToAdvanced(q) end },
@@ -144,6 +152,7 @@ Scan.ANSWERS = {
 	-- "healing talents", "shaman crit talents", "druid regen talents": talents by what they do (Search/Questions/Talents.lua;
 	-- was before the chains and searches: "talents for crit" isn't a chain, "crit" and "healing" aren't an item's stats here)
 	{ id = "Talents", over = { "Chains" }, custom = "descriptions read with families of like words, yours first",
+		examples = { "healing talents", "shaman crit talents" },
 		ask = function(text) local T = ns.TalentsQ return T and T.Question(text) end,
 		answer = function(q) return ns.TalentsQ.Answer(q) end },
 	-- a chain ("thorium belt > mats", "mats for thorium belt"): Chains.lua. (a ">" chain runs whichever way it came, in
@@ -175,10 +184,12 @@ Scan.ANSWERS = {
 	-- "what can i train in tailoring", "tailoring training", "profession training": the recipes a trainer teaches you
 	-- don't know (Search/Questions/ProfTraining.lua; was before What's Training's, whose "what can i train" is your
 	-- class's spells)
-	Asks("ProfTraining", { over = { "WhatsTraining" }, custom = "can-learn first, then the skill needed, with the next rank's text" }),
+	Asks("ProfTraining", { over = { "WhatsTraining" }, custom = "can-learn first, then the skill needed, with the next rank's text",
+		examples = { "what can i train in tailoring", "tailoring training" } }),
 	-- "what can i train", "what do i learn next level", "how much is training", "when do i learn fireball": What's
 	-- Training's spells (WhereToLearn.lua; after the recipes': "recipes i can learn" is theirs)
 	{ id = "WhatsTraining", over = { "ClassSpells" }, custom = "what training costs: the list with its total",
+		examples = { "what can i train", "what do i learn next level", "how much is training" },
 		ask = function(text) local W = ns.WhatsTraining and ns.WhatsTraining.Q return W and W.Question(text) end,
 		line = function(q) return ns.WhatsTraining.Q.Line(q) end, note = function(q, rows) return ns.WhatsTraining.Q.Footer(q, rows) end,
 		empty = function(q) return ns.WhatsTraining.Q.None(q) end,
@@ -188,6 +199,7 @@ Scan.ANSWERS = {
 	-- "druid spells", "upcoming spells", "when do i learn travel form": every class's spells (Search/Questions/ClassSpells.lua;
 	-- after What's Training's, which answers for your class when it's there)
 	{ id = "ClassSpells", custom = "the next level something is learned at, a rank at a level, a name your class's first",
+		examples = { "druid spells", "upcoming spells", "when do i learn travel form" },
 		ask = function(text) local C = ns.ClassSpells and ns.ClassSpells.Q return C and C.Question(text) end,
 		line = function(q) return ns.ClassSpells.Q.Line(q) end, note = function(q) return ns.ClassSpells.Q.Footer(q) end,
 		empty = function(q) return ns.ClassSpells.Q.None(q) end,
@@ -274,12 +286,14 @@ Scan.ANSWERS = {
 	-- "outlaw sabre quest", "quest for outlaw sabre": the quests rewarding it (Rewards.lua; only when the words name a
 	-- quest reward, and no quest is called that)
 	{ id = "RewardQuests", custom = "the quests in the order of the items they reward, with the item's chain",
+		examples = { "outlaw sabre quest", "quest for outlaw sabre" },
 		ask = function(text) return ns.QuestRewards and ns.QuestRewards.Question(text) end,
 		answer = function(q) return ns.QuestRewards.Answer(q) end,
 		toAdvanced = function(q) return ns.QuestRewards.ToAdvanced(q) end },
 	-- "my attunements", "raid attunements", "my keys", "class quests": Attune's list (Attunements.lua; was late: "dungeon
 	-- quests to share", "grey dungeon quests" are the group's and the quest log's)
 	{ id = "Attunements", custom = "words name attunements, else their steps' text",
+		examples = { "my attunements", "raid attunements" },
 		ask = function(text) local A = ns.Attune and ns.Attune.Q return A and A.List(text) end,
 		line = function(q) return ns.Attune.Q.Line(q) end, note = function(q, rows) return ns.Attune.Q.Footer(q, rows) end,
 		empty = function(q) return ns.Attune.Q.None(q) end,

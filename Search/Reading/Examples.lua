@@ -338,7 +338,9 @@ local function Gather()
 			local free = 0
 			local C = C_Container
 			for bag = 0, (_G.NUM_BAG_SLOTS or 4) do
-				local slots, kind = C and C.GetContainerNumFreeSlots and Safe(C.GetContainerNumFreeSlots, bag)
+				-- (both values, as Suggest.lua's junk check: `C and f()` kept one, a quiver's or herb bag's room counted)
+				local slots, kind = 0, 0
+				if C and C.GetContainerNumFreeSlots then slots, kind = Safe(C.GetContainerNumFreeSlots, bag) end
 				if (Num(kind) or 0) == 0 then free = free + (Num(slots) or 0) end
 			end
 			local SG = ns.Suggest

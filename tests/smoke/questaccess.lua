@@ -232,7 +232,8 @@ do
 			[203] = { name = "Plain Errand", questLevel = 11, zoneOrSort = Z, startedBy = { { 240 } } },
 			[204] = { name = "Deep Errand", questLevel = 11, zoneOrSort = Z, startedBy = { { 240 } } },
 			[205] = { name = "The Lead In", questLevel = 11, zoneOrSort = Z, startedBy = { { 240 } } },
-			[206] = { name = "Two Givers", questLevel = 11, zoneOrSort = Z, startedBy = { { 250, 240 } } }, -- (the Horde's listed first)
+			[206] = { name = "Two Givers", questLevel = 11, zoneOrSort = Z, startedBy = { { 250, 240 } }, -- (the Horde's listed first)
+				finishedBy = { { 250, 240 } } },
 			-- (release review) a three-step OneForAll chain: only its last step unlocks the quest
 			[207] = { name = "Step One", questLevel = 11, zoneOrSort = Z, startedBy = { { 240 } } },
 			[208] = { name = "Step Two", questLevel = 11, zoneOrSort = Z, startedBy = { { 240 } } },
@@ -270,6 +271,21 @@ do
 		-- (1.6.8, the mismatch hunt) its giver for distance, Shift+Enter and the map: one of yours, not the first listed
 		if ns.Pipes.ForgetFriendly then ns.Pipes.ForgetFriendly() end
 		check(I.QuestGiver(206) == 240, "[giver] two givers, the other side's listed first: yours: " .. tostring(I.QuestGiver(206)))
+		-- (review) "quests near me": the row names its giver (I.QuestGiver's two values: `x and f()` kept one, the detail
+		-- was just the distance); "turn ins near me": of two turn-in NPCs yours (I.PickFriendly), not the first listed
+		do
+			local was = { here = I.Here, dist = I.NpcDistance, quests = ns.providers.quests }
+			I.Here = function() return { cont = 0, x = 0, y = 0 } end
+			I.NpcDistance = function() return 100 end
+			local said
+			for _, e in ipairs(ns.NearQuests.Answer({})) do if e.key == 206 then said = tostring(e.detail) end end
+			ns.providers.quests = { id = "quests", label = "Quests", aliases = {}, _dirty = true,
+				collect = function() return { { kind = "quests", key = 206, name = "Two Givers", questID = 206, complete = true } } end }
+			local turn = ns.NearQuests.Answer({ turn = true })
+			I.Here, I.NpcDistance, ns.providers.quests = was.here, was.dist, was.quests
+			check(said and said:find("Marshal Dughan", 1, true), "[near] quests near me: the row names its giver: " .. tostring(said))
+			check(turn[1] and turn[1].name == "Marshal Dughan", "[near] turn ins near me: your side's turn-in NPC: " .. tostring(turn[1] and turn[1].name))
+		end
 		local vet
 		for _, e in ipairs(list) do if rawget(e, "key") == 201 then vet = e end end
 		check(tostring(ns.FIELD_DETAIL.cantake(vet)):find(ns.L["Requires level %d"]:format(20), 1, true),

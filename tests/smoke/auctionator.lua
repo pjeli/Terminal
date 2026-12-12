@@ -55,6 +55,31 @@ AN.Setup()
 check(AN.On() and dbUpdate ~= nil, "with it: on, and told when its prices change (RegisterForDBUpdate)")
 check(not ns.Integrations.AddonMissing("TradeSkillMaster"), "not missing")
 check(AN.Status():find("found", 1, true), ".integrations: " .. AN.Status())
+-- (review) with prices, the auction house's questions' examples are theirs (question_registry.lua's harness has no
+-- prices: it can't tell); "what are my bags worth" is the AH value's, both understanding it as well: by its `over`
+-- (BagWorth's vendor worth), not by the list's order
+do
+	local Q = ns.Questions
+	local easyWas = ns.db.easyMode
+	ns.db.easyMode = true; UI:EasyChanged()
+	local wrong = {}
+	local function Owner(line, id)
+		local r = Q.Ranked(line)
+		local top, second = r[1], r[2]
+		if not (top and top.a.id == id) then wrong[#wrong + 1] = line .. " -> " .. tostring(top and top.a.id) return end
+		if second and second.n == top.n and not second.a.last then
+			local declared = false
+			for _, o in ipairs(top.a.over or {}) do if o == second.a.id then declared = true end end
+			if not declared then wrong[#wrong + 1] = line .. ": " .. id .. " = " .. second.a.id .. " by the list's order" end
+		end
+	end
+	for _, id in ipairs({ "AuctionatorQ", "AhUpgradesQ", "AhValueQ" }) do
+		for _, line in ipairs(Q.ById(id).examples or {}) do Owner(line, id) end
+	end
+	Owner("what are my bags worth", "AhValueQ")
+	ns.db.easyMode = easyWas; UI:EasyChanged()
+	check(#wrong == 0, "[questions: examples] with prices: the auction house's: " .. table.concat(wrong, "; "))
+end
 
 -- prices: asked once an item till its data changes
 asked = 0

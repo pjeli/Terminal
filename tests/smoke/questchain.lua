@@ -151,6 +151,9 @@ do
 		check(ns.QuestChains.Question("my quest chains") and ns.QuestChains.Question("quest chains in my log")
 			and not ns.QuestChains.Question("quest chain for kobold mines") and not ns.QuestChains.Question("my quests"),
 			"[my chains] the question, and not the others")
+		-- (review) a quest word or "questline" needed: "my chains" is Simple mode's search for chain items
+		check(not ns.QuestChains.Question("my chains") and not ns.QuestChains.Question("my chain") and ns.QuestChains.Question("my questlines")
+			and ns.QuestChains.Question("my quest chain"), "[my chains] \"my chains\": a search, not the question; \"my questlines\": it")
 		local rows = ns.QuestChains.Answer()
 		check(#rows == 1 and rows[1].name == "Kobold Mines"
 			and tostring(rows[1].detail):find(L["step %d of %d"]:format(2, 6), 1, true)

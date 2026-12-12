@@ -293,6 +293,19 @@ do
 		and Q.Question("training") == nil and Q.Question("what can i train in moonglade") == nil and Q.Question("@training") == nil,
 		"not its questions: recipes, trainers, a word alone, words naming none of its spells, Advanced syntax")
 	check(ns.MissingRecipes == nil or ns.MissingRecipes.Question("what can i learn") == nil, "\"what can i learn\" isn't the recipes'")
+	-- (review) "what's new" is the changelog's (the empty prompt says so), not What's Training's: "new" learns only beside a
+	-- spell or training word
+	check(Q.Question("what's new") == nil and Q.Question("what is new") == nil and Q.Question("new spells") ~= nil,
+		"\"what's new\": not its question; \"new spells\" still is")
+	-- (its registry examples are its own here, with its data: question_registry.lua's harness has none)
+	do
+		local wrong = {}
+		for _, line in ipairs(ns.Questions.ById("WhatsTraining").examples or {}) do
+			local top = ns.Questions.Ranked(line)[1]
+			if not (top and top.a.id == "WhatsTraining") then wrong[#wrong + 1] = line .. " -> " .. tostring(top and top.a.id) end
+		end
+		check(#wrong == 0, "[questions: examples] What's Training's, with its data: " .. table.concat(wrong, "; "))
+	end
 	check(ns.Spells == nil or ns.Spells.Question("spells to learn") == nil, "\"spells to learn\" isn't Spells.lua's")
 	-- (in Simple mode, typed)
 	ns.db.easyMode = true; UI:EasyChanged()

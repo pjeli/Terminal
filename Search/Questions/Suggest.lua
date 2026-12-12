@@ -25,6 +25,8 @@ local SG = {}
 ns.Suggest = SG
 
 local Lower, Safe, Str, Num = ns.Lower, ns.Safe, ns.Str, ns.Num
+-- (a name as a question's words read it: "Zul'Farrak" is typed "zulfarrak", what was typed lost its apostrophes)
+local QName = ns.QuestionName
 local SEP = ns.DETAIL_SEP
 
 SG.MAX = 8            -- rows when asked
@@ -736,10 +738,19 @@ function NQ.Answer(q)
 	end
 	if q.turn then
 		local seen = {}
+		-- (of several turn-in NPCs, the one to send you to: one of your side, the nearest; I.QuestGiver's rule for givers.
+		-- The first listed was taken, maybe the other side's)
+		local function RowOf(nid) return I.NpcRow and I.NpcRow(nid) or nil end
+		local function DistOf(nid)
+			if type(nid) ~= "number" then return false end
+			return I.NpcDistance and I.NpcDistance(nid, here) or nil
+		end
 		for _, e in ipairs(Entries("quests", true)) do
 			if e.complete and e.questID then
 				local by = DB and Safe(DB.QueryQuestSingle, e.questID, "finishedBy")
-				local npc = type(by) == "table" and type(by[1]) == "table" and by[1][1]
+				local npcs = type(by) == "table" and type(by[1]) == "table" and by[1]
+				local npc = npcs and npcs[1]
+				if npc and npcs[2] and I.PickFriendly then npc = I.PickFriendly(npcs, RowOf, DistOf) or npc end
 				local row = npc and not seen[npc] and I.NpcRow and I.NpcRow(npc)
 				if row then seen[npc] = true; Add(row, npc, e.name) end
 			end
@@ -750,7 +761,9 @@ function NQ.Answer(q)
 		local fits = Z and Z.QuestFitter and level and Z.QuestFitter(level)
 		for _, e in ipairs(fits and Entries("questie", true) or {}) do
 			if fits(e) then
-				local npc, giver = I.QuestGiver and I.QuestGiver(e.qid)
+				-- (both values: `I.QuestGiver and I.QuestGiver(...)` kept one, the giver's name lost)
+				local npc, giver
+				if I.QuestGiver then npc, giver = I.QuestGiver(e.qid) end
 				if npc then Add(e, npc, giver) end
 			end
 		end
@@ -791,7 +804,7 @@ function IB.Question(text)
 	local S = ns.Shorthand -- ("vc bosses": its full name, Shorthand.lua)
 	local exp = S and type(S[want]) == "table" and S[want] or {}
 	local names = { [want] = true, ["the " .. want] = true }
-	for _, f in ipairs(exp) do if type(f) == "string" then names[f] = true end end
+	for _, f in ipairs(exp) do if type(f) == "string" then names[QName(f)] = true end end
 	local function Fits(li)
 		if names[li] then return true end
 		if #want < 4 then return false end
@@ -872,6 +885,7 @@ function HV.Answer(q)
 		for _, e in ipairs(list) do
 			local id = e.itemID or rawget(e, "key")
 			local n = rawget(e, "_lname") or Lower(tostring(e.name))
+			if n:find("'", 1, true) then n = QName(n) end -- ("giants strength": the words lost their apostrophes)
 			local ok = id and not seen[id]
 			for _, w in ipairs(words) do if ok and not n:find(w, 1, true) then ok = false end end
 			if ok then
@@ -945,9 +959,17 @@ local LV_SAID = { "^what level is (.+)$", "^what level are (.+)$", "^what lvl is
 local LV_ASKED = { [1] = true, [2] = true, [3] = true, [4] = true, [8] = true }
 local function Named(list, want)
 	for _, e in ipairs(list) do
-		local n = rawget(e, "_lname") or Lower(tostring(e.name))
+		local n = QName(rawget(e, "_lname") or tostring(e.name))
 		if n == want or n == "the " .. want then return e end
 	end
+end
+-- (Questie's NPC names keep their apostrophes, the question's words lost them: the words as typed, apostrophes kept, for
+-- pattern `pat`; nil when there were none)
+local function AsTyped(text, pat)
+	if not text:find("'", 1, true) then return nil end
+	local t = ns.Lower(text):gsub("%p", function(c) return c == "'" and c or " " end):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	local what = t:match(pat)
+	return what and (what:gsub("^the ", "")) or nil
 end
 local function LevelSaid(lo, hi)
 	if not lo then return nil end
@@ -971,7 +993,7 @@ function LV.Question(text)
 				end
 				local Z = ns.Zones
 				for _, z in ipairs(Z and Z.LIST or {}) do
-					local zn = z[6] and Lower(z[6])
+					local zn = z[6] and QName(z[6])
 					if zn and (zn == what or zn == "the " .. what) and z[2] then
 						local m = ns.providers.maps and Named(Entries("maps"), what)
 						return { row = m, name = z[6], said = LevelSaid(z[2], z[3]) }
@@ -980,6 +1002,8 @@ function LV.Question(text)
 				local I = ns.Integrations
 				local OB = ns.OneForAllBosses
 				local id = I and I.NpcIdNamed and (I.NpcIdNamed(what) or I.NpcIdNamed("the " .. what))
+				local typed = not id and I and I.NpcIdNamed and AsTyped(text, pat)
+				if typed and typed ~= what then id = I.NpcIdNamed(typed) or I.NpcIdNamed("the " .. typed) end
 				if id and I.NpcField then
 					local lo, hi = Num(I.NpcField(id, "minLevel")), Num(I.NpcField(id, "maxLevel"))
 					local e = lo and I.NpcRow and I.NpcRow(id)
@@ -990,7 +1014,8 @@ function LV.Question(text)
 				end
 				-- a dungeon boss by part of its name ("vancleef"), OneForAll's: its level, type, summoned or not
 				local b = LV_ASKED[pi] and OB and OB.Named(what)
-				local blo, bhi = b and OB.Levels(b)
+				local blo, bhi -- (both: `b and OB.Levels(b)` kept one, "60-62" said "Lv 60")
+				if b then blo, bhi = OB.Levels(b) end
 				if blo then
 					local e = b.npc and I and I.NpcRow and I.NpcRow(b.npc) or nil
 					local more = OB.Said(b, true)
@@ -1071,6 +1096,24 @@ function BB.Question(text)
 end
 BB.MAX = 50
 BB.LISTS = { "items", "loot", "recipes", "missing" } -- (your bags', AtlasLoot's, your recipes', those you could learn)
+-- (the loot list's containers, kept once per list: each keystroke of "bigger bags" walked every @loot row, a pcall each.
+-- A row's item class is the game's at once, GetItemInfoInstant; only a container has slots, QR.SlotsOfRow)
+local CONTAINER = (Enum and Enum.ItemClass and Enum.ItemClass.Container) or 1
+local bagsFrom, bagsOf
+local function LootBags(list)
+	if bagsFrom == list then return bagsOf end
+	local inst = C_Item and C_Item.GetItemInfoInstant
+	if not inst then return list end
+	local F, out = ns.Filters, {}
+	for _, e in ipairs(list) do
+		local id = F and F.ItemOf and F.ItemOf(e) or e.itemID
+		local _, _, _, _, _, classID = Safe(inst, id)
+		if id and classID == CONTAINER then out[#out + 1] = e end
+	end
+	bagsFrom, bagsOf = list, out
+	return out
+end
+BB.LootBags = LootBags -- (tests)
 function BB.Answer(q)
 	local F = ns.Filters
 	local bigger = F and F.Parse(("slots:>%d"):format(q.least))
@@ -1078,7 +1121,9 @@ function BB.Answer(q)
 	if not bigger then return { ns.NoteRow(L["Nothing has that. Check the spelling, or try other words."]) }, title end
 	local rows, seen = {}, {}
 	for _, kind in ipairs(BB.LISTS) do
-		for _, e in ipairs(ns.providers[kind] and Entries(kind, true) or {}) do
+		local list = ns.providers[kind] and Entries(kind, true) or {}
+		if kind == "loot" then list = LootBags(list) end
+		for _, e in ipairs(list) do
 			local id = F.ItemOf and F.ItemOf(e) or e.itemID
 			local ok, yes = pcall(bigger, e)
 			if ok and yes and not (id and seen[id]) then

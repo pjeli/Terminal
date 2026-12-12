@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.18 (in testing)
+
+**Review fixes: questions and chains**
+- "Quests near me" names each quest's giver again; "turn ins near me" points at your side's NPC; a boss given as
+  "60-62" says so.
+- Names with an apostrophe work in questions: "what level is zul'farrak", "onyxia's lair bosses", "how many elixir of
+  giant's strength do i have", "npcid mor'ladim".
+- "What's new" is no longer the training list; "my chains" searches for chains again (quest chains need a quest word).
+- "What does hogger drop" right after login waits for Questie's NPC items instead of showing nothing; "dungeon loot"
+  no longer reads every loot row on a keystroke; "bigger bags" keeps the loot list's bags.
+- The "quest items you no longer need" tip counts only ordinary bags as room (not quivers, soul or herb bags).
+- Every question in the registry has examples; "what are my bags worth" goes to the auction value with TSM or
+  Auctionator.
+
 ## 1.12.17 (in testing)
 
 **Review fixes: Terminal_Share and Terminal_Extras**

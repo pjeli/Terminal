@@ -42,6 +42,7 @@ do
 			[448] = { name = "Hogger", minLevel = 11, maxLevel = 11, spawns = { [12] = { { 27.5, 85.3 } } }, npcFlags = 0 },
 			[240] = { name = "Marshal Dughan", minLevel = 25, maxLevel = 25, spawns = { [12] = { { 42.1, 65.9 } } }, npcFlags = 2 },
 			[639] = { name = "Edwin VanCleef", rank = 1, spawns = { [1581] = { { 50, 50 } } } }, -- (rank: 1.0.62's is:elite)
+			[522] = { name = "Mor'Ladim", minLevel = 35, maxLevel = 35, spawns = { [12] = { { 30.1, 33.9 } } }, npcFlags = 0 }, -- (an apostrophe)
 		}),
 		Item = Entity({ [2320] = { name = "Coarse Thread", vendors = { 240 } } }),
 		flavor = { name = "Forever", rules = "Classic" },
@@ -60,7 +61,7 @@ do
 	check(QD.Ready() and QD.Source() == "QuestieDB", "QuestieDB alone: its data can be read")
 	I.Setup(); FlushAll()
 	check(ns.providers.npc and ns.providers.questie, "@npc and @questie are there without Questie")
-	check(I.npc.list and #I.npc.list == 3 and I.qdb.list and #I.qdb.list == 1, "NPCs and quests indexed from QuestieDB: "
+	check(I.npc.list and #I.npc.list == 4 and I.qdb.list and #I.qdb.list == 1, "NPCs and quests indexed from QuestieDB: "
 		.. tostring(I.npc.list and #I.npc.list) .. ", " .. tostring(I.qdb.list and #I.qdb.list))
 	do
 		local q = I.qdb.list and I.qdb.list[1]
@@ -96,7 +97,9 @@ do
 		C_Item.GetItemNameByID = function(id) if id == 2320 then return "Coarse Thread" end if id == 9001 then return "Hogger's Claw" end return nameWas and nameWas(id) end
 		ns.providers.loot = { id = "loot", label = "Loot", aliases = {}, _dirty = true, collect = function() return {
 			{ key = "al:9001", itemID = 9001, name = "Hogger's Claw", detail = "Hogger  Elwynn Forest" },
-			{ key = "al:9002", itemID = 9002, name = "Gnoll Paw", detail = "Edwin VanCleef  The Deadmines" } } end }
+			{ key = "al:9002", itemID = 9002, name = "Gnoll Paw", detail = "Edwin VanCleef  The Deadmines" },
+			{ key = "al:9003", itemID = 9003, name = "Scale of Onyxia", detail = "Onyxia  Onyxia's Lair" },
+			{ key = "al:9004", itemID = 9004, name = "Gnoll Lord's Mane", detail = "Gnoll Lord  Jasperlode Mine" } } end }
 		I.ForgetNpcItems()
 		check(I.BuildNpcItems() and #I.NpcItems(240, "sold") == 1, "what NPCs sell: Questie's items read the other way: " .. #(I.NpcItems(240, "sold") or {}))
 		check(P.Canonical("what does marshal dughan sell") == "marshal dughan > sells" and P.Canonical("what does hogger drop") == "hogger > drops"
@@ -113,6 +116,44 @@ do
 		local bq = IB.Question("deadmines bosses")
 		local brows = bq and IB.Answer(bq)
 		check(brows and brows[1] and brows[1].name == "Edwin VanCleef" and IB.Question("bosses") == nil, "deadmines bosses: Edwin VanCleef: " .. tostring(brows and brows[1] and brows[1].name))
+		-- (review) a name with an apostrophe: the question's words lost it ("onyxias lair"), the instance's name keeps it
+		local oq = IB.Question("onyxia's lair bosses")
+		check(oq and oq.bosses[1] and oq.bosses[1].boss == "Onyxia", "onyxia's lair bosses: Onyxia: " .. tostring(oq and oq.bosses[1] and oq.bosses[1].boss))
+		-- (review) a keystroke of "dungeon loot" doesn't read every @loot row for the bosses' names in one frame (~200 ms
+		-- for 30k): that index is read ahead in slices; an AtlasLoot boss Questie doesn't know is found once it's in
+		do
+			local was = { run = I.RunSliced, split = I.LootSplit }
+			local queued, splits = nil, 0
+			I.RunSliced = function(what, n, each, done) queued = { n = n, each = each, done = done } end
+			I.LootSplit = function(...) splits = splits + 1 return was.split(...) end
+			ns.providers.loot._dirty = true
+			ns:GetEntries(ns.providers.loot) -- (a loot list made again: its bosses not read yet)
+			ns.Filters.loading = nil
+			local dungeon, early = P.Canonical("dungeon loot"), P.Canonical("gnoll lord loot")
+			local readNow, loading = splits, ns.Filters.loading
+			if queued then for i = 1, queued.n do queued.each(i) end queued.done() end
+			I.RunSliced, I.LootSplit = was.run, was.split
+			ns.Filters.loading = nil
+			check(dungeon == nil and early == nil and readNow == 0 and queued and loading,
+				"dungeon loot: no loot row read on the keystroke, read ahead, the search asked again: " .. readNow)
+			check(P.Canonical("gnoll lord loot") == "gnoll lord > drops" and P.Canonical("dungeon loot") == nil,
+				"gnoll lord loot (AtlasLoot's alone): once read, his drops")
+		end
+		-- (review) what a vendor sells while Questie's NPC items are still being read: the search says it's loading (asked
+		-- again once they're in), the empty step isn't kept (`x and f()` kept one value: "busy" was never seen)
+		do
+			local niWas = I.NpcItems
+			I.NpcItems = function() return nil, true end
+			UI.lastScan = nil
+			local early = UI:Search("marshal dughan > sells")
+			local loading = ns.Filters.loading
+			I.NpcItems = niWas
+			UI.lastScan, UI.dataRetry = nil, nil
+			local later = UI:Search("marshal dughan > sells")
+			UI.dataRetry = nil
+			check(loading and not (early[1] and early[1].name == "Coarse Thread") and later[1] and later[1].name == "Coarse Thread",
+				"sells while Questie's NPC items load: loading said, the answer once they're in: " .. tostring(later[1] and later[1].name))
+		end
 		-- (1.0.63) quests by the reputation they give: repreward:, "quests for stormwind rep", the tooltip's line
 		local repWas = ns.providers.reputation
 		ns.providers.reputation = { id = "reputation", label = "Reputation", aliases = {}, _dirty = true,
@@ -246,6 +287,12 @@ do
 			check(lv1 and lv1.said and not built.npc and not built.maps and ns.Pipes.NpcNamed("marshal dughan") and not ns.Pipes.NpcNamed("marshal dug"),
 				"what level is hogger, names an NPC: from the names text, no list built: " .. tostring(built.npc))
 		end
+		-- (review) a name with an apostrophe: Questie's keeps it, the question's words lost it
+		local mq = ns.LevelOf.Question("what level is mor'ladim")
+		check(mq and mq.said and mq.said:find("35", 1, true), "what level is mor'ladim: 35: " .. tostring(mq and mq.said))
+		local OI = ns.ObjectIds
+		local mrows = OI.Answer(OI.Question("npcid mor'ladim"))
+		check(mrows[1] and mrows[1].objID == 522, "npcid mor'ladim: his id: " .. tostring(mrows[1] and mrows[1].objID))
 		-- (1.0.55) what level an NPC is: Questie's
 		local lq = ns.LevelOf.Question("what level is hogger")
 		local lrows = lq and ns.LevelOf.Answer(lq)
@@ -436,7 +483,7 @@ do
 	check(ns.providers.npc and not I.npc.list and onReady, "registered, not indexed yet")
 	_G.Questie.API.isReady = true
 	onReady(); FlushAll()
-	check(I.npc.list and #I.npc.list == 3, "indexed once Questie is ready, from the same data")
+	check(I.npc.list and #I.npc.list == 4, "indexed once Questie is ready, from the same data")
 
 	-- Questie's own flag table: its module is looked up until found (Questie may come later), then kept
 	do

@@ -69,6 +69,12 @@ local ok, err = pcall(function()
 	check(s["nearest convergence"] and not s["nearest convergence"].todo, "blessed: still offered, not urgent")
 	check(s["cheapest crate for favor"] and not s["crates i can fill"], "none to fill, prices there: the cheapest for Favor")
 	check(not Find(s, "quest items i no longer need").todo and not Find(s, "hide all minimap buttons"), "bags with room: not urgent; few buttons: none")
+	-- (review) a quiver's room isn't room for loot: bag type 0 only, as the junk check counts (the bag's type was dropped:
+	-- `C and f()` keeps one value)
+	C_Container.GetContainerNumFreeSlots = function(bag) if bag == 4 then return 20, 1 end return 0, 0 end
+	s = Hints(false)
+	check(Find(s, "quest items i no longer need").todo, "full bags beside an empty quiver: urgent")
+	C_Container.GetContainerNumFreeSlots = function() return 10, 0 end
 	LB.KnowsPick = function() return false end
 	SK.IsSkyborne = function() return false end
 	ns.providers.crate = nil

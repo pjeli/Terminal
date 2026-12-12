@@ -209,7 +209,7 @@ WT.Q = Q
 
 local TRAIN = { train = true, training = true, trainable = true }
 local SPELL = { spell = true, spells = true, ability = true, abilities = true, rank = true, ranks = true }
-local LEARN = { learn = true, learnable = true, new = true }
+local LEARN = { learn = true, learnable = true }
 local STATE = { now = "now", available = "now", currently = "now", soon = "nextlevel", coming = "nextlevel",
 	upcoming = "nextlevel", later = "later", ignored = "ignored", hidden = "ignored" }
 local MONEY = { cost = true, costs = true, much = true, price = true, gold = true, money = true, afford = true, expensive = true }
@@ -252,7 +252,7 @@ function Q.Question(text)
 	if not t then return nil end
 	local tokens = {}
 	for w in t:gmatch("%S+") do tokens[#tokens + 1] = w end
-	local train, spell, learn, asked = false, false, false, false
+	local train, spell, learn, asked, new = false, false, false, false, false
 	local q = { words = {} }
 	local i = 1
 	while i <= #tokens do
@@ -261,6 +261,7 @@ function Q.Question(text)
 		if TRAIN[w] then train = true
 		elseif SPELL[w] then spell = true
 		elseif LEARN[w] then learn = true
+		elseif w == "new" then new = true
 		elseif w == "next" and (nxt == "level" or nxt == "lvl") then q.state = "nextlevel"; i = i + 1
 		elseif (w == "level" or w == "lvl") and tonumber(nxt) then q.level = tonumber(nxt); i = i + 1
 		elseif w == "next" then q.state = "nextlevel"
@@ -275,6 +276,9 @@ function Q.Question(text)
 		end
 		i = i + 1
 	end
+	-- ("new" learns only beside a spell or training word, "new spells": "what's new" is the changelog's, as the empty
+	-- prompt says)
+	if new and (spell or train) then learn = true end
 	local narrowed = q.state or q.level or q.weapon or q.pet or q.money
 	-- what makes it this question: a training word; spells with what you'd ask of them; "learn" asked ("what can i
 	-- learn", "when do i learn fireball", "what do i learn next level")

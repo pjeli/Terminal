@@ -134,6 +134,14 @@ function ns.QuestionText(text, allow)
 	return t
 end
 
+--- A name as ns.QuestionText reads it typed ("Zul'Farrak" -> "zulfarrak", "Dr. Weavil" -> "dr weavil"), to compare a
+--- list's names with a question's words: the names keep their apostrophes, what was typed lost them.
+function ns.QuestionName(s)
+	local l = ns.Lower(s)
+	if not l:find("%p") then return l end
+	return (l:gsub("'", ""):gsub("%p", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
 --- A key for comparing names: plain, lowercase, without spaces and ASCII punctuation.
 --- Letters of every language are kept ("Deadly Boss Mods" == "deadlybossmods").
 function ns.Norm(s)

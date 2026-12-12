@@ -111,6 +111,20 @@ local ok, err = pcall(function()
 		"duskwood level: its range: " .. tostring(zq and zq.said))
 	local dq = LV.Question("what level is the stockade")
 	check(not ns.providers.dungeon or (dq and dq.said), "what level is the stockade: the dungeon's: " .. tostring(dq and dq.said))
+	-- (review) names with an apostrophe: the question's words lost it ("zulfarrak"), the names keep it
+	do
+		local zf, ug, ony = LV.Question("what level is zul'farrak"), LV.Question("un'goro crater level"), LV.Question("what level is onyxia's lair")
+		check((not ns.providers.dungeon or (zf and zf.said)) and ug and ug.said and (not ns.providers.raid or (ony and ony.said)),
+			"zul'farrak, un'goro crater, onyxia's lair: their levels: " .. tostring(zf and zf.said) .. " / " .. tostring(ug and ug.said) .. " / " .. tostring(ony and ony.said))
+		local itemsWas = ns.providers.items
+		ns.providers.items = { id = "items", label = "Items", aliases = {}, _dirty = true,
+			collect = function() return { { kind = "items", key = 9206, itemID = 9206, name = "Elixir of Giant's Strength" } } end }
+		local gq = ns.HaveQ.Question("how many elixir of giant's strength do i have")
+		local grows = gq and ns.HaveQ.Answer(gq)
+		ns.providers.items = itemsWas
+		check(grows and grows[1] and grows[1].name == "Elixir of Giant's Strength",
+			"how many elixir of giant's strength do i have: it: " .. tostring(grows and grows[1] and grows[1].name))
+	end
 	-- (1.0.56) what your bags are worth: summed
 	UI:Open(""); UI:SetQuery("what are my bags worth"); T.FlushAll()
 	local wr = UI.Results()
@@ -141,6 +155,23 @@ local ok, err = pcall(function()
 		local said = {}
 		for i, e in ipairs(got) do said[i] = tostring(e.slots) end
 		check(table.concat(said, ",") == "18,14,12", "bigger bags: the most slots first, those kept: " .. table.concat(said, ","))
+	end
+	-- (review) the loot list's bags kept once per list: each keystroke of "bigger bags" judged every @loot row
+	do
+		local was = { loot = ns.providers.loot, slots = ns.QuestRewards.SlotsOfRow, inst = C_Item.GetItemInfoInstant }
+		local judged = 0
+		ns.providers.loot = { id = "loot", label = "Loot", aliases = {}, _dirty = true, collect = function() return {
+			{ kind = "loot", key = "l:1", itemID = 70001, name = "Big Loot Bag", slots = 20 },
+			{ kind = "loot", key = "l:2", itemID = 70002, name = "A Sword" }, { kind = "loot", key = "l:3", itemID = 70003, name = "A Ring" } } end }
+		ns.QuestRewards.SlotsOfRow = function(e) if e.kind == "loot" then judged = judged + 1 end return e.slots end
+		C_Item.GetItemInfoInstant = function(id) if id == 70001 then return id, nil, nil, nil, nil, 1, 0 end return was.inst(id) end
+		local first = BB.Answer({ least = 6 })
+		local once = judged
+		local again = BB.Answer({ least = 6 })
+		ns.providers.loot, ns.QuestRewards.SlotsOfRow, C_Item.GetItemInfoInstant = was.loot, was.slots, was.inst
+		local function Has(rows) for _, e in ipairs(rows) do if e.name == "Big Loot Bag" then return true end end return false end
+		-- (the bag judged by the filter and the sort; the sword and the ring not at all)
+		check(Has(first) and Has(again) and once < 3 and judged == 2 * once, "bigger bags: the loot list's bag found, only it judged: " .. once .. ", " .. judged)
 	end
 	-- (review, 1.0.68) an instance's bosses: its whole name (or its start, 4 letters or more), each instance's own, no
 	-- faction's standing as a boss

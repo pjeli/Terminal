@@ -23,7 +23,7 @@ do
 				{ name = "Upper Blackrock Spire", bosses = { { name = "Solakar Flamewreath", npcID = 10264 }, { name = "General Drakkisath", npcID = 10363 } } },
 				{ name = "City of Dalaran", bosses = { { name = "Arcanic Enigma" } } },
 			},
-			BOSS_LEVELS = { [639] = "21", [10584] = "60", [10264] = "60", [10363] = "62", ["Arcanic Enigma"] = "30" },
+			BOSS_LEVELS = { [639] = "21", [10584] = "60", [10264] = "60", [10363] = "62", [9196] = "60-62", ["Arcanic Enigma"] = "30" },
 			BOSS_TYPES = { [639] = "Humanoid", [10584] = "Humanoid", [10264] = "Dragonkin", [10363] = "Dragonkin" },
 			BOSS_SUMMONED = { [10584] = true, [10264] = true },
 		}
@@ -71,6 +71,9 @@ do
 		local LV = ns.LevelOf
 		check(LV.Question("vancleef level") == nil and LV.Question("what level is vancleef") ~= nil,
 			"\"vancleef level\": not a boss by part of its name; \"what level is vancleef\": it is")
+		-- (review) a level OneForAll gives as a range, "60-62": both ends said (`b and OB.Levels(b)` kept one: "Lv 60")
+		local omokk = LV.Question("what level is omokk")
+		check(omokk and omokk.said:find(L["Lv %d-%d"]:format(60, 62), 1, true), "a boss of levels 60-62: " .. tostring(omokk and omokk.said))
 
 		-- @loot's tooltip: the boss's line; AtlasLoot's drop rate where OneForAll gave none
 		A.ItemDB.Storage.ZZBosses = { DM = { items = { { npcID = { 639 } } } } }

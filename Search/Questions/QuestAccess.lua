@@ -668,18 +668,20 @@ local MINE = { my = true, mine = true, current = true, active = true, log = true
 local CHAIN = { chain = true, chains = true, questline = true, questlines = true }
 local QUESTW = { quest = true, quests = true }
 
---- "my quest chains": true; nil when the line is something else.
+--- "my quest chains": true; nil when the line is something else. (A quest word or "questline" needed: "my chains" is
+--- Simple mode's search for chain items, mail and the like)
 function QC.Question(text)
 	if ns.Asker then return nil end -- (your log, not theirs)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
-	local mine, chain, other = false, false, false
+	local mine, chain, quest, other = false, false, false, false
 	for w in t:gmatch("%S+") do
-		if CHAIN[w] then chain = true
+		if CHAIN[w] then chain = true; if w ~= "chain" and w ~= "chains" then quest = true end
 		elseif w == "my" or w == "log" then mine = true
-		elseif not (MINE[w] or QUESTW[w] or w == "where" or w == "am" or w == "i" or w == "show" or w == "the") then other = true end
+		elseif QUESTW[w] then quest = true
+		elseif not (MINE[w] or w == "where" or w == "am" or w == "i" or w == "show" or w == "the") then other = true end
 	end
-	return (chain and mine and not other) or nil
+	return (chain and mine and quest and not other) or nil
 end
 
 local function OpenChain(v)

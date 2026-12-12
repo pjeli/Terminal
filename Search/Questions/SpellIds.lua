@@ -233,6 +233,7 @@ function OI.ByName(kind, words)
 			local id = (kind == "item" and (e.itemID or (list == "stored" and rawget(e, "key")))) or (kind == "quest" and (e.questID or e.qid))
 				or (kind == "npc" and e.npcID)
 			local n = rawget(e, "_lname") or Lower(tostring(e.name))
+			if n:find("'", 1, true) then n = ns.QuestionName(n) end -- ("mor'ladim" was typed "morladim": ns.QuestionText)
 			local ok = type(id) == "number" and not seen[id]
 			for _, w in ipairs(words) do if ok and not n:find(w, 1, true) then ok = false end end
 			if ok then seen[id] = true; rows[#rows + 1] = OI.Row(kind, id, e.name, p.label and ns:KindLabel(p) or nil) end

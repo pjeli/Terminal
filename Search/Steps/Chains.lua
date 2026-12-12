@@ -473,50 +473,81 @@ ns:RegisterRelation("uses", {
 -- name, and the bosses by instance, made once a loot list. Only loot that drops: AtlasLoot's faction, crafting, PvP and
 -- collection pages name a standing or a profession where a boss goes, "Honored @ Argent Dawn")
 local bossBy, bossFrom, bossPlaces
+local bossWarm -- (the read-ahead under way: a new index being filled, P.WarmBossLoot)
 local NOT_DROPS = { reputation = true, crafted = true, pvp = true, collection = true }
+local function BossFresh(list) return { list = list, by = {}, places = {}, placeOf = {} } end
+-- (one loot row into index x: by its boss's lowercase name, and its boss's place)
+local function BossAdd(x, l)
+	local I = ns.Integrations
+	local boss, inst = nil, nil
+	if I and I.LootSplit and not (I.LootSource and NOT_DROPS[I.LootSource(l)]) then
+		boss, inst = I.LootSplit(rawget(l, "detail") or l.detail)
+	end
+	if boss and boss ~= "" and boss ~= "?" then
+		local k = ns.Lower(boss)
+		local t = x.by[k]
+		if not t then t = {}; x.by[k] = t end
+		t[#t + 1] = l
+		if inst and inst ~= "" then
+			local pk = k .. "\t" .. ns.Lower(inst)
+			local pl = x.placeOf[pk] -- ("boss\tinstance" -> its place's entry)
+			if not pl then
+				-- (linst as a question's words read it: "onyxias lair", ns.QuestionName)
+				pl = { boss = boss, inst = inst, linst = ns.QuestionName(inst), n = 0 }
+				x.placeOf[pk] = pl
+				x.places[#x.places + 1] = pl
+			end
+			pl.n = pl.n + 1
+		end
+	end
+end
+local function BossKeep(x) bossBy, bossFrom, bossPlaces = x.by, x.list, x.places end
 local function BossLoot()
 	local list = Entries("loot")
 	if bossFrom ~= list then
-		bossBy, bossFrom, bossPlaces = {}, list, {}
-		local I = ns.Integrations
-		local placeOf = {} -- ("boss\tinstance" -> its place's entry)
-		for _, l in ipairs(list) do
-			local boss, inst = nil, nil
-			if I and I.LootSplit and not (I.LootSource and NOT_DROPS[I.LootSource(l)]) then
-				boss, inst = I.LootSplit(rawget(l, "detail") or l.detail)
-			end
-			if boss and boss ~= "" and boss ~= "?" then
-				local k = ns.Lower(boss)
-				local t = bossBy[k]
-				if not t then t = {}; bossBy[k] = t end
-				t[#t + 1] = l
-				if inst and inst ~= "" then
-					local pk = k .. "\t" .. ns.Lower(inst)
-					local pl = placeOf[pk]
-					if not pl then
-						pl = { boss = boss, inst = inst, linst = ns.Lower(inst), n = 0 }
-						placeOf[pk] = pl
-						bossPlaces[#bossPlaces + 1] = pl
-					end
-					pl.n = pl.n + 1
-				end
-			end
-		end
+		local x = BossFresh(list)
+		for _, l in ipairs(list) do BossAdd(x, l) end
+		BossKeep(x)
+		bossWarm = nil
 	end
 	return bossBy
 end
 P.BossLoot = BossLoot
---- Every boss with loot, by instance: { { boss, inst, linst (lowercase), n (items) } } (Trash Mobs once per instance).
+--- The same index read ahead, a slice a frame (Core's warm-up runs it once the loot list is built; P.NpcNamed starts it
+--- for a loot list built since): a keystroke of "dungeon loot" read every @loot row in one frame (~200 ms for 30k).
+function P.WarmBossLoot(list)
+	local I = ns.Integrations
+	if type(list) ~= "table" or bossFrom == list or (bossWarm and bossWarm.list == list) or not (I and I.RunSliced) then return end
+	local x = BossFresh(list)
+	bossWarm = x
+	I.RunSliced("chains: the bosses' loot", #list, function(i) if bossWarm == x then BossAdd(x, list[i]) end end, function()
+		if bossWarm == x then BossKeep(x); bossWarm = nil end
+	end)
+end
+ns:AfterWarm("loot", P.WarmBossLoot)
+--- Every boss with loot, by instance: { { boss, inst, linst (lowercase, as ns.QuestionName reads it), n (items) } } (Trash
+--- Mobs once per instance).
 function P.BossPlaces()
 	BossLoot()
 	return bossPlaces or {}
 end
 --- Do these (lowercase) words name an NPC Questie knows, or a boss AtlasLoot lists? (Questie's names text, not the NPC
---- list: asked on a keystroke, it built the list and kept it from being let go)
+--- list: asked on a keystroke, it built the list and kept it from being let go. AtlasLoot's bosses only once their index
+--- is read: P.WarmBossLoot, not built on a keystroke)
 function P.NpcNamed(what)
-	if BossLoot()[what] then return true end
 	local I = ns.Integrations
-	return (I and I.NpcIdNamed and I.NpcIdNamed(what)) ~= nil
+	if I and I.NpcIdNamed and I.NpcIdNamed(what) then return true end
+	local p = ns.providers.loot
+	if not p then return BossLoot()[what] ~= nil end -- (no loot list: a chain's own lists, small)
+	local list = rawget(p, "_entries")
+	if not list then return false end
+	if bossFrom ~= list then
+		-- (being read: the search runs again once it's in, UI:RetryWhenLoaded)
+		P.WarmBossLoot(list)
+		if ns.Filters then ns.Filters.loading = true end
+		return false
+	end
+	return bossBy[what] ~= nil
 end
 --- Do these (lowercase) words name a quest Questie knows: its whole name, or the start of one (four letters or more)?
 --- (The quests' names kept once a list.)
@@ -590,6 +621,13 @@ local function NpcItemRow(id, detail, how, named)
 end
 P.ItemRow = NpcItemRow
 local function NpcOf(e) return e.kind == "npc" and (e.npcID or rawget(e, "key")) or nil end
+-- (Questie's items of an NPC and whether they're still being read: both values, `I and I.NpcItems(...)` kept one and
+-- an early "what does hogger drop" was kept empty)
+local function NpcItems(npc, which)
+	local I = ns.Integrations
+	if not (I and I.NpcItems) then return nil, nil end
+	return I.NpcItems(npc, which)
+end
 ns:RegisterRelation("drops", {
 	aliases = { "drop", "loot", "dropped" },
 	desc = L["what an NPC drops: a boss's loot (AtlasLoot), a creature's (Questie)"],
@@ -597,15 +635,14 @@ ns:RegisterRelation("drops", {
 	applies = function(e) return NpcOf(e) ~= nil end,
 	run = function(rows)
 		local out, seen = {}, {}
-		local I = ns.Integrations
 		for _, e in ipairs(rows) do
 			local name = tostring(e.name)
 			for _, l in ipairs(BossLoot()[ns.Lower(name)] or {}) do
 				if #out >= P.MAX_OUT then break end
 				if not seen[l.itemID] then seen[l.itemID] = true; out[#out + 1] = l end
 			end
-			local ids, busy = I and I.NpcItems and I.NpcItems(NpcOf(e), "drops")
-			if busy then P.loading = true end
+			local ids, busy = NpcItems(NpcOf(e), "drops")
+			if busy then P.loading = true; if ns.Filters then ns.Filters.loading = true end end -- (still being read: asked again once in)
 			for _, id in ipairs(ids or {}) do
 				if #out >= P.MAX_OUT then break end
 				if not seen[id] then
@@ -625,11 +662,10 @@ ns:RegisterRelation("sells", {
 	applies = function(e) return NpcOf(e) ~= nil end,
 	run = function(rows)
 		local out, seen = {}, {}
-		local I = ns.Integrations
 		for _, e in ipairs(rows) do
 			local name = tostring(e.name)
-			local ids, busy = I and I.NpcItems and I.NpcItems(NpcOf(e), "sold")
-			if busy then P.loading = true end
+			local ids, busy = NpcItems(NpcOf(e), "sold")
+			if busy then P.loading = true; if ns.Filters then ns.Filters.loading = true end end -- (still being read: asked again once in)
 			for _, id in ipairs(ids or {}) do
 				if #out >= P.MAX_OUT then break end
 				if not seen[id] then
