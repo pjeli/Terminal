@@ -5,6 +5,7 @@ local Safe = ns.Safe -- (Util.lua)
 local QD = ns.QuestieData
 local function QDB() return QD.DB() end
 local AddOnVersion, WaypointLink = I._.AddOnVersion, I._.WaypointLink
+local RunSliced = I.RunSliced
 local ZoneName = I.ZoneName
 
 ----------------------------------------------------------------------
@@ -187,9 +188,14 @@ function I.ObjectKind(tokens)
 	return I.OBJECT_KINDS[tokens[1]] or I.ENTRANCE_KINDS[tokens[1]]
 end
 
--- the object ids of each kind: one pass over QuestieDB's objects (13k names) the first time, kept in the saved
--- variables until QuestieDB changes (`db.objectIndex = { key, ids = { mailbox = "1,2,3" } }`)
+-- the object ids of each kind: one pass over QuestieDB's objects (13k names) the first time, a slice a frame
+-- (I.RunSliced), kept in the saved variables until QuestieDB, the client's language or the index's format changes
+-- (`db.objectIndex = { key, ids = { mailbox = "1,2,3" } }`)
 local objectIds
+local objectsReading -- (true while the pass runs: the object lists say they're loading)
+I.OBJECT_INDEX_FORMAT = 2 -- (2: names read untranslated, the language in the key; a saved index of another format is read again)
+--- Are QuestieDB's objects being read for their names (@mailbox not ready yet)?
+function I.ObjectsReading() return objectsReading == true end
 
 --- The saved index's ids into out (kind -> list of ids).
 local function SavedObjectIds(out, saved)
@@ -200,22 +206,32 @@ local function SavedObjectIds(out, saved)
 	end
 end
 
---- Every object's name read once (all = QuestieDB's object ids): the ids of each kind looked for go into out,
---- and the index is saved under key. kindOf: lowercase object name -> its kind.
-local function ReadObjectIds(out, DB, all, kindOf, key)
+--- Every object's name read once (all = QuestieDB's object ids), a slice a frame: the ids of each kind looked for
+--- are kept (objectIds) and the index is saved under key. kindOf: lowercase English object name -> its kind. The name
+--- is QuestieDB's base one (English: on another client its names are translated), else the one it gives (an object
+--- only its corrections add, or an older Questie). The lists are read again when it's done later.
+local function ReadObjectIds(DB, all, kindOf, key)
+	local out = {}
 	for _, kind in pairs(kindOf) do out[kind] = {} end
-	local t0 = debugprofilestop and debugprofilestop()
-	for _, id in ipairs(all) do
-		local name = ns.Str(Safe(DB.QueryObjectSingle, id, "name")) -- (Util.lua: a string, not secret; "" names no kind)
+	local raw, query = DB.RawObjectSingle, DB.QueryObjectSingle
+	local now = true
+	objectsReading = true
+	RunSliced("objects: read for their names", #all, function(i)
+		local id = all[i]
+		local name = raw and ns.Str(Safe(raw, id, "name")) -- (Util.lua: a string, not secret; "" names no kind)
+		if not name or name == "" then name = ns.Str(Safe(query, id, "name")) end
 		if name then
 			local kind = kindOf[ns.Lower(name)]
 			if kind then local t = out[kind]; t[#t + 1] = id end
 		end
-	end
-	local ids = {}
-	for k, t in pairs(out) do ids[k] = table.concat(t, ",") end
-	if ns.db then ns.db.objectIndex = { key = key, ids = ids } end
-	ns:Trace(("objects: %d read for their names%s"):format(#all, t0 and (", %.0f ms"):format(debugprofilestop() - t0) or ""))
+	end, function()
+		local ids = {}
+		for k, t in pairs(out) do ids[k] = table.concat(t, ",") end
+		if ns.db then ns.db.objectIndex = { key = key, ids = ids } end
+		objectIds, objectsReading = out, nil
+		if not now then for _, def in ipairs(I.OBJECT_LISTS or {}) do ns:Changed(def.kind) end end
+	end)
+	now = false
 end
 
 local function ObjectIds(kind)
@@ -223,26 +239,30 @@ local function ObjectIds(kind)
 	if not (DB and DB.QueryObjectSingle and DB.ObjectIds) then return nil end
 	if I.OBJECT_ID_LISTS[kind] then return I.OBJECT_ID_LISTS[kind] end -- (QuestieDB gives their spawns: no names read)
 	if not objectIds then
+		if objectsReading then return nil end -- (being read: the lists are read again when it's done)
 		local all = DB.ObjectIds() or {}
 		if #all == 0 then return nil end -- (not readable yet: asked again next time, nothing kept)
-		-- (the names looked for are in the key: a kind or name added later reads every name again)
+		-- (the names looked for are in the key: a kind or name added later reads every name again; so are the index's
+		-- format and the client's language: an index read on another language held nothing)
 		local kindOf, names = {}, {}
 		for kind, list in pairs(I.OBJECT_NAMES) do
 			for _, name in ipairs(list) do kindOf[name] = kind; names[#names + 1] = name end
 		end
 		table.sort(names)
-		local key = AddOnVersion("QuestieDB") .. "/" .. #all .. "/" .. table.concat(names, ",")
+		local locale = GetLocale and tostring(GetLocale()) or "?"
+		local key = I.OBJECT_INDEX_FORMAT .. "/" .. locale .. "/" .. AddOnVersion("QuestieDB") .. "/" .. #all .. "/" .. table.concat(names, ",")
 		local saved = ns.db and ns.db.objectIndex
-		objectIds = {}
 		if type(saved) == "table" and saved.key == key and type(saved.ids) == "table" then
+			objectIds = {}
 			SavedObjectIds(objectIds, saved)
 		else
-			ReadObjectIds(objectIds, DB, all, kindOf, key)
+			ReadObjectIds(DB, all, kindOf, key)
+			if not objectIds then return nil end
 		end
 	end
 	return objectIds[kind]
 end
-I.ResetObjectsForTests = function() objectIds = nil end
+I.ResetObjectsForTests = function() objectIds, objectsReading = nil, nil end
 
 -- Shift+Enter on a spot row (a mailbox, an entrance, a vein): the map pin on it (a C API), no map opened; also Enter's
 -- fallback when the game can't be handed the press (combat)

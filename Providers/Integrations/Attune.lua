@@ -75,15 +75,24 @@ local function GroupOf(a)
 	return "misc"
 end
 
--- a step Attune shows in this version of the game (its own test when it has one: steps can be for some patches only)
-local function ShowStep(s)
-	local f = _G.showPatchStep
+-- a step Attune shows a character of that race (UnitRace's file name, "Scourge"; nil: any race) in this version of the
+-- game: its own test, Attune_StepShownForRace (16001-51: steps can be for some patches only, or not for some races,
+-- NORACE). An older Attune's global showPatchStep (your race), else every step not bound to a patch; no race test then
+local function ShownFor(s, race)
+	local f = rawget(_G, "Attune_StepShownForRace")
+	if type(f) == "function" then
+		local ok, yes = pcall(f, s, race)
+		if ok then return yes and true or false end
+	end
+	if race then return true end -- (the index read already left out what the patch hides)
+	f = rawget(_G, "showPatchStep")
 	if type(f) == "function" then
 		local ok, yes = pcall(f, s)
 		if ok then return yes and true or false end
 	end
 	return s.VALIDFROM == nil and s.VALIDTO == nil
 end
+local function ShowStep(s) return ShownFor(s, nil) end
 
 -- the steps a step follows ("20&30": both; "20|21": either), and whether either is enough
 local function Follows(f)
@@ -390,7 +399,8 @@ function AT.Index()
 			local list = raw[aid] or {}
 			for _, s in ipairs(list) do
 				rec.all[tostring(s.ID)] = s
-				if s.TYPE ~= "Spacer" then rec.keys[#rec.keys + 1] = aid .. "-" .. tostring(s.ID) end
+				-- (counted as Attune counts them: not its spacers, nor its FOLLOW steps, which it leaves out of its totals)
+				if s.TYPE ~= "Spacer" and not s.FOLLOW then rec.keys[#rec.keys + 1] = aid .. "-" .. tostring(s.ID) end
 				if s.TYPE == "End" then rec.endKey = aid .. "-" .. tostring(s.ID) end
 			end
 			-- the steps a row stands for: in order, the same quest for each race once
@@ -489,11 +499,43 @@ local function Tracks(rec, toon, mine)
 	return cls == need
 end
 
+--- A character's race as Attune's NORACE names it (UnitRace's file name: "Scourge"): yours from the game, an alt's as
+--- Attune recorded it; nil when unknown (every step counts then).
+local function RaceOf(toon, mine)
+	if mine then
+		local _, file = Safe(UnitRace, "player")
+		file = Str(file)
+		if file then return file end
+	end
+	return type(toon) == "table" and Str(toon.race) or nil
+end
+
+--- An attunement for a character of that race: the steps Attune counts for it (rec.keys without those the race can't
+--- do: Undead and the Scarlet Monastery's Compendium of the Fallen) and the steps left out (sid -> true), once per race.
+local function ForRace(rec, race)
+	if not race then return rec.keys, nil end
+	rec.races = rec.races or {}
+	local v = rec.races[race]
+	if not v then
+		v = { keys = {}, blocked = {} }
+		for sid, s in pairs(rec.all or {}) do
+			if not ShownFor(s, race) then v.blocked[sid] = true end
+		end
+		for _, k in ipairs(rec.keys) do
+			if not v.blocked[k:sub(#rec.id + 2)] then v.keys[#v.keys + 1] = k end
+		end
+		rec.races[race] = v
+	end
+	return v.keys, v.blocked
+end
+
 -- whether a step is done for this character (done map), a spacer once what it follows is (Attune fills those in when it
--- next looks), your own level steps as your level says now
-local function StepDone(rec, sid, done, level, depth)
+-- next looks), your own level steps as your level says now; one the character's race can't do (blocked) is out of the
+-- way, as Attune lets the rest of the chain go on
+local function StepDone(rec, sid, done, level, depth, blocked)
 	local key = rec.id .. "-" .. sid
 	if done[key] then return true end
+	if blocked and blocked[sid] then return true end
 	local s = rec.all[sid]
 	if not s or (depth or 0) > 50 then return false end
 	if s.TYPE == "Level" and level then return level >= (tonumber(s.ID_WOWHEAD) or 999) end
@@ -501,7 +543,7 @@ local function StepDone(rec, sid, done, level, depth)
 		local ids, any = Follows(s.FOLLOWS)
 		if #ids == 0 then return false end
 		for _, f in ipairs(ids) do
-			local d = StepDone(rec, f, done, level, (depth or 0) + 1)
+			local d = StepDone(rec, f, done, level, (depth or 0) + 1, blocked)
 			if any and d then return true end
 			if not any and not d then return false end
 		end
@@ -510,13 +552,14 @@ local function StepDone(rec, sid, done, level, depth)
 	return false
 end
 
--- can this step be done now: not done, and what it follows is
-local function StepNext(rec, s, done, level)
+-- can this step be done now: not done, one the race can do, and what it follows is
+local function StepNext(rec, s, done, level, blocked)
+	if blocked and blocked[tostring(s.ID)] then return false end
 	if StepDone(rec, tostring(s.ID), done, level) then return false end
 	local ids, any = Follows(s.FOLLOWS)
 	if #ids == 0 then return true end
 	for _, f in ipairs(ids) do
-		local d = StepDone(rec, f, done, level)
+		local d = StepDone(rec, f, done, level, 0, blocked)
 		if any and d then return true end
 		if not any and not d then return false end
 	end
@@ -525,20 +568,23 @@ end
 
 local function Level() return ns.Num(Safe(UnitLevel, "player")) end
 
---- How far along a character is: percent (as Attune counts it: the steps done of all its steps, the end step done is
---- 100), steps done, steps; nil when Attune has no record (or doesn't track it for them: another class's quest).
+--- How far along a character is: percent (as Attune counts it: the steps done of all its steps that character's race
+--- can do, the end step done is 100), steps done, steps; nil when Attune has no record (or doesn't track it for them:
+--- another class's quest).
 function AT.Progress(rec, toon, mine)
 	if not (rec and toon and type(toon.done) == "table") or #rec.keys == 0 or not Tracks(rec, toon, mine) then return nil end
+	local keys = ForRace(rec, RaceOf(toon, mine))
+	if #keys == 0 then return nil end
 	local done = toon.done
 	local level = mine and Level() or nil
 	local n = 0
-	for _, k in ipairs(rec.keys) do
+	for _, k in ipairs(keys) do
 		local sid = k:sub(#rec.id + 2)
 		if StepDone(rec, sid, done, level) then n = n + 1 end
 	end
-	local pct = math.floor(100 * n / #rec.keys)
+	local pct = math.floor(100 * n / #keys)
 	if (rec.endKey and done[rec.endKey]) or (type(toon.attuned) == "table" and (tonumber(toon.attuned[rec.id]) or 0) >= 100) then pct = 100 end
-	return pct, n, #rec.keys
+	return pct, n, #keys
 end
 
 --- Your progress on it (Progress for the character you're on).
@@ -552,11 +598,12 @@ function AT.NextSteps(rec)
 	local toon = MyToon()
 	if not (rec and toon and type(toon.done) == "table") or not Tracks(rec, toon, true) then return {} end
 	local done, level, out, others = toon.done, Level(), {}, {}
+	local _, blocked = ForRace(rec, RaceOf(toon, true))
 	local QR = ns.QuestRewards
 	for _, r in ipairs(rec.steps) do
 		for _, sid in ipairs(r.ids or { r.id }) do
 			local s = rec.all[sid]
-			if s and StepNext(rec, s, done, level) then
+			if s and StepNext(rec, s, done, level, blocked) then
 				-- (a quest your race can't take, on a chain split by race: after the ones you can)
 				local mine = true
 				if r.qids and #r.qids > 0 and QR and QR.ForYou then
@@ -578,12 +625,13 @@ function AT.StepState(r)
 	local toon = MyToon()
 	if not (rec and toon and type(toon.done) == "table") or not Tracks(rec, toon, true) then return nil end
 	local done, level = toon.done, Level()
+	local _, blocked = ForRace(rec, RaceOf(toon, true))
 	for _, sid in ipairs(r.ids or { r.id }) do
 		if StepDone(rec, sid, done, level) then return "done" end
 	end
 	for _, sid in ipairs(r.ids or { r.id }) do
 		local s = rec.all[sid]
-		if s and StepNext(rec, s, done, level) then return "next" end
+		if s and StepNext(rec, s, done, level, blocked) then return "next" end
 	end
 	return nil
 end

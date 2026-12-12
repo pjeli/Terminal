@@ -549,6 +549,53 @@ do
 		QD.OnReady, QD.DB = onReadyWas, dbWas
 	end
 
+	-- (review) a step a race can't do (NORACE: Undead and the Scarlet Monastery's Compendium of the Fallen) isn't counted
+	-- or offered for that race, its own or an alt's as Attune recorded it (Attune_StepShownForRace: 16001-51's showPatchStep
+	-- is its own local); FOLLOW steps are left out of the count, as Attune leaves them out of its totals
+	do
+		local raceWas, shownWas = _G.UnitRace, _G.Attune_StepShownForRace
+		local D = _G.Attune_Data
+		local nA, nS = #D.attunes, #D.steps
+		D.attunes[nA + 1] = A("500", "Scarlet Monastery", "DUNGEONS", "Both", { LEVELS = "30-40" })
+		D.steps[nS + 1] = S("500", "10", "Level", "30", "0", "10", { STEP = "Reach level 30", LOCATION = "" })
+		D.steps[nS + 2] = S("500", "20", "Quest", "1050", "10", "20", { STEP = "Mythology of the Titans" })
+		D.steps[nS + 3] = S("500", "30", "Quest", "1048", "10", "20", { STEP = "Compendium of the Fallen", NORACE = "Scourge" })
+		D.steps[nS + 4] = S("500", "35", "Quest", "1051", "20", "30", { STEP = "Down the Scarlet Path", FOLLOW = true })
+		D.steps[nS + 5] = S("500", "40", "End", "0", "20&30", "40", { STEP = "Attuned", LOCATION = "" })
+		lang["Q1_1050"], lang["Q1_1048"], lang["Q1_1051"] = "Mythology of the Titans", "Compendium of the Fallen", "Down the Scarlet Path"
+		_G.Attune_StepShownForRace = function(s, race)
+			if s.VALIDFROM ~= nil or s.VALIDTO ~= nil then return false end
+			return not (race and s.NORACE == race)
+		end
+		_G.UnitRace = function() return "Undead", "Scourge", 5 end
+		local toons = _G.Attune_DB.toons
+		local myDone, altDone, altRace = toons["Tester Prime"].done, toons["Tester Alt"].done, toons["Tester Alt"].race
+		myDone["500-10"], myDone["500-20"] = 1, 1
+		altDone["500-10"], altDone["500-20"] = 1, 1
+		toons["Tester Alt"].race = "Human"
+		AT.Forget(); AT.ForgetToon()
+		local sm = AT.Index().byId["500"]
+		local pct, n, of = AT.Mine(sm)
+		check(pct == 66 and n == 2 and of == 3, "Undead: the Compendium and the FOLLOW step not counted (2 of 3): " .. tostring(pct) .. " " .. tostring(n) .. "/" .. tostring(of))
+		local nx = {}
+		for _, r in ipairs(AT.NextSteps(sm)) do nx[#nx + 1] = r.title end
+		check(not table.concat(nx, ","):find("Compendium", 1, true) and table.concat(nx, ",") == "Down the Scarlet Path",
+			"Undead: the Compendium isn't a next step: " .. table.concat(nx, ","))
+		local comp
+		for _, r in ipairs(sm.steps) do if r.title == "Compendium of the Fallen" then comp = r end end
+		check(comp and AT.StepState(comp) == nil, "...nor said to be next in its steps")
+		pct, n, of = AT.Progress(sm, toons["Tester Alt"], false)
+		check(pct == 50 and n == 2 and of == 4, "a Human alt (Attune's record of its race): the Compendium counted (2 of 4): " .. tostring(pct) .. " " .. tostring(n) .. "/" .. tostring(of))
+		D.attunes[nA + 1] = nil
+		for i = nS + 5, nS + 1, -1 do D.steps[i] = nil end
+		myDone["500-10"], myDone["500-20"], altDone["500-10"], altDone["500-20"] = nil, nil, nil, nil
+		toons["Tester Alt"].race = altRace
+		lang["Q1_1050"], lang["Q1_1048"], lang["Q1_1051"] = nil, nil, nil
+		_G.UnitRace, _G.Attune_StepShownForRace = raceWas, shownWas
+		AT.Forget(); AT.ForgetToon()
+		P._dirty = true
+	end
+
 	-- put back: Attune gone
 	drop("attune")
 	I.attune.on = false

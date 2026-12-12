@@ -508,6 +508,21 @@ do
 		QD.ResetForTests()
 	end
 
+	-- (review) NPCs that can't be indexed (QuestieDB gives no ids): .integrations says so, not "indexing NPCs..." for good
+	do
+		Fresh()
+		local idsWas, failedWas, printWas, countWas = _G.LibQuestieDB.Npc.GetAllIds, I.failed.Questie, ns.Print, I.npc.count
+		_G.LibQuestieDB.Npc.GetAllIds = function() error("gone") end
+		I.failed.Questie, I.npc.count = nil, nil -- (a session that never indexed them)
+		ns.Print = function() end
+		I.Setup(); FlushAll()
+		local lines = table.concat(ns.commands.integrations.run(""), "\n")
+		ns.Print = printWas
+		check(not lines:find(ns.L["%s, indexing NPCs..."]:format(""), 1, true) and lines:find(ns.L["@npc is unavailable."], 1, true),
+			"NPCs that couldn't be indexed: said so, not still indexing: " .. lines)
+		_G.LibQuestieDB.Npc.GetAllIds, I.failed.Questie, I.npc.failed, I.npc.count = idsWas, failedWas, nil, countWas
+	end
+
 	-- neither: nothing
 	Fresh()
 	_G.Questie, _G.QuestieLoader, _G.LibQuestieDB = nil, nil, nil
@@ -892,6 +907,20 @@ do
 		check(QD.DB().ObjectIds() == nil, "ids it can't give: nil, not an empty list")
 		_G.LibQuestieDB.Object.GetAllIds = allWas
 		QD.ResetForTests(); I.ResetObjectsForTests()
+		-- (review) the objects' names are read a slice a frame the first time (I.RunSliced): the lists say once that
+		-- they're loading, then are read again
+		do
+			local clock, t = _G.debugprofilestop, 0
+			_G.debugprofilestop = function() t = t + 4; return t end -- (each look at the clock: 4 ms, a slice an object or two)
+			local MB = ns.providers.mailbox
+			check(#I.ObjectRows("mailbox") == 0 and I.ObjectsReading() and MB.busy(MB) == ns.L["Indexing Questie's objects"]
+				and ns.providers.forge.busy == nil and ns.db.objectIndex == nil, "the objects being read: none yet, said once as loading")
+			check(#I.ObjectRows("forge") == 0 and I.ObjectsReading(), "...asked for another kind meanwhile: still loading")
+			FlushAll()
+			_G.debugprofilestop = clock
+			check(not I.ObjectsReading() and MB.busy(MB) == nil and #I.ObjectRows("mailbox") == 3 and ns.db.objectIndex,
+				"...then read and saved: the mailboxes' rows")
+		end
 		for _, q in ipairs({ "nearest mailbox", "mailbox nearby" }) do
 			UI:Open(q)
 			local r = UI.Results()
@@ -1095,6 +1124,36 @@ do
 		QD.ResetForTests()
 		UI:Open("nearest mailbox")
 		check(names == 0 and UI.Results()[1] and UI.Results()[1].name == "Mailbox", "a new session reads the saved index, no names: " .. names)
+		-- (review) on another language QuestieDB translates the objects' names: they're looked for in its base data
+		-- (GetRaw, English), the translated name only when it has none; an index saved before (no format or language
+		-- in its key: it held nothing on that client) is read again, and so is one of another language
+		do
+			local Obj = _G.LibQuestieDB.Object
+			local getWas, keyWas, rows = Obj.Get, ns.db.objectIndex.key, Obj.rows
+			local DE = { Mailbox = "Briefkasten", Forge = "Schmiede", Anvil = "Amboss", Moonwell = "Mondbrunnen", ["The Great Forge"] = "Die Grosse Schmiede" }
+			Obj.Get = function(id, f) local v = getWas(id, f); if f == "name" then return DE[v] or v end return v end
+			Obj.GetRaw = function(id, f) if id == 1797 then return nil end return rows[id] and rows[id][f] end -- (an anvil only a correction adds)
+			local Get2 = Obj.Get
+			Obj.Get = function(id, f) if id == 1797 and f == "name" then return "Mailbox" end return Get2(id, f) end -- (...a mailbox: its name as given)
+			local old = keyWas:match("^%d+/[^/]+/(.*)$")
+			check(old ~= nil and keyWas:find("^" .. I.OBJECT_INDEX_FORMAT .. "/"), "the saved key starts with its format and language: " .. tostring(keyWas))
+			ns.db.objectIndex = { key = old, ids = { mailbox = "", forge = "", anvil = "", moonwell = "" } } -- (as saved before, on a German client)
+			QD.ResetForTests(); I.ResetObjectsForTests()
+			I.ObjectRows("mailbox"); FlushAll()
+			check(#I.ObjectRows("mailbox") == 5 and ns.db.objectIndex.ids.mailbox == "1797,32349,142075" and ns.db.objectIndex.ids.forge == "1745,32424"
+				and ns.db.objectIndex.key == keyWas, "translated names: the mailboxes and forges found by their base names (one by the name given), the old index read again: "
+				.. tostring(ns.db.objectIndex.ids.mailbox) .. " / " .. tostring(ns.db.objectIndex.ids.forge))
+			local localeWas = _G.GetLocale
+			_G.GetLocale = function() return "deDE" end
+			I.ResetObjectsForTests()
+			I.ObjectRows("mailbox"); FlushAll()
+			check(ns.db.objectIndex.key:find("^" .. I.OBJECT_INDEX_FORMAT .. "/deDE/"), "another language: read again, its key says so: " .. tostring(ns.db.objectIndex.key))
+			_G.GetLocale = localeWas
+			Obj.Get, Obj.GetRaw = getWas, nil
+			QD.ResetForTests(); I.ResetObjectsForTests()
+			I.ObjectRows("mailbox"); FlushAll()
+			check(ns.db.objectIndex.key == keyWas and ns.db.objectIndex.ids.mailbox == "32349,142075", "put back: " .. tostring(ns.db.objectIndex.ids.mailbox))
+		end
 		-- read before Questie is ready, @mailbox is read again a moment later (it stayed empty for the session)
 		local readyWas = QD.Ready
 		QD.Ready = function() return false end

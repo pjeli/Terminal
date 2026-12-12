@@ -300,7 +300,8 @@ local function IndexModule(addon, storage, groups)
 end
 
 --- What the saved index was built from: AtlasLoot's version and each module's, the game
---- version AtlasLoot picks, and this format. Any change and it's built again.
+--- version AtlasLoot picks, the client's language (the index keeps AtlasLoot's instance and boss names, in it) and this
+--- format. Any change and it's built again.
 local function CacheKey(mods)
 	local A = AL()
 	local ver = AddOnVersion
@@ -308,7 +309,7 @@ local function CacheKey(mods)
 	-- (and the window's own pick, which I.WindowVersion indexes first)
 	local gui = type(A.db) == "table" and type(A.db.GUI) == "table" and A.db.GUI.selectedGameVersion or nil
 	local parts = { "v" .. CACHE_FORMAT, core .. "=" .. ver(core), "game=" .. tostring(A.GetGameVersion and Safe(A.GetGameVersion, A)),
-		"win=" .. tostring(gui) }
+		"win=" .. tostring(gui), "lang=" .. tostring(GetLocale and Safe(GetLocale) or "?") }
 	for _, m in ipairs(mods) do parts[#parts + 1] = m .. "=" .. ver(m) end
 	return table.concat(parts, " ")
 end
@@ -432,12 +433,24 @@ I.LootName = LootName -- (tests)
 -- 0.43.25 it gave up after the fourth, and items the server hadn't answered stayed out of @loot for the session.
 I.NAME_BATCH, I.NAME_ROUNDS, I.NAME_RETRY = 50, 4, 20
 I.NAME_SLOW, I.NAME_SLOW_ROUNDS = 120, 30
+-- the item-name events fire for every item in the game: listened to only while a pump waits for names (CLAUDE.md)
+local NAME_EVENTS = { "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" } -- (the second: what RequestLoadItemDataByID answers with)
+local function ListenNames(on)
+	local f = loot.nameFrame
+	if not f or (loot.listening or false) == on then return end
+	loot.listening = on
+	for _, ev in ipairs(NAME_EVENTS) do
+		if on then pcall(f.RegisterEvent, f, ev) else pcall(f.UnregisterEvent, f, ev) end
+	end
+end
+I._.ListenLootNames = ListenNames
 local function PumpNames(round, gen)
 	if not round then
 		-- a new pump (the list was built or read again): any retry still waiting from an older one stops
 		loot.pumpGen = (loot.pumpGen or 0) + 1
 		loot.pumping = false
 		round, gen = 1, loot.pumpGen
+		ListenNames(true)
 	end
 	if gen ~= loot.pumpGen or loot.pumping then return end
 	loot.pumping = true
@@ -485,10 +498,24 @@ local function PumpNames(round, gen)
 				if loot.renamed then loot.renamed = nil; Dirty() end
 				PumpNames(round + 1, gen)
 			end)
-		elseif asked > 0 then
-			local first = {}
-			for id in pairs(loot.unnamed) do first[#first + 1] = id; if #first >= 5 then break end end
-			ns:Trace(("loot: %d items still have no name after %d rounds (e.g. %s)"):format(asked, round, table.concat(first, ", ")))
+		else
+			if asked > 0 then
+				local first = {}
+				for id in pairs(loot.unnamed) do first[#first + 1] = id; if #first >= 5 then break end end
+				ns:Trace(("loot: %d items still have no name after %d rounds (e.g. %s)"):format(asked, round, table.concat(first, ", ")))
+			end
+			-- (every name in, or the rounds over: nothing waited for any more. Names asked in the last round that come
+			-- in after it are looked at once more, a while later)
+			ListenNames(false)
+			if asked > 0 then
+				C_Timer.After(I.NAME_RETRY, function()
+					if gen ~= loot.pumpGen then return end
+					for id in pairs(loot.unnamed) do
+						if LootName(id) then loot.unnamed[id] = nil; loot.renamed = true end
+					end
+					if loot.renamed then loot.renamed = nil; Dirty() end
+				end)
+			end
 		end
 	end
 	step()
@@ -572,11 +599,16 @@ LoadLootModules = function()
 			return PumpNames()
 		end
 		Safe(A.Loader.LoadModule, A.Loader, addon)
-		local storage = A.ItemDB.Storage[addon]
-		if storage then
+		local ok, storage = pcall(function() return A.ItemDB.Storage[addon] end)
+		if ok and storage then
 			loot.loaded = loot.loaded + 1
-			IndexModule(addon, storage, groups)
+			-- (a module in a shape not expected: said, and the others still read; an error here once left the index
+			-- "Indexing..." all session, the modules after it never read and nothing saved)
+			local okIndex, err = pcall(IndexModule, addon, storage, groups)
+			if not okIndex then I.Failed("AtlasLoot", L["%s is unavailable."]:format("@loot: " .. tostring(addon)), err) end
 			Dirty()
+		elseif not ok then
+			I.Failed("AtlasLoot", L["%s is unavailable."]:format("@loot: " .. tostring(addon)), storage)
 		end
 		C_Timer.After(1.5, nextModule)
 	end
@@ -820,10 +852,9 @@ local function SetupAtlasLoot()
 	C_Timer.After(1, LoadLootModules)
 	-- Item names come in for everything in the game (bags, tooltips...): the loot list is read
 	-- again only for names it was waiting on, at most once every 2 s
+	-- (registered for them only while a pump waits: ListenNames)
 	local names = CreateFrame("Frame")
-	loot.nameFrame = names
-	pcall(names.RegisterEvent, names, "GET_ITEM_INFO_RECEIVED")
-	pcall(names.RegisterEvent, names, "ITEM_DATA_LOAD_RESULT") -- (what RequestLoadItemDataByID answers with)
+	loot.nameFrame, loot.listening = names, false
 	names:SetScript("OnEvent", function(_, _, id, ok)
 		if id and not loot.unnamed[id] then return end
 		if ok == false then loot.failed[id] = true return end -- (the server doesn't have it: not asked again)

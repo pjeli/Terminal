@@ -3462,6 +3462,78 @@ do -- AtlasLoot and Questie integrations
 		newSession(); I.LoadLootModules(); FlushAll()
 		C_Item.RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end
 	end
+	-- (review) the item-name events fire for every item in the game: listened to only while a pump waits for names
+	do
+		local function Listening()
+			local n = 0
+			for _, ev in ipairs({ "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do
+				for _, f in ipairs(registered[ev] or {}) do if f == I.loot.nameFrame then n = n + 1 end end
+			end
+			return n
+		end
+		local reqWas, asks, heard = C_Item.RequestLoadItemDataByID, 0, true
+		C_Item.RequestLoadItemDataByID = function() asks = asks + 1; if Listening() ~= 2 then heard = false end end
+		iname[1002] = nil
+		newSession(); I.LoadLootModules(); FlushAll()
+		check(asks > 0 and heard, "while names are asked for, their events are listened to: " .. asks)
+		check(Listening() == 0, "the rounds over: no longer listened to: " .. Listening())
+		iname[1002] = "Red Defias Mask"
+		newSession(); I.LoadLootModules(); FlushAll()
+		check(Listening() == 0 and names(ns:GetEntries(ns.providers.loot))["Red Defias Mask"], "every name in: not listened to: " .. Listening())
+		C_Item.RequestLoadItemDataByID = reqWas
+	end
+	-- (review) the saved index holds AtlasLoot's instance and boss names in the client's language: another language
+	-- builds it again
+	do
+		local localeWas = _G.GetLocale
+		check(ns.db.lootCache.key:find("lang=", 1, true), "the saved index's key names the client's language: " .. ns.db.lootCache.key)
+		_G.GetLocale = function() return "deDE" end
+		newSession(); I.LoadLootModules(); FlushAll()
+		check(not I.loot.cached and #I.loot.rows == nRows and ns.db.lootCache.key:find("lang=deDE", 1, true),
+			"another language: the index is built again: " .. ns.db.lootCache.key)
+		_G.GetLocale = localeWas
+		newSession(); I.LoadLootModules(); FlushAll()
+	end
+	-- (review) a loot module in a shape not expected: said, the others still read, the index finished and saved (an
+	-- error there left it "Indexing..." for the session, nothing more read, nothing saved, nothing said)
+	do
+		local listWas, failedWas, printWas = AtlasLoot.Loader.GetLootModuleList, I.failed.AtlasLoot, ns.Print
+		AtlasLoot.Loader.GetLootModuleList = function() return { module = { { addonName = "ALBroken" }, { addonName = "ALDungeons" } }, custom = {} } end
+		AtlasLoot.ItemDB.Storage.ALBroken = { GetDifficultys = function() return 5 end, X = { items = { {} } } } -- (its difficulties: not a list)
+		local said = {}
+		I.failed.AtlasLoot = nil
+		ns.Print = function(_, s) said[#said + 1] = s end
+		newSession(); I.LoadLootModules(); FlushAll()
+		ns.Print = printWas
+		check(I.loot.done and not I.loot.building and ns.providers.loot.busy() == nil and I.loot.loaded == 2 and #I.loot.rows == nRows
+			and ns.db.lootCache.key:find("ALBroken", 1, true), "one module failing: the others read, the index finished and saved: "
+			.. tostring(I.loot.done) .. " " .. tostring(I.loot.building) .. " " .. #I.loot.rows)
+		check(said[1] and said[1]:find("@loot: ALBroken", 1, true), "...and what's unavailable said: " .. tostring(said[1]))
+		AtlasLoot.Loader.GetLootModuleList, I.failed.AtlasLoot = listWas, failedWas
+		AtlasLoot.ItemDB.Storage.ALBroken = nil
+		newSession(); I.LoadLootModules(); FlushAll()
+	end
+	-- (review) @book, @itemset, @bis and @enchant failing to start: said in chat and on .integrations, as the others are
+	do
+		local L = ns.L
+		local was, printWas, said = {}, ns.Print, {}
+		local kinds = { Books = "@book", ItemSets = "@itemset", Bis = "@bis", Enchants = "@enchant" }
+		for name in pairs(kinds) do was[name] = I._["Setup" .. name]; I._["Setup" .. name] = function() error("not this shape") end end
+		local failedWas = {}
+		for _, n in ipairs({ L["Library Books"], L["Item sets"], L["BiS lists"], "@enchant" }) do failedWas[n] = I.failed[n]; I.failed[n] = nil end
+		ns.Print = function(_, s) said[#said + 1] = s end
+		I.Setup()
+		ns.Print = printWas
+		local chat, lines = table.concat(said, "\n"), table.concat(ns.commands.integrations.run(""), "\n")
+		check(chat:find(L["%s is unavailable."]:format("@book"), 1, true) and chat:find(L["%s is unavailable."]:format("@itemset"), 1, true)
+			and chat:find(L["%s is unavailable."]:format("@bis"), 1, true) and chat:find(L["@enchant (its enchants) is unavailable."], 1, true),
+			"each failing to start: said in chat, naming what's unavailable: " .. chat)
+		check(lines:find(L["Library Books:"], 1, true) and lines:find(L["%s is unavailable."]:format("@book"), 1, true)
+			and lines:find(L["%s is unavailable."]:format("@bis"), 1, true) and lines:find(L["%s is unavailable."]:format("@itemset"), 1, true)
+			and lines:find(L["@enchant (its enchants) is unavailable."], 1, true), "...and on .integrations: " .. lines)
+		for name in pairs(kinds) do I._["Setup" .. name] = was[name] end
+		for n, v in pairs(failedWas) do I.failed[n] = v end
+	end
 	-- Questie
 	-- after login: one list, then the other (both at once doubled the work per frame); a few ms a frame
 	do

@@ -105,33 +105,52 @@ do
 	C_QuestLog.GetTitleForQuestID = function(id) if id == 1950 then return "Get the Scoop" end return save.title and save.title(id) end
 
 	-- What's Training's window: /wt toggles it; it shows a few rows of one view (spells, or weapon skills), its search
-	-- narrowing them
-	local win, made, filter, view = nil, 0, "", "spells"
+	-- narrowing them. As installed, the rows, search and weapon-skill switch are on its spells page (frame.spellsPage),
+	-- beside a professions page (frame:SetProfessionView switches); before it had pages they were on the window itself
+	-- (oldShape).
+	local win, made, filter, view, oldShape = nil, 0, "", "spells", false
+	local function Page() return oldShape and win or win.spellsPage end
 	local function Refresh()
 		local i = 0
+		local rows = Page().rows
 		for _, s in ipairs(spells) do
 			local weapon = tostring(s.status):find("^weapon") ~= nil
 			local text = (s.name .. (s.subText and (" (" .. s.subText .. ")") or "")):lower()
 			if s.status ~= "known" and weapon == (view == "weapons") and (filter == "" or text:find(filter, 1, true)) and i < 3 then
 				i = i + 1
-				local row = win.rows[i]
+				local row = rows[i]
 				row.currentSpell = { id = s.id, itemId = s.itemId }
 				row:Show()
 			end
 		end
-		for k = i + 1, #win.rows do win.rows[k].currentSpell = nil; win.rows[k]:Hide() end
+		for k = i + 1, #rows do rows[k].currentSpell = nil; rows[k]:Hide() end
 	end
 	_G.SlashCmdList.WHATSTRAINING = function()
 		if win and win:IsShown() then win:Hide() return end
 		if not win then
 			made = made + 1
 			win = T.Obj("Frame")
-			win.rows = { T.Obj("Button"), T.Obj("Button"), T.Obj("Button") }
-			win.searchBox = T.Obj("EditBox")
-			win.searchBox:SetScript("OnTextChanged", function(self) filter = self.text; Refresh() end)
-			win.weaponSkillToggleButton = T.Obj("Button")
-			win.weaponSkillToggleButton:Show()
-			win.weaponSkillToggleButton.Click = function() view = view == "spells" and "weapons" or "spells"; Refresh() end
+			local page = win
+			if not oldShape then
+				page = T.Obj("Frame")
+				page:Show()
+				win.spellsPage = page
+				win.professionsPage = T.Obj("Frame")
+				win.professionsPage:Hide()
+				win.SetProfessionView = function(self, shown)
+					if shown then page:Hide(); self.professionsPage:Show() else page:Show(); self.professionsPage:Hide() end
+				end
+			end
+			page.rows = { T.Obj("Button"), T.Obj("Button"), T.Obj("Button") }
+			for _, row in ipairs(page.rows) do
+				-- (a row shows only while its page and the window do)
+				row.IsVisible = function(self) return self:IsShown() and page:IsShown() and win:IsShown() end
+			end
+			page.searchBox = T.Obj("EditBox")
+			page.searchBox:SetScript("OnTextChanged", function(self) filter = self.text; Refresh() end)
+			page.weaponSkillToggleButton = T.Obj("Button")
+			page.weaponSkillToggleButton:Show()
+			page.weaponSkillToggleButton.Click = function() view = view == "spells" and "weapons" or "spells"; Refresh() end
 			_G.WhatsTrainingFloatingFrame = win
 		end
 		win:Show()
@@ -209,7 +228,8 @@ do
 	-- Enter: What's Training's window opens (/wt) and its row for the spell is pointed at
 	shown = nil
 	fb.activate(fb); FlushAll()
-	check(made == 1 and win:IsShown() and shown and shown.currentSpell and shown.currentSpell.id == 143, "Enter opens What's Training on Fireball")
+	check(made == 1 and win:IsShown() and shown and shown.currentSpell and shown.currentSpell.id == 143 and shown == win.spellsPage.rows[1],
+		"Enter opens What's Training on Fireball (its spells page's row)")
 	check(filter == "", "on show: no search typed in What's Training")
 	-- a spell past the rows on show: its search set to its name, then it's there
 	shown = nil
@@ -218,19 +238,33 @@ do
 	check(win:IsShown() and filter == "slow fall" and shown and shown.currentSpell.id == 130, "not on show: its search narrowed to it, then pointed at")
 	-- a weapon skill: the other view
 	shown = nil
-	win.searchBox:SetText("")
+	Page().searchBox:SetText("")
 	staves.activate(staves); FlushAll()
 	check(view == "weapons" and shown and shown.currentSpell.id == 227, "a weapon skill: the weapon skills' view, then pointed at")
 	-- a grimoire: its item
 	shown = nil
-	view = "spells"; win.searchBox:SetText("")
+	view = "spells"; Page().searchBox:SetText("")
 	tome.activate(tome); FlushAll()
 	check(shown and shown.currentSpell.itemId == 21214, "a grimoire: its row (by its item) pointed at")
+	-- its professions page showing: back to its spells page, then pointed at
+	shown = nil
+	win:SetProfessionView(true)
+	fb.activate(fb); FlushAll()
+	check(win.spellsPage:IsShown() and not win.professionsPage:IsShown() and shown and shown.currentSpell.id == 143,
+		"the professions page showing: back to the spells, Fireball pointed at")
+	-- What's Training before it had pages (its rows on the window itself): still pointed at
+	win:Hide()
+	_G.WhatsTrainingFloatingFrame, win, oldShape, filter = nil, nil, true, ""
+	shown = nil
+	slow.activate(slow); FlushAll()
+	check(made == 2 and win:IsShown() and filter == "slow fall" and shown and shown == win.rows[1] and shown.currentSpell.id == 130,
+		"the window without pages: its search narrowed, then pointed at")
+	win.searchBox:SetText("")
 	-- closed: opened again (not toggled shut)
 	win:Hide()
 	shown = nil
 	fb.activate(fb); FlushAll()
-	check(made == 1 and win:IsShown() and shown and shown.currentSpell.id == 143, "closed: opened again on it")
+	check(made == 2 and win:IsShown() and shown and shown.currentSpell.id == 143, "closed: opened again on it")
 	-- What's Training without its window: said so
 	local slash = _G.SlashCmdList.WHATSTRAINING
 	_G.SlashCmdList.WHATSTRAINING = nil

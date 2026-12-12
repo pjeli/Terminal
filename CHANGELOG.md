@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.19 (in testing)
+
+**Review fixes: integrations**
+- What's Training: Enter on an `@training` row points at its row again (the addon moved its rows to a page of their
+  own) and switches from its professions view.
+- `@mailbox`, `@forge`, `@anvil`, `@moonwell` work on non-English clients (QuestieDB's untranslated names); the object
+  index is read a slice at a time and rebuilt per language.
+- `@attune`: steps your race can't do and Attune's own "follow" steps no longer count, so the percent matches Attune.
+- `@loot`: one AtlasLoot module that can't be read no longer leaves "indexing" for the whole session; the saved index
+  is per client language; the item-name listener runs only while names are awaited.
+- `.integrations` no longer says "indexing NPCs" after Questie's NPCs failed; `@book`, `@itemset`, `@bis` and
+  `@enchant` say in chat when they couldn't start.
+- English NPC names are looked up from one map instead of a walk per name (non-English clients).
+
 ## 1.12.18 (in testing)
 
 **Review fixes: questions and chains**

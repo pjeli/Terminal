@@ -228,10 +228,15 @@ end
 ----------------------------------------------------------------------
 
 local function Window() return rawget(_G, "WhatsTrainingFloatingFrame") end
+--- Where the spells' rows, search and weapon-skill switch are: its spells page (frame.spellsPage, beside the professions
+--- page), or the window itself in What's Training before it had pages.
+local function SpellsPage(f) return rawget(f, "spellsPage") or f end
+WT.SpellsPage = SpellsPage
 
 --- The window's row showing this spell, while it shows it.
 local function RowFor(f, e)
-	for _, row in ipairs(type(f.rows) == "table" and f.rows or {}) do
+	local rows = rawget(SpellsPage(f), "rows")
+	for _, row in ipairs(type(rows) == "table" and rows or {}) do
 		local s = rawget(row, "currentSpell")
 		if type(s) == "table" and (s.id == e.wtId or (e.itemID and s.itemId == e.itemID)) and row.IsVisible and row:IsVisible() then
 			return row
@@ -263,16 +268,26 @@ function WT.Open(e)
 	H:When(function()
 		local w = Window()
 		if not (w and w:IsShown()) then return false end
+		local page = SpellsPage(w)
+		if page ~= w and page.IsShown and not page:IsShown() then
+			-- its professions page is showing: back to its spells (its own switch, as its button does)
+			local set = rawget(w, "SetProfessionView")
+			if type(set) == "function" then
+				local ok, err = pcall(set, w, false)
+				if not ok then ns:Trace("training: back to the spells page failed: " .. tostring(err)) end
+			end
+			return nil
+		end
 		local row = RowFor(w, e)
 		if row then return row end
 		tries = tries + 1
 		if tries >= WT.FILTER_AFTER and not filtered then
 			filtered = true
-			local box = rawget(w, "searchBox")
+			local box = rawget(page, "searchBox")
 			if box and box.SetText then pcall(box.SetText, box, Lower(tostring(e.spellName or e.name))) end
 		elseif tries >= WT.TOGGLE_AFTER and not toggled then
 			toggled = true
-			local b = rawget(w, "weaponSkillToggleButton")
+			local b = rawget(page, "weaponSkillToggleButton")
 			if b and b.Click and b.IsShown and b:IsShown() then pcall(b.Click, b) end
 		end
 		return nil

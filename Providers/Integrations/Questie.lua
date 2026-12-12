@@ -120,16 +120,19 @@ local function IndexNPCs(after)
 	local DB = QDB()
 	if not DB then return finish() end
 	-- (its database without the calls Terminal reads: said, not an empty list with no word why)
+	-- (npc.failed: .integrations says so, not "indexing NPCs..." for the rest of the session)
 	if type(DB.QueryNPCSingle) ~= "function" or type(DB.NpcIds) ~= "function" then
+		npc.failed = true
 		I.Failed("Questie", L["@npc is unavailable."], "QueryNPCSingle " .. type(DB.QueryNPCSingle) .. ", NpcIds " .. type(DB.NpcIds))
 		return finish()
 	end
 	local okIds, ids = pcall(DB.NpcIds)
 	if not okIds or type(ids) ~= "table" then
+		npc.failed = true
 		I.Failed("Questie", L["@npc is unavailable."], "NpcIds: " .. tostring(ids))
 		return finish()
 	end
-	npc.busy = true
+	npc.busy, npc.failed = true, nil
 	local out, meta = {}, npc.meta
 	local names = not npc.names and {} or nil
 	RunSliced("questie: NPCs", #ids, function(i)
@@ -242,29 +245,32 @@ end
 
 --- The NPC called `name` in English (as Terminal's own data names someone: the Legacy rewards' innkeeper): its id,
 --- or nil. An English client's names text says. On another, QuestieDB translates names, so its untranslated ones are
---- read (GetRaw: every NPC once, until he's found; the answer kept for the session) rather than not finding him.
+--- read (GetRaw) rather than not finding him: every NPC once, the first time one is asked for, into a map of English
+--- name -> id kept for the session (before, each name asked for read them all again until found). (Read at once: its
+--- askers, Legacy's innkeeper and a recipe's vendor, answer in the same call.)
 I.NAMES_ENGLISH = ENGLISH_CLIENT -- (tests: another client's)
-local englishFrom, englishIds = nil, {}
+local englishFrom, englishIds = nil, nil
 function I.NpcIdNamedEnglish(name)
 	if type(name) ~= "string" or name == "" then return nil end
 	local id = I.NpcIdNamed(ns.Lower(name))
 	if id or I.NAMES_ENGLISH then return id end
 	local DB = QDB()
 	if not (DB and DB.RawNPCSingle and DB.NpcIds) then return nil end
-	if englishFrom ~= DB then englishFrom, englishIds = DB, {} end
-	local got = englishIds[name]
-	if got ~= nil then return got or nil end
-	local ids = DB.NpcIds() or {}
-	if #ids == 0 then return nil end -- (not in yet: asked again)
-	local started = _G.debugprofilestop and _G.debugprofilestop()
-	got = false
-	for i = 1, #ids do
-		if Safe(DB.RawNPCSingle, ids[i], "name") == name then got = ids[i] break end
+	if englishFrom ~= DB then englishFrom, englishIds = DB, nil end
+	if not englishIds then
+		local ids = DB.NpcIds() or {}
+		if #ids == 0 then return nil end -- (not in yet: asked again)
+		local started = _G.debugprofilestop and _G.debugprofilestop()
+		local map, raw = {}, DB.RawNPCSingle
+		for i = 1, #ids do
+			local n = Safe(raw, ids[i], "name")
+			if type(n) == "string" and map[n] == nil then map[n] = ids[i] end -- (the first of a name, as the walk found it)
+		end
+		englishIds = map
+		ns:Trace(("questie: %d NPCs read for their English names%s"):format(#ids,
+			started and (" (%.0f ms)"):format(_G.debugprofilestop() - started) or ""))
 	end
-	englishIds[name] = got
-	ns:Trace(("questie: %s looked for by its English name among %d NPCs: %s%s"):format(name, #ids, got and ("#" .. got) or "not there",
-		started and (" (%.0f ms)"):format(_G.debugprofilestop() - started) or ""))
-	return got or nil
+	return englishIds[name]
 end
 
 --- Are these words, in this order, whole words of an NPC's or a quest's name (not a title)? "dalaran mage", "stockade

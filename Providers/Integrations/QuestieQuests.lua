@@ -362,6 +362,8 @@ local function SetupQuestie()
 				aliases = def.aliases,
 				explicit = true, -- (only with @mailbox, or "nearest mailbox" in Simple mode)
 				lazy = true,
+				-- (QuestieDB's objects read for their names the first time, a slice a frame: said once, by the first list)
+				busy = def == I.OBJECT_LISTS[1] and function() return I.ObjectsReading() and L["Indexing Questie's objects"] or nil end or nil,
 				-- (made when first asked for, not at login, and freed after 10 minutes unused: the cooking fires are
 				-- ~2,000 rows, 1.5 MB, which 0.68.10 had built at every login and kept)
 				idleDrop = 600,

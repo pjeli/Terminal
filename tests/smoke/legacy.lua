@@ -204,13 +204,14 @@ do
 	I.NAMES_ENGLISH = false
 	pinned, printed, raws = nil, {}, 0
 	LG.ToClaimer()
-	check(pinned and pinned.npcID == 6791 and pinned.name == "Gastwirt Wiley" and raws == 3,
-		"another language: found by his English name in QuestieDB's untranslated data, named in the client's: "
+	check(pinned and pinned.npcID == 6791 and pinned.name == "Gastwirt Wiley" and raws == 4,
+		"another language: found by his English name in QuestieDB's untranslated data (every NPC's read once), named in the client's: "
 			.. tostring(pinned and pinned.npcID) .. " / " .. tostring(pinned and pinned.name) .. " / " .. raws)
-	check(LG.ClaimText() == "Gastwirt Wiley, Ratchet" and raws == 3, "asked again: the answer kept, QuestieDB not read again: " .. LG.ClaimText() .. " / " .. raws)
-	db.RawNPCSingle = function() raws = raws + 1 return nil end
-	check(I.NpcIdNamedEnglish("Nobody At All") == nil and I.NpcIdNamedEnglish("Nobody At All") == nil and raws == 7,
-		"someone QuestieDB doesn't have: every NPC read once, then known not to be there: " .. raws)
+	check(LG.ClaimText() == "Gastwirt Wiley, Ratchet" and raws == 4, "asked again: the answer kept, QuestieDB not read again: " .. LG.ClaimText() .. " / " .. raws)
+	-- (review) the English names are read once for every name asked: another, or someone it doesn't have, reads none again
+	-- (each name asked read them all again until found: ~11.7k reads a name)
+	check(I.NpcIdNamedEnglish("Innkeeper Other") == 6790 and I.NpcIdNamedEnglish("Nobody At All") == nil and raws == 4,
+		"another name, someone QuestieDB doesn't have: from the names read once: " .. raws)
 	db.RawNPCSingle = nil
 	check(I.NpcIdNamedEnglish("Somebody Else") == nil, "a QuestieDB that can't give untranslated names: nil, no error")
 	QD.DB, I.NAMES_ENGLISH, I.NpcRow = wasDB, wasEnglish, wasRow

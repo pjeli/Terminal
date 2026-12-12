@@ -9,7 +9,8 @@ local ns = select(2, ...)
 -- is installed, its corrections and translations go into that same shared data during its start-up, so reads wait until
 -- it is ready. An older Questie with the data built in (no LibQuestieDB) is read through its QuestieLoader modules.
 --
--- `QD.DB` gives a Questie-shaped table: QueryQuestSingle/QueryNPCSingle/QueryItemSingle(id, field),
+-- `QD.DB` gives a Questie-shaped table: QueryQuestSingle/QueryNPCSingle/QueryItemSingle(id, field) (and from QuestieDB,
+-- RawNPCSingle/RawQuestSingle/RawObjectSingle: the base data, untranslated),
 -- QuestIds/NpcIds/ItemIds (ascending id lists), npcFlags (the flag bits of this game version). `QD.UiMapOfArea(areaId)`
 -- and `QD.DungeonLocation(areaId)` stand in for Questie's ZoneDB.
 
@@ -121,6 +122,8 @@ function QD.DB()
 				-- (a field as the base data has it, untranslated: English. On another client QuestieDB translates names,
 				-- titles and objectives; titles are matched in English, Search/Filters/Npcs.lua)
 				RawNPCSingle = type(L.Npc.GetRaw) == "function" and L.Npc.GetRaw or nil,
+				-- (an object's base name, English: @mailbox's names are looked for in English, Objects.lua)
+				RawObjectSingle = type(L.Object) == "table" and type(L.Object.GetRaw) == "function" and L.Object.GetRaw or nil,
 				-- (a quest as the base data has it, before QuestieDB's corrections: the Library Books' sort, Books.lua)
 				RawQuestSingle = type(L.Quest.GetRaw) == "function" and L.Quest.GetRaw or nil,
 				QueryItemSingle = item and item.Get or nil,

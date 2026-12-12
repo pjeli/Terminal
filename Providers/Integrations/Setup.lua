@@ -22,6 +22,12 @@ I.LOST = {
 	TrainerSpells = { "TrainerSpells", L["Its trainers, weapon masters, class spells and profession training are unavailable."] },
 	-- (its Library Books and item sets: Questie's and AtlasLoot's then, when those are installed)
 	OneForAll = { "OneForAll", L["Its hunter pets, reputation rewards and gear values are unavailable."] },
+	-- (each from two addons: named as .integrations' lines name them; the enchants by their kind, AtlasLoot's and
+	-- OneForAll's together)
+	Books = { L["Library Books"], L["%s is unavailable."]:format("@book") },
+	ItemSets = { L["Item sets"], L["%s is unavailable."]:format("@itemset") },
+	Bis = { L["BiS lists"], L["%s is unavailable."]:format("@bis") },
+	Enchants = { "@enchant", L["@enchant (its enchants) is unavailable."] },
 }
 function I.Setup()
 	-- (Enchants last: AtlasLoot's or OneForAll's, either set up before it; OneForAll/Enchants.lua. Books after OneForAll
@@ -117,6 +123,8 @@ ns:RegisterCommand("integrations", {
 				-- (the NPC list freed while unused: nothing is indexing)
 				or (not npc.busy and npc.count and L["%s. %d NPCs (@npc: read again when next searched), %s quests (@questie)"]:format(found,
 					npc.count, qdb.list and #qdb.list or L["indexing"]))
+				-- (indexing failed: said after it, I.FailedText; not "indexing NPCs..." all session)
+				or (npc.failed and not npc.busy and found)
 				or (QuestieReady() and L["%s, indexing NPCs..."]:format(found) or L["found, waiting for Questie to finish loading"]))
 			or L["not found"], I.FailedText("Questie")) -- (TrainerSpells' trainers as @npc: its own line, Training)
 		Add("Attune:", ns.Attune.Status(), I.FailedText("Attune"))
@@ -127,18 +135,20 @@ ns:RegisterCommand("integrations", {
 		local apps = ns.AddonOptions and ns.AddonOptions.Apps() or {}
 		if #apps > 0 then Add(L["Addon options (Ace3):"], table.concat(apps, ", ")) end
 		if ns.OneForAll then Add("OneForAll:", ns.OneForAll.Status(), I.FailedText("OneForAll")) end
-		-- (@enchant: AtlasLoot's and OneForAll's together, so said on a line of its own)
-		local enchants = ns.Enchants and ns.Enchants.Status and ns.Safe(ns.Enchants.Status)
-		if enchants then lines[#lines + 1] = "  " .. L["Enchants:"] .. " " .. enchants end
+		-- (each of these from two addons, on a line of its own; one that failed to start says so, I.LOST)
+		local function Own(label, status, lost)
+			local failed = I.FailedText(I.LOST[lost][1])
+			if status then lines[#lines + 1] = "  " .. label .. " " .. status .. failed
+			elseif failed ~= "" then lines[#lines + 1] = "  " .. label .. failed end
+		end
+		-- (@enchant: AtlasLoot's and OneForAll's together)
+		Own(L["Enchants:"], ns.Enchants and ns.Enchants.Status and ns.Safe(ns.Enchants.Status), "Enchants")
 		-- (@book: OneForAll's, else QuestieDB's)
-		local books = ns.LibraryBooks and ns.LibraryBooks.Status and ns.Safe(ns.LibraryBooks.Status)
-		if books then lines[#lines + 1] = "  " .. L["Library Books:"] .. " " .. books end
+		Own(L["Library Books:"], ns.LibraryBooks and ns.LibraryBooks.Status and ns.Safe(ns.LibraryBooks.Status), "Books")
 		-- (@itemset: OneForAll's, else AtlasLoot's)
-		local sets = ns.Armory and ns.Armory.SetsStatus and ns.Safe(ns.Armory.SetsStatus)
-		if sets then lines[#lines + 1] = "  " .. L["Item sets:"] .. " " .. sets end
+		Own(L["Item sets:"], ns.Armory and ns.Armory.SetsStatus and ns.Safe(ns.Armory.SetsStatus), "ItemSets")
 		-- (@bis: OneForAll's, else AtlasLoot's)
-		local bis = ns.Bis and ns.Bis.Status and ns.Safe(ns.Bis.Status)
-		if bis then lines[#lines + 1] = "  " .. L["BiS lists:"] .. " " .. bis end
+		Own(L["BiS lists:"], ns.Bis and ns.Bis.Status and ns.Safe(ns.Bis.Status), "Bis")
 		-- (auction house prices: TradeSkillMaster's first, Auctionator's where it has none)
 		if ns.Auctionator then
 			Add("TradeSkillMaster:", ns.Auctionator.TSM.Status())
