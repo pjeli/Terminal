@@ -16,7 +16,13 @@ local SH, FS = ns.Shell, ns.ConsoleFS
 local AWK = {}
 SH.Awk = AWK
 
-AWK.LOOP_MAX = 100000 -- (a loop that never ends stops here)
+-- (review: nothing here yields, so Ctrl+C can't stop a program; these bound what one run does. LOOP_MAX was each loop's
+-- own and began again each pass of the loop around it: two nested loops ran 10^10 times, the game frozen)
+AWK.LOOP_MAX = 100000     -- loop passes, every loop's together, in BEGIN, END or between the shell's checks (every
+                          -- 128 lines, where it may yield): one that never ends stops here
+AWK.STRING_MAX = 1000000  -- characters a string grows to by joining (s = s s doubles it)
+AWK.OUTPUT_MAX = 4000000  -- characters a run puts out
+AWK.LINE_MAX = 10000      -- printf without a newline: a line put out once it's this long, not grown without end
 
 ----------------------------------------------------------------------
 -- Values
@@ -323,7 +329,11 @@ function AWK.Compile(src)
 		local e = Add()
 		while StartsValue() and not (Is("kw", "in")) do
 			local a, b = e, Add()
-			e = { f = function(R) return Str(a.f(R)) .. Str(b.f(R)) end }
+			e = { f = function(R)
+				local x, y = Str(a.f(R)), Str(b.f(R))
+				if #x + #y > AWK.STRING_MAX then Oops(L["a string or the output grew too big"]) end
+				return x .. y
+			end }
 		end
 		return e
 	end
@@ -458,8 +468,11 @@ function AWK.Compile(src)
 	end
 
 	local BREAK, CONTINUE = { loop = "break" }, { loop = "continue" }
-	-- a loop's body: break and continue are errors thrown to it
+	-- a loop's body: break and continue are errors thrown to it. Each pass counted against the run's LOOP_MAX
 	local function Loop(body, R)
+		local n = (R.steps or 0) + 1
+		R.steps = n
+		if n > AWK.LOOP_MAX then Oops(L["a loop that never ended"]) end
 		local ok, e = pcall(body, R)
 		if ok then return true end
 		if e == BREAK then return false end
@@ -491,10 +504,7 @@ function AWK.Compile(src)
 			SkipNl()
 			local body = Statement()
 			return function(R)
-				local n = 0
 				while Truth(c.f(R)) do
-					n = n + 1
-					if n > AWK.LOOP_MAX then Oops(L["a loop that never ended"]) end
 					if not Loop(body, R) then break end
 				end
 			end
@@ -527,10 +537,7 @@ function AWK.Compile(src)
 			local body = Statement()
 			return function(R)
 				if init then init.f(R) end
-				local n = 0
 				while not cond or Truth(cond.f(R)) do
-					n = n + 1
-					if n > AWK.LOOP_MAX then Oops(L["a loop that never ended"]) end
 					if not Loop(body, R) then break end
 					if step then step.f(R) end
 				end
@@ -662,14 +669,34 @@ function AWK.Run(prog, lines, opts)
 	R.vars.OFS = R.vars.OFS or " "
 	local sep = opts.fs
 	if sep == "\\t" or sep == "t" then sep = "\t" end
-	local pending = ""
+	-- (what's put out, counted against OUTPUT_MAX. A line not ended yet (printf) is kept in pieces: review, a string grown
+	-- by each printf was copied whole each time, a loop's worth of them quadratic)
+	local pend, pendLen, said = {}, 0, 0
+	local function Out(text, literal)
+		said = said + #text
+		if said > AWK.OUTPUT_MAX then Oops(L["a string or the output grew too big"]) end
+		opts.out(literal and text or SH.Literal(text))
+	end
 	function R.Write(text)
-		pending = pending .. text
+		local at = 1
 		while true do
-			local nl = pending:find("\n", 1, true)
+			local nl = text:find("\n", at, true)
 			if not nl then break end
-			opts.out(SH.Literal(pending:sub(1, nl - 1)))
-			pending = pending:sub(nl + 1)
+			pend[#pend + 1] = text:sub(at, nl - 1)
+			local line = table.concat(pend)
+			pend, pendLen = {}, 0
+			Out(line)
+			at = nl + 1
+		end
+		if at <= #text then
+			local rest = at == 1 and text or text:sub(at)
+			pend[#pend + 1] = rest
+			pendLen = pendLen + #rest
+			if pendLen >= AWK.LINE_MAX then
+				local line = table.concat(pend)
+				pend, pendLen = {}, 0
+				Out(line)
+			end
 		end
 	end
 	function R.Split(s, by)
@@ -697,6 +724,7 @@ function AWK.Run(prog, lines, opts)
 		R.modified = true
 		if i == 0 then R.line, R.parts = Str(v), nil return end
 		local parts = Parts()
+		if i - #parts > AWK.LOOP_MAX then Oops(L["no field $%d"]:format(i)) end -- ($1e9 = 1: a billion empty fields)
 		for j = #parts + 1, i - 1 do parts[j] = "" end
 		parts[i] = Str(v)
 		R.line = table.concat(parts, Str(R.vars.OFS))
@@ -726,7 +754,7 @@ function AWK.Run(prog, lines, opts)
 		R.vars[name] = v
 	end
 	function R.PrintRecord()
-		if R.modified then opts.out(SH.Literal(R.line)) else opts.out(R.raw) end
+		if R.modified then Out(R.line) else Out(R.raw, true) end
 	end
 
 	local function Guard(fn)
@@ -761,7 +789,8 @@ function AWK.Run(prog, lines, opts)
 				if why ~= "exit" then opts.err(why) return 2 end
 				break
 			end
-			if opts.check and i % 128 == 0 then opts.check() end
+			-- (the shell may yield there, and Ctrl+C stops it: the loops' count begins again)
+			if opts.check and i % 128 == 0 then opts.check() R.steps = 0 end
 		end
 	end
 	R.line, R.parts, R.long = R.line or "", nil, nil
@@ -772,7 +801,7 @@ function AWK.Run(prog, lines, opts)
 			break
 		end
 	end
-	if pending ~= "" then opts.out(SH.Literal(pending)) end
+	if #pend > 0 then opts.out(SH.Literal(table.concat(pend))) end
 	return 0
 end
 

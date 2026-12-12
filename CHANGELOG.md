@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.17 (in testing)
+
+**Review fixes: Terminal_Share and Terminal_Extras**
+- `.share`: a big snapshot (alts and banks, more pieces than arrive in 30 seconds) now arrives; before, it was thrown
+  away and sent again forever. A friend's location on a map the game doesn't know is ignored.
+- `.share` no longer rebuilds your alts' list inside a bag event after it was freed for being unused.
+- `.share off` and `.share leave` let an invite you accepted run out and say so.
+- The console's `share settings` lists the settings instead of closing the console; `awk` can no longer freeze the
+  game with nested loops or a string that keeps doubling.
+- Friends' dots on the map are worked out again only for those who moved.
+
 ## 1.12.16 (in testing)
 
 **Review fixes: core and the terminal's window**

@@ -310,6 +310,43 @@ do
 	check(out[1]:find(".share join <code>", 1, true) ~= nil, ".share join alone: what to type: " .. tostring(out[1]))
 end
 
+-- (review) .share leave (the last group) and .share off with an invite you said yes to still waiting for its code: the
+-- ticker goes on, so the invite runs out on time and is said (they stopped it, and it never was)
+do
+	local ep = SSH.game
+	ep:Off(); SSH.StopTicker()
+	local tickers, newWas = {}, C_Timer.NewTicker
+	C_Timer.NewTicker = function(_, f)
+		local t = { f = f }
+		function t:Cancel() self.cancelled = true end
+		tickers[#tickers + 1] = t
+		return t
+	end
+	local printWas, said = ns.Print, {}
+	ns.Print = function(_, text) said[#said + 1] = tostring(text) end
+	local dbWas = _G.TerminalShareDB
+	_G.TerminalShareDB = {}
+	for _, how in ipairs({ "off", "leave raid" }) do
+		ep:JoinGroup("raid", ("k"):rep(32), nil, true)
+		SSH.StartTicker()
+		ep.offers["w:ann"] = { id = "00000000000000ab", group = "default", name = "Ann", route = W("Ann"), at = ep:Now(), accepted = true }
+		ns:FindCommand("share").run(how)
+		local t = tickers[#tickers]
+		check(t and not t.cancelled and not ep:On(), ".share " .. how .. ": an invite you said yes to waits, the ticker goes on")
+		ep.offers["w:ann"].at = ep:Now() - SSH.INVITE_KEEP - 1
+		said = {}
+		if t then t.f() end
+		local ranOut = false
+		for _, s in ipairs(said) do if s:find("ran out", 1, true) then ranOut = true end end
+		check(t and t.cancelled and ranOut and next(ep.offers) == nil, "...it runs out, is said, and the ticker stops")
+		SSH.StopTicker()
+	end
+	ns.Print = printWas
+	C_Timer.NewTicker = newWas
+	_G.TerminalShareDB = dbWas
+	ep:Off()
+end
+
 -- (review, 1.0.17) an invite naming its group a word .share takes ("all"): numbered, so ".share all" stays the mode
 do
 	local net = Net()

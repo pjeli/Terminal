@@ -1180,7 +1180,8 @@ ns:RegisterCommand("share", {
 			end
 			ep:LeaveGroup(group)
 			SSH.Remember(group, nil)
-			if #ep.queue == 0 and not ep:On() then SSH.StopTicker() end
+			-- (the ticker stops itself, a second on, once nothing is left to do: an invite you said yes to still runs out
+			-- and is said. Review: stopped here, it never was)
 			SSH.Badge()
 			ns:Changed("shared") -- (its location row goes; 1.3.0 review)
 			return { L["Share: left %s; its code is forgotten"]:format(group) }
@@ -1188,7 +1189,7 @@ ns:RegisterCommand("share", {
 		if word == "off" then
 			ep:Off()
 			SSH.ForgetGroups()
-			if #ep.queue == 0 then SSH.StopTicker() end -- (else once the goodbyes are gone)
+			-- (the ticker stops itself once the goodbyes are gone and no invite to you waits. Review)
 			SSH.Badge()
 			ns:Changed("shared") -- (the groups' location rows go; 1.3.0 review)
 			return { L["Share: off. Your groups and their codes are forgotten, and your friends' items are gone"] }
@@ -1607,17 +1608,37 @@ end
 -- @stored as it last read it: a change to it is read in its own time (warmDirty: out of combat, after the last change),
 -- not here inside a bag event or Syndicator's callback. Read here only the first time. SSH.StoredMoved: once it has
 -- read it again, shared again.
+-- (review: freed unused, idleDrop, it was read again whole here, inside the bag event: up to 450 ms with 20
+-- characters. Now the list last seen, and read again by SSH.StoredMoved in its own time)
 local function StoredList()
 	local p = ns.providers.stored
 	if not p then return {} end
-	local list = (p._dirty and p._entries) or ns:GetEntries(p)
+	local list
+	if p._entries then
+		list = p._dirty and p._entries or ns:GetEntries(p) -- (up to date: only marked used)
+	elseif SSH.storedSeen then
+		list, SSH.storedStale = SSH.storedSeen, true
+	else
+		list = ns:GetEntries(p) -- (the first time)
+	end
 	SSH.storedSeen = list
 	return list
 end
 
---- @stored read again since what you share was made: made again (each second, from the ticker).
+--- @stored read again since what you share was made: made again (each second, from the ticker). Freed unused while
+--- what you share needed it: read again here, out of combat with the terminal closed, as Terminal's warm-up reads a
+--- changed list, and kept (in use: Share holds the last one anyway).
 function SSH.StoredMoved(ep)
 	local st = ns.providers.stored
+	if st and SSH.storedStale then
+		if st._entries then
+			SSH.storedStale = nil -- (a search read it)
+		elseif ep:On() and not InCombatLockdown() and not (ns.UI and ns.UI.IsShown and ns.UI:IsShown())
+			and (ns.background or 0) == 0 then
+			SSH.storedStale = nil
+			ns:GetEntries(st)
+		end
+	end
 	if st and SSH.storedSeen and st._entries and st._entries ~= SSH.storedSeen and ep:On() then
 		SSH.storedSeen = st._entries
 		ep:Changed()
@@ -1851,6 +1872,7 @@ SSH.game = SSH.Endpoint({
 	nonce = Nonce,
 	broadcast = Broadcast,
 	where = function() return SSH.WhereNow() end, -- (and your class: the colour of your dot on their map)
+	knownMap = function(m) return not (C_Map and C_Map.GetMapInfo) or Safe(C_Map.GetMapInfo, m) ~= nil end,
 	offered = function() SSH.Offered() end,
 	joined = function(name, key, mode, code)
 		SSH.Remember(name, key, mode, code)

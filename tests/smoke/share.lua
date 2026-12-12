@@ -293,6 +293,33 @@ do
 	check(before < 400 and Got() == 400, "a piece lost: asked for again, all 400 arrive: " .. before .. " -> " .. Got())
 end
 
+-- (review) a snapshot of more pieces than the queue sends in PIECES_WAIT (one a second): the wait counts from the last
+-- piece heard, not the first, so it isn't thrown away and asked for whole again and again; a pause in the middle (chat
+-- locked, another friend's smaller snapshot first) is waited out too
+do
+	local net = Net()
+	local many = {}
+	for i = 1, 1500 do many[100000 + i * 37] = i end
+	local A = net.Add("Ann", { friends = { bob = "Bob" } })
+	local B = net.Add("Bob", { friends = { ann = "Ann" }, items = many })
+	A:SetKey(GOOD)
+	B:SetKey(GOOD)
+	net.Run()
+	local pieces = 0
+	for _, m in ipairs(B.queue) do if m.text:find("^5D") then pieces = pieces + 1 end end
+	check(pieces > SSH.PIECES_WAIT * SSH.RATE + SSH.BURST, "a big snapshot: more pieces than go out in PIECES_WAIT: " .. pieces)
+	net.Tick(20)
+	net.locked = true -- (a pause of 40 s in the middle)
+	net.Tick(40)
+	net.locked = false
+	net.Tick(pieces + 10)
+	local n = 0
+	for id, e in pairs(A:Items()) do if many[id] == e.total then n = n + 1 end end
+	local asked = 0
+	for _, m in ipairs(net.sent) do if m.from == "Ann" and m.text == "5R" then asked = asked + 1 end end
+	check(n == 1500 and asked == 0, "every item arrived, never asked for whole: " .. n .. ", " .. asked .. " asked")
+end
+
 -- the send queue: a burst, then one a second; the game's "throttled" tried again; nothing while chat is locked
 do
 	local net = Net()

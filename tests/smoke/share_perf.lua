@@ -106,4 +106,38 @@ do
 	end
 end
 
+-- (review) @stored freed unused (idleDrop: ten minutes without a search) is not read again whole inside the next bag
+-- event (up to 450 ms with 20 characters): what you share uses the list last seen, and the ticker reads it again out of
+-- combat with the terminal closed, then shares again
+do
+	local p = ns.providers.stored
+	if p then
+		local was = { p._entries, p._dirty, p._usedAt, SSH.storedSeen, SSH.storedStale }
+		local seen = { { itemID = 2589, holders = { { mine = true, where = "bank", count = 3 } } } }
+		SSH.storedSeen = seen
+		p._entries, p._dirty = nil, true -- (as ns:DropIdle leaves it)
+		local get, asked = ns.GetEntries, 0
+		local fresh = { { itemID = 2589, holders = { { mine = true, where = "bank", count = 5 } } } }
+		ns.GetEntries = function(self, q, ...)
+			if q == p then asked = asked + 1; p._entries, p._dirty = fresh, nil; return fresh end
+			return get(self, q, ...)
+		end
+		SSH.Snapshot("limited")
+		check(asked == 0 and SSH.storedSeen == seen, "@stored freed unused: not read again inside a bag event, the last list used: " .. asked)
+		local changed = 0
+		local ep = { On = function() return true end, Changed = function() changed = changed + 1 end }
+		local combat = _G.InCombatLockdown
+		_G.InCombatLockdown = function() return true end
+		SSH.StoredMoved(ep)
+		_G.InCombatLockdown = combat
+		check(asked == 0 and changed == 0, "...nor in combat")
+		SSH.StoredMoved(ep)
+		check(asked == 1 and changed == 1 and SSH.storedSeen == fresh, "...but by the ticker out of combat, and shared again: " .. asked .. ", " .. changed)
+		SSH.StoredMoved(ep)
+		check(asked == 1 and changed == 1, "...once")
+		ns.GetEntries = get
+		p._entries, p._dirty, p._usedAt, SSH.storedSeen, SSH.storedStale = was[1], was[2], was[3], was[4], was[5]
+	end
+end
+
 ns.Crypto.HMAC = hmacWas

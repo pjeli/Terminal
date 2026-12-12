@@ -1244,8 +1244,10 @@ function E:Receive(route, text)
 		-- base and count, all of them its key: review, 0.58.16, a number heard again with another count read a piece
 		-- that wasn't there, an error)
 		local key = letter .. ver .. "," .. (base or "") .. "," .. n
-		if p.inKey ~= key then p.inKey, p.pieces, p.got, p.piecesAt = key, {}, 0, now end
-		if not p.pieces[i] then p.got = p.got + 1 end
+		if p.inKey ~= key then p.inKey, p.pieces, p.got, p.inN = key, {}, 0, n end
+		-- (the wait counts from the last piece heard, not the first: the queue sends one a second, so a snapshot of more
+		-- than ~36 pieces never came in 30 s, was asked for whole, sent whole again, forever. Review)
+		if not p.pieces[i] then p.got, p.piecesAt = p.got + 1, now end
 		p.pieces[i] = payload
 		if p.got < n then return end
 		local text = concat(p.pieces, "", 1, n)
@@ -1371,6 +1373,9 @@ function E:Receive(route, text)
 		local m, x, y, class = rest:match("^(%d+),(%d+),(%d+),?(%u*)$")
 		m, x, y = tonumber(m), tonumber(x), tonumber(y)
 		if not (m and x and y and m > 0 and m < 1e6 and x <= 10000 and y <= 10000) then return end
+		-- (a map this client doesn't have: let be, as OpenMap's places are. It made a row and a dot saying "?", and a
+		-- distance cache entry kept for good. Review)
+		if self.env.knownMap and not self.env.knownMap(m) then return end
 		class = class ~= "" and #class <= 16 and class or nil
 		-- (the rows made again only when what a row shows changed: the zone, x and y to the whole number, the class.
 		-- Every place made all of @shared again, a friend's thousands of items with it: 1.2.5 review. The map's dots
@@ -1463,9 +1468,11 @@ function E:Tick()
 		end
 	end
 	for k, p in pairs(self.peers) do
-		-- (a snapshot with a piece that never came: asked for whole, as a delta built on one we lack is)
-		if p.inKey and now - (p.piecesAt or now) >= SSH.PIECES_WAIT then
-			p.pieces, p.got, p.inKey, p.piecesAt = {}, 0, nil, nil
+		-- (a snapshot with a piece that never came: asked for whole, as a delta built on one we lack is. Waited for
+		-- PIECES_WAIT after the last piece, and a second more for each still to come: the sender's queue sends the friend
+		-- with the fewest pieces left first, so another friend's smaller snapshot can hold ours up that long. Review)
+		if p.inKey and now - (p.piecesAt or now) >= SSH.PIECES_WAIT + ((p.inN or 0) - (p.got or 0)) / SSH.RATE then
+			p.pieces, p.got, p.inKey, p.piecesAt, p.inN = {}, 0, nil, nil, nil
 			local f = self.friends[p.claim]
 			if f and (not f.askedAt or now - f.askedAt >= SSH.HELLO_GAP) then
 				f.askedAt = now

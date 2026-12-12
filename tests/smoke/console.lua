@@ -534,6 +534,31 @@ local ok, err = pcall(function()
 	check(err == 2 and Has(o, "never closed"), "awk: a broken program: said, status 2: " .. table.concat(o, " / "))
 	o, err = Run("seq 2 | awk '{ while (1) x++ }'")
 	check(err == 2 and Has(o, "never ended"), "awk: a loop that never ends: stopped")
+	-- (review) nothing in awk yields (Ctrl+C can't stop it): the loops' passes are counted together, not each loop's
+	-- afresh (two nested loops ran 10^10 times); a field far out, a string doubled, a run's output and a line printf
+	-- never ends are bounded too
+	do
+		local AWK = SH.Awk
+		local was = { AWK.LOOP_MAX, AWK.STRING_MAX, AWK.OUTPUT_MAX, AWK.LINE_MAX }
+		AWK.LOOP_MAX = 50
+		o, err = Run("awk 'BEGIN { for (i = 0; i < 40; i++) for (j = 0; j < 40; j++) n++; print n }'")
+		check(err == 2 and Has(o, "never ended"), "awk: nested loops: their passes counted together, stopped: " .. table.concat(o, " / "))
+		o, err = Run("echo a | awk '{ $100 = 1 }'")
+		check(err == 2 and Has(o, "no field"), "awk: a field far out, not made a field at a time: " .. table.concat(o, " / "))
+		AWK.LOOP_MAX = 500
+		check(Lines("seq 300 | awk '{ for (i = 0; i < 3; i++) n++ } END { print n }'") == "900",
+			"awk: ...counted again after each check between lines (where the shell may yield and Ctrl+C stops it)")
+		AWK.STRING_MAX = 100
+		o, err = Run("awk 'BEGIN { s = \"x\"; for (i = 0; i < 10; i++) s = s s; print length(s) }'")
+		check(err == 2 and Has(o, "too big"), "awk: a string doubled: stopped: " .. table.concat(o, " / "))
+		AWK.OUTPUT_MAX = 50
+		o, err = Run("seq 100 | awk '{ print }'")
+		check(err == 2 and Has(o, "too big"), "awk: too much output: stopped")
+		AWK.LINE_MAX = 10
+		check(Lines("awk 'BEGIN { for (i = 0; i < 25; i++) printf \"x\" }'") == "xxxxxxxxxx|xxxxxxxxxx|xxxxx",
+			"awk: printf never ending its line: put out at LINE_MAX, not grown without end")
+		AWK.LOOP_MAX, AWK.STRING_MAX, AWK.OUTPUT_MAX, AWK.LINE_MAX = was[1], was[2], was[3], was[4]
+	end
 	-- other addons as mounts: df, mount, /etc/fstab
 	local mountsWere = #FS.MOUNTS
 	table.insert(FS.MOUNTS, { type = "ctest", lists = { "consoletest" }, names = { "CtestAddon" }, source = function() return "CtestAddon" end })
@@ -1488,4 +1513,15 @@ do -- (1.1.15, review: .set alone opens Terminal on its settings rows since 1.1.
 	check(opened == nil and Has(o, "fontSize"), "set in the console: every setting listed, Terminal not opened: " .. tostring(opened))
 	o = Run("set | grep fontSize")
 	check(#o >= 1 and Has(o, "fontSize"), "set | grep fontSize: its line")
+	-- (review) the same for share settings alone (Terminal: Share): listed, Terminal not opened
+	if ns.Ssh and ns:FindCommand("share") then
+		opened = nil
+		ns.UI.Open = function(_, text) opened = text end
+		o = Run("share settings")
+		local piped = Run("share settings | grep location")
+		T.FlushAll()
+		ns.UI.Open = wasOpen
+		check(opened == nil and Has(o, "location = "), "share settings in the console: listed, Terminal not opened: " .. tostring(opened))
+		check(#piped >= 1 and Has(piped, "location = "), "share settings | grep location: its line")
+	end
 end

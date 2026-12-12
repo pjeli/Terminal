@@ -114,7 +114,7 @@ xargs.
 ## awk
 
 `Terminal_Extras/Console/Awk.lua` (`SH.Awk`): the real awk's everyday part, compiled to closures (`AWK.Compile`) and run per line
-inside a pcall (`AWK.Run`; next, exit, break and continue are errors caught there; loops stop at `AWK.LOOP_MAX`).
+inside a pcall (`AWK.Run`; next, exit, break and continue are errors caught there; every loop's passes count together toward `AWK.LOOP_MAX`, the count starting again at each check between input lines, so nested loops in BEGIN or END stop too; a string stops growing past `AWK.STRING_MAX`, a run's output past `AWK.OUTPUT_MAX`, a partial printf line is written out at `AWK.LINE_MAX`).
 Rules, BEGIN/END, $0 $1 $NF, NR NF, variables and arrays (for-in, in, delete), arithmetic, comparisons, ~ !~ /regex/
 (SH.Matcher, case as typed), && || !, ?:, concatenation, assignments, ++ --, if/else, while, for, print, printf,
 length substr index split tolower toupper int sprintf; -F, -v. tsh's own: an ls -l line's columns are variables

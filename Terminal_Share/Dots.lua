@@ -28,6 +28,9 @@ local MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask" -- (a round whit
 
 local pins = {}
 local driver
+-- (where each place is on the map shown, by its zone, x and y: worked out again only for a place that moved, or another
+-- map shown. Review: many guild members moving worked every place out again five times a second)
+local spots, spotsOf = {}, nil
 
 local function Canvas()
 	local W = _G.WorldMapFrame
@@ -166,8 +169,20 @@ function D.Refresh()
 	local level = canvas:GetFrameLevel() + 20
 	if OM and OM.ArtTopLevel then level = math.max(level, (Num(Safe(OM.ArtTopLevel)) or 0) + 1) end
 	local used = 0
+	-- (not with OpenMap's stitched view: it moves under the same map. Nor after the dots were put away: worked out anew)
+	local had = not stitched and D.lastSig ~= nil and spotsOf == shown and spots or nil
+	local now = {}
 	for _, w in ipairs(list) do
-		local u, v = D.OnMap(w.map, w.x, w.y, shown)
+		local k = tostring(w.map) .. ":" .. tostring(w.x) .. ":" .. tostring(w.y)
+		local s = had and had[k]
+		local u, v
+		if s == nil then
+			u, v = D.OnMap(w.map, w.x, w.y, shown)
+			s = u and { u, v } or false
+		elseif s then
+			u, v = s[1], s[2]
+		end
+		now[k] = s
 		if u then
 			used = used + 1
 			local pin = Pin(used, canvas)
@@ -181,6 +196,7 @@ function D.Refresh()
 		end
 	end
 	HideFrom(used + 1)
+	spots, spotsOf = now, shown
 	D.lastSig, D.lastUsed = sig, used
 	return used
 end

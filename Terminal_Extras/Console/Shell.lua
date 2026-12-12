@@ -649,6 +649,9 @@ local function RunTerminal(io, c)
 	-- (.set alone opens Terminal on its settings rows since 1.1.4, which closed the console and printed nothing to a
 	-- pipe: here it lists them, as it did, "set | grep font"; 1.1.15, review)
 	if c.name == "set" and strtrim(args) == "" then args = "list" end
+	-- (the same for .share settings alone: Terminal opened a frame later, the pane got nothing and the console stepped
+	-- out. Review)
+	if c.name == "share" and args:match("^%s*[Ss][Ee][Tt][Tt][Ii][Nn][Gg][Ss]?%s*$") then args = "settings list" end
 	if c.secure then
 		io.err(L["it's pressed by the game: run it from Terminal (`), not the console"])
 		return 1

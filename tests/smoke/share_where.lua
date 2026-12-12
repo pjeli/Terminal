@@ -91,6 +91,23 @@ do
 	B:Receive({ kind = "whisper", target = "Ann" }, "5W 1429,20000,5")
 	B:Receive({ kind = "whisper", target = "Ann" }, "5W x,1,1")
 	check(#B:Places() == 0, "a place off the map, or not numbers: let be")
+	-- (review) a map this client doesn't have: let be, as OpenMap's are (rows and dots saying "?", a distance cache entry
+	-- kept for good); the game's endpoint asks C_Map.GetMapInfo
+	local knownWas = B.env.knownMap
+	B.env.knownMap = function(m) return m == 1429 end
+	B:Receive({ kind = "whisper", target = "Ann" }, "5W 999999,5000,5000")
+	check(#B:Places() == 0, "a map this client doesn't know: let be")
+	B:Receive({ kind = "whisper", target = "Ann" }, "5W 1429,5000,5000")
+	check(#B:Places() == 1, "...one it knows: kept")
+	B.env.knownMap = knownWas
+	local mapWas = rawget(_G, "C_Map")
+	local gmi = mapWas and mapWas.GetMapInfo
+	_G.C_Map = mapWas or {}
+	C_Map.GetMapInfo = function(id) if id == 1429 then return { mapID = 1429, name = "Elwynn Forest" } end end
+	local known = SSH.game.env.knownMap
+	check(known and known(1429) and not known(999999), "the game's endpoint: a map is known when C_Map.GetMapInfo has it")
+	C_Map.GetMapInfo = gmi
+	_G.C_Map = mapWas
 	C:Receive({ kind = "whisper", target = "Ann" }, "5W 1429,5000,5000")
 	check(#C:Places() == 0, "from someone not connected: not kept")
 	-- many friends moving: no more often than WHERE_PER_FRIEND s each
@@ -276,6 +293,16 @@ do -- (the player: "player locations should show up as a dot. Regular class-colo
 	}, { __index = was.map })
 	D.lastSig = nil -- (C_Map's answers changed under it: only a test does that)
 	check(D.Refresh() == 2 and D.pins[2].place.name == "Cat", "Cat's zone on the map shown: her dot too")
+	-- (review) one friend moving: only their place worked out again on the map, not everyone's
+	local onMap, asked = D.OnMap, {}
+	D.OnMap = function(m, ...) asked[#asked + 1] = m return onMap(m, ...) end
+	SSH.game.friends["bob@realm"].where = { map = 1429, x = 0.45, y = 0.6, at = now, class = "MAGE" }
+	SSH.game.placesGen = (SSH.game.placesGen or 0) + 1
+	local both = D.Refresh()
+	D.OnMap = onMap
+	check(both == 2 and #asked == 1 and asked[1] == 1429, "one friend moved: only their place worked out again: " .. #asked)
+	SSH.game.friends["bob@realm"].where = { map = 1429, x = 0.4, y = 0.6, at = now, class = "MAGE" } -- (back)
+	SSH.game.placesGen = SSH.game.placesGen + 1
 	pin.dot.SetVertexColor = function(_, rr, gg, bb) r, g, b = rr, gg, bb end
 	D.Refresh()
 	-- the map closed: hidden

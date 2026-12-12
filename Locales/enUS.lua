@@ -2607,6 +2607,7 @@ L["a skill point seldom"] = true
 L["a slash command or emote: /dance, /who"] = true
 L["a step of %s"] = true
 L["a string never closed"] = true
+L["a string or the output grew too big"] = true
 L["a sum, count or group is the last step"] = true
 L["a sum, gold too"] = true
 L["a value of several words: _ for the space (in:elwynn_forest, type:one-handed_swords)"] = true
