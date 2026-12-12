@@ -17,7 +17,8 @@ io.write("[oneforall: BiS lists]\n")
 do
 	local save = { providers = ns.providers, order = ns.providerOrder, print = ns.Print, api = rawget(_G, "OneForAll_API"),
 		lib = rawget(_G, "OneForAll"), failed = I.failed, on = OA.on, class = _G.UnitClass, name = C_Item.GetItemNameByID,
-		equipped = C_Item.IsEquippedItem, count = C_Item.GetItemCount, tree = F.TalentTree, roles = F.MyRoles, easy = ns.db.easyMode }
+		equipped = C_Item.IsEquippedItem, count = C_Item.GetItemCount, tree = F.TalentTree, roles = F.MyRoles, easy = ns.db.easyMode,
+		atlas = rawget(_G, "AtlasLoot"), instant = C_Item.GetItemInfoInstant, combat = _G.InCombatLockdown }
 	ns.Print = function() end
 	local LISTS = {
 		WARRIOR = {
@@ -48,7 +49,9 @@ do
 		I.failed, OA.on = {}, nil
 		OA.Forget()
 		B.Forget()
+		B.AtlasLoot.Forget()
 		I._.SetupOneForAll()
+		I._.SetupBis()
 		ns:AliasesChanged()
 	end
 	local ok, err = pcall(function()
@@ -132,13 +135,84 @@ do
 		local text = table.concat(tip.lines, "\n")
 		check(text:find(ns.L["You're wearing it"], 1, true) and text:find("Fury", 1, true), "its tooltip: " .. text)
 		local lines = table.concat(ns.commands.integrations.run(""), "\n")
-		check(lines:find(ns.L["pre-raid BiS lists of %d specs (@bis)"]:format(7), 1, true), ".integrations: " .. lines)
+		check(lines:find(ns.L["BiS lists:"] .. " " .. ns.L["%d from %s (%s)"]:format(7, "OneForAll", "@bis"), 1, true), ".integrations: " .. lines)
+		check(text:find(ns.L["Pre-raid BiS lists from OneForAll (wowtbc.gg)"], 1, true) and B.Footer({}, fury):find(ns.L["from %s"]:format("OneForAll"), 1, true),
+			"whose lists, said: " .. B.Footer({}, fury))
 
 		-- without the API: none
 		_G.OneForAll_API = nil
 		Fresh()
 		check(not ns.providers.bis and B.Question("my bis") == nil and not B.Filter()({ itemID = 300 }), "without OneForAll's API: no @bis")
+
+		-- (1.12.11, the player: "Atlasloot now has BiS lists; use it as a fallback if OFA is not installed") AtlasLoot's
+		-- BestInSlot module: its lists by name ("<Class> <Spec> BiS (Phase N)"), else by key; a table a slot, the position
+		-- the rank; the latest phase of a spec; loaded when first asked, out of combat
+		local loads, storage = {}, {}
+		local function Content(name, slots, tables)
+			return { items = tables, GetName = function() return name end, GetNameForItemTable = function(_, i) return slots[i] end }
+		end
+		local BIS = {
+			WarriorFury = Content("Warrior Fury BiS (Phase 0)", { "Head", "Rings", "Twohand", "Main Hand" },
+				{ { { 1, 100 }, { 2, 101 } }, { { 1, 200 }, { 2, 203 }, { 3, 201 } }, { { 1, 500 } }, { { 1, 510 }, { 2, 511 } } }),
+			WarriorProtection = Content("Warrior Tank BiS (Phase 0)", { "Head", "Off Hand" }, { { { 1, 120 } }, { { 1, 600 }, { 2, 601 } } }),
+			WarriorArms = Content("Warrior Arms BiS (Phase 0)", { "Head" }, { { { 1, 110 } } }),
+			WarriorArmsP1 = Content("Warrior Arms BiS (Phase 1)", { "Head" }, { { { 1, 111 } } }),
+			DruidBear = Content("Druid Tank BiS (Phase 0)", { "Head" }, { { { 1, 701 } } }),
+			-- (a name it can't read, a slot it doesn't know: the key, the item's own slot)
+			MageArc = Content("Mago Arcano", { "Cabeza" }, { { { 1, 820 } } }),
+			GetDifficultys = function() return {} end,
+		}
+		_G.AtlasLoot = {
+			Loader = { GetLootModuleList = function() return { module = { { addonName = "AtlasLootClassic_DungeonsAndRaids" } },
+					custom = { { addonName = "AtlasLootClassic_BiS" } } } end,
+				LoadModule = function(_, a) loads[#loads + 1] = a; storage[a] = BIS end },
+			ItemDB = { Storage = storage, GetItemTable = function(_, addon, key, i) return storage[addon][key].items[i] end },
+		}
+		C_Item.GetItemInfoInstant = function(id) return id, "Armor", "Cloth", id == 820 and "INVTYPE_HEAD" or "INVTYPE_CHEST" end
+		_G.InCombatLockdown = function() return true end
+		Fresh()
+		p = ns.providers.bis
+		check(p and B.Source() == B.AtlasLoot and #loads == 0, "AtlasLoot's module there: @bis, not read yet")
+		check(B.Specs("WARRIOR") == nil and #loads == 0 and p.busy(p) == ns.L["AtlasLoot's BiS lists load after combat"],
+			"in combat: its module isn't loaded, and says so")
+		_G.InCombatLockdown = save.combat
+		check(table.concat(B.Specs("WARRIOR") or {}, ",") == "Arms,Fury,Protection" and #loads == 1 and loads[1] == "AtlasLootClassic_BiS"
+			and p.busy(p) == nil, "out of combat: loaded once, its specs: " .. table.concat(B.Specs("WARRIOR") or {}, ","))
+		check(table.concat(B.Specs("DRUID") or {}, ",") == "Feral Tank" and table.concat(B.Specs("MAGE") or {}, ",") == "Arcane",
+			"a druid's tank list is Feral Tank; a key read when the name says nothing (MageArc: Arcane)")
+		check((B.List("MAGE", "Arcane") or {}).head ~= nil, "a slot it doesn't name: its item's own slot")
+		rows = ns:GetEntries(p)
+		fury = {}
+		for _, e in ipairs(rows) do if e.bisSpec == "Fury" then fury[#fury + 1] = e end end
+		check(Ids(fury) == "100 200 500 510 101 203 511 201", "the position is the rank, rings too; the weapon tables one slot: " .. Ids(fury))
+		local arms = {}
+		for _, e in ipairs(rows) do if e.bisSpec == "Arms" then arms[#arms + 1] = e end end
+		check(Ids(arms) == "111", "the latest phase of a spec: " .. Ids(arms))
+		check(Ids(UI:Search("@bis is:bis sort:list")) == Ids(fury), "is:bis: your talents' spec from AtlasLoot's lists")
+		tip.lines = {}
+		fury[1].tooltip(fury[1], tip)
+		text = table.concat(tip.lines, "\n")
+		check(text:find(ns.L["BiS lists from AtlasLoot's BestInSlot module (Phase %d)"]:format(0), 1, true), "its tooltip names AtlasLoot: " .. text)
+		check(B.Footer({}, fury):find(ns.L["from %s"]:format("AtlasLoot"), 1, true), "the footer too: " .. B.Footer({}, fury))
+		lines = table.concat(ns.commands.integrations.run(""), "\n")
+		check(lines:find(ns.L["BiS lists:"] .. " " .. ns.L["%d from %s (%s)"]:format(5, "AtlasLoot", "@bis"), 1, true), ".integrations: " .. lines)
+		check(#loads == 1, "read once: " .. #loads)
+		-- OneForAll's API there too: its lists (OneForAll first)
+		_G.OneForAll_API = API
+		Fresh()
+		check(B.Source() == B.OneForAll and #ns:GetEntries(ns.providers.bis) == 15, "both: OneForAll's lists")
+		-- (and @loot leaves the module out: its lists aren't where items drop)
+		check(table.concat(I.LootModules(_G.AtlasLoot.Loader.GetLootModuleList()), ",") == "AtlasLootClassic_DungeonsAndRaids",
+			"@loot indexes every loot module but the BiS lists: " .. table.concat(I.LootModules(_G.AtlasLoot.Loader.GetLootModuleList()), ","))
+		-- its module not installed: no lists from it
+		_G.OneForAll_API = nil
+		_G.AtlasLoot.Loader.GetLootModuleList = function() return { module = { { addonName = "AtlasLootClassic_DungeonsAndRaids" } }, custom = {} } end
+		storage.AtlasLootClassic_BiS = nil
+		Fresh()
+		check(not ns.providers.bis, "AtlasLoot without its BiS module: no @bis")
 	end)
+	_G.AtlasLoot, C_Item.GetItemInfoInstant, _G.InCombatLockdown = save.atlas, save.instant, save.combat
+	B.AtlasLoot.Forget()
 	_G.OneForAll, _G.OneForAll_API = save.lib, save.api
 	ns.providers, ns.providerOrder = save.providers, save.order
 	ns:AliasesChanged()

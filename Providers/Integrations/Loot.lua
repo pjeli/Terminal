@@ -507,15 +507,26 @@ function I.LootWaiting()
 	return n
 end
 
+-- loot modules that aren't loot: its BestInSlot module's lists say what's best, not where it drops (AtlasLoot's own
+-- source tooltips leave it out too; @bis reads it, OneForAll/Bis.lua; 1.12.11: its lists were @loot's places)
+I.LOOT_SKIP = { AtlasLootClassic_BiS = true }
+--- The loot modules to index, from AtlasLoot's module list (its own and others'), those that aren't loot left out.
+function I.LootModules(list)
+	local mods = {}
+	for _, part in ipairs({ "module", "custom" }) do
+		for _, m in ipairs(type(list) == "table" and type(list[part]) == "table" and list[part] or {}) do
+			if type(m) == "table" and m.addonName and not I.LOOT_SKIP[m.addonName] then mods[#mods + 1] = m.addonName end
+		end
+	end
+	return mods
+end
+
 --- Loads AtlasLoot's loot modules one at a time (they are load-on-demand) so there is no
 --- single long pause, indexing each as it arrives.
 local LoadLootModules
 LoadLootModules = function()
 	local A = AL()
-	local list = Safe(A.Loader.GetLootModuleList, A.Loader)
-	local mods = {}
-	for _, m in ipairs(list and list.module or {}) do mods[#mods + 1] = m.addonName end
-	for _, m in ipairs(list and list.custom or {}) do mods[#mods + 1] = m.addonName end
+	local mods = I.LootModules(Safe(A.Loader.GetLootModuleList, A.Loader))
 	if #mods == 0 and (loot.retries or 0) < 5 then
 		-- AtlasLoot builds its module list in its own start-up, which may come after ours: ask again
 		loot.retries = (loot.retries or 0) + 1

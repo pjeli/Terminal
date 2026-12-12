@@ -27,7 +27,9 @@ function I.Setup()
 	-- (Enchants last: AtlasLoot's or OneForAll's, either set up before it; OneForAll/Enchants.lua. Books after OneForAll
 	-- and Questie: OneForAll's Library Books, else QuestieDB's; OneForAll/Books.lua. ItemSets after AtlasLoot and
 	-- OneForAll: OneForAll's item sets, else AtlasLoot's; OneForAll/Armory.lua)
-	for _, name in ipairs({ "AtlasLoot", "Questie", "Attune", "WhatsTraining", "TrainerSpells", "OneForAll", "Books", "ItemSets", "Enchants" }) do
+	-- Bis after AtlasLoot and OneForAll: OneForAll's BiS lists, else AtlasLoot's; OneForAll/Bis.lua.
+	for _, name in ipairs({ "AtlasLoot", "Questie", "Attune", "WhatsTraining", "TrainerSpells", "OneForAll", "Books", "ItemSets", "Bis",
+		"Enchants" }) do
 		local setup = I._["Setup" .. name]
 		local ok, err = true, nil
 		if setup then ok, err = pcall(setup) end
@@ -134,6 +136,9 @@ ns:RegisterCommand("integrations", {
 		-- (@itemset: OneForAll's, else AtlasLoot's)
 		local sets = ns.Armory and ns.Armory.SetsStatus and ns.Safe(ns.Armory.SetsStatus)
 		if sets then lines[#lines + 1] = "  " .. L["Item sets:"] .. " " .. sets end
+		-- (@bis: OneForAll's, else AtlasLoot's)
+		local bis = ns.Bis and ns.Bis.Status and ns.Safe(ns.Bis.Status)
+		if bis then lines[#lines + 1] = "  " .. L["BiS lists:"] .. " " .. bis end
 		-- (auction house prices: TradeSkillMaster's first, Auctionator's where it has none)
 		if ns.Auctionator then
 			Add("TradeSkillMaster:", ns.Auctionator.TSM.Status())

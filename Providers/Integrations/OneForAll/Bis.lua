@@ -3,10 +3,12 @@ local L = ns.L
 local OA = ns.OneForAll
 
 -- @bis: the best-in-slot lists OneForAll ships (1.12.6, the player: "check against AtlasLoot and OFA and see if you can
--- find their BiS lists"; AtlasLoot's BiS add-on, AtlasBIStooltips, holds no items). Read through OneForAll's public
--- API only (OneForAll_API: GetBisSpecs, GetBisList; 6.10+), never copied: its answer is a fresh table each call, its
--- lists are wowtbc.gg's pre-raid lists for WoW Forever, the first item of a slot its pick, the rest alternatives in the
--- site's order. @bis lists your class's specs, a row per item: its spec, slot, rank, where it comes from (@loot's
+-- find their BiS lists"). Read through OneForAll's public API only (OneForAll_API: GetBisSpecs, GetBisList; 6.10+),
+-- never copied: its answer is a fresh table each call, its lists are wowtbc.gg's pre-raid lists for WoW Forever, the
+-- first item of a slot its pick, the rest alternatives in the site's order. Without OneForAll: AtlasLoot's BestInSlot
+-- module's lists (1.12.11, the player: "Atlasloot now has BiS lists; use it as a fallback if OFA is not installed"),
+-- read through AtlasLoot's ItemDB as @loot reads its other modules (B.AtlasLoot below). @bis lists your class's specs, a
+-- row per item: its spec, slot, rank, where it comes from (@loot's
 -- detail: AtlasLoot's boss or OneForAll's planner), and whether you have it (is:done / is:todo). Enter links it in chat.
 -- Your spec: the tree picked in .weights (bear: Feral Tank, feral: Feral DPS), else your talents'; is:bis on any item
 -- list keeps those on your spec's list (your class's when it isn't known).
@@ -39,16 +41,50 @@ local SLOT_OF = {}
 for slot, words in pairs(B.SLOT_WORDS) do for w in words:gmatch("%S+") do SLOT_OF[w] = slot end end
 
 ----------------------------------------------------------------------
+-- whose lists: OneForAll's, else AtlasLoot's (B.SOURCE_ORDER); each source answers the same three calls
+----------------------------------------------------------------------
+
+local OFA = { id = "oneforall", name = "OneForAll" }
+B.OneForAll = OFA
+B.SOURCES = { oneforall = OFA } -- (atlasloot: below)
+B.SOURCE_ORDER = { "oneforall", "atlasloot" }
+
+--- The source @bis reads: the first whose lists are there, or nil.
+function B.Source()
+	for _, id in ipairs(B.SOURCE_ORDER) do
+		local s = B.SOURCES[id]
+		if s and s.Available() then return s end
+	end
+	return nil
+end
+
+--- Are lists there (any source's)?
+function B.Available() return B.Source() ~= nil end
+
+--- A class's spec names (sorted), or nil.
+function B.Specs(class)
+	local s = B.Source()
+	return s and s.Specs(class) or nil
+end
+
+--- A spec's list as Terminal's slots: { slot = { { id, rank } ... } }, or nil.
+function B.List(class, spec)
+	local s = B.Source()
+	return s and s.List(class, spec) or nil
+end
+
+----------------------------------------------------------------------
 -- OneForAll's answers, checked
 ----------------------------------------------------------------------
 
 --- Are its lists there (its API's two calls)?
-function B.Available()
+function OFA.Available()
 	return OA.ApiFn("GetBisSpecs") ~= nil and OA.ApiFn("GetBisList") ~= nil
 end
+function OFA.Credit() return L["Pre-raid BiS lists from OneForAll (wowtbc.gg)"] end
 
 --- A class's spec names (its order: sorted), or nil.
-function B.Specs(class)
+function OFA.Specs(class)
 	local f = OA.ApiFn("GetBisSpecs")
 	local t = f and type(class) == "string" and OA.Call(f, class)
 	if type(t) ~= "table" then return nil end
@@ -58,7 +94,7 @@ function B.Specs(class)
 end
 
 --- A spec's list as Terminal's slots: { slot = { { id, rank } ... } } (both picks of a pair rank 1), or nil.
-function B.List(class, spec)
+function OFA.List(class, spec)
 	local f = OA.ApiFn("GetBisList")
 	local raw = f and OA.Call(f, class, spec)
 	if type(raw) ~= "table" then return nil end
@@ -131,7 +167,8 @@ local mine = { key = nil, ids = nil }
 function B.MyIds()
 	local spec, _, class = B.MySpec()
 	if not class then return nil end
-	local key = class .. ":" .. tostring(spec)
+	local src = B.Source()
+	local key = tostring(src and src.id) .. ":" .. class .. ":" .. tostring(spec)
 	if mine.key == key then return mine.ids end
 	local ids = {}
 	for _, s in ipairs(spec and { spec } or B.Specs(class) or {}) do
@@ -178,6 +215,180 @@ function B.SlotFits(e, v)
 	if not s then return nil end
 	local want = SLOT_OF[Lower(v or ""):gsub("[%s_%-]", "")] or SLOT_OF[Lower(v or "")]
 	return want == s
+end
+
+----------------------------------------------------------------------
+-- AtlasLoot's lists (1.12.11): its BestInSlot module, AtlasLootClassic_BiS (load-on-demand, one of its loot modules):
+-- a list a spec, named "<Class> <Spec> BiS (Phase N)" (its key, "DruidBear", when the name doesn't say), a table a
+-- slot ("Head", "Rings", "Twohand"), its items best first: the rank is the position, as AtlasLoot's own BiS tooltip
+-- gives it (rings and trinkets too). Read through AtlasLoot's ItemDB as @loot reads its other modules (Loot.lua leaves
+-- this one out of @loot: what's best isn't where it drops); loaded when first asked, out of combat, by AtlasLoot's own
+-- loader. Read once a session; the latest phase of a spec kept.
+----------------------------------------------------------------------
+
+local ALB = { id = "atlasloot", name = "AtlasLoot", MODULE = "AtlasLootClassic_BiS" }
+B.AtlasLoot = ALB
+B.SOURCES.atlasloot = ALB
+local alRead -- { by = { CLASS = { spec = { lists, phase } } }, n } once read
+local alThere, alAskedAt -- (its module listed: kept once seen; asked again at most every few seconds before)
+
+local function ALCore()
+	local a = rawget(_G, "AtlasLoot")
+	if type(a) ~= "table" or type(a.ItemDB) ~= "table" or type(a.ItemDB.Storage) ~= "table" or type(a.Loader) ~= "table" then return nil end
+	local I = ns.Integrations
+	if I and I.LoadedCore and not I.LoadedCore() then return nil end -- (its table left behind, AtlasLoot itself not loaded)
+	return a
+end
+
+--- Is its module there: loaded, or listed by AtlasLoot's loader among its loot modules (enabled)?
+function ALB.Available()
+	local A = ALCore()
+	if not A then return false end
+	if alThere or type(A.ItemDB.Storage[ALB.MODULE]) == "table" then alThere = true return true end
+	local now = GetTime()
+	if alAskedAt and now - alAskedAt < 5 then return false end
+	alAskedAt = now
+	local list = ns.Safe(A.Loader.GetLootModuleList, A.Loader)
+	for _, part in ipairs({ "module", "custom" }) do
+		local t = type(list) == "table" and list[part]
+		for _, m in ipairs(type(t) == "table" and t or {}) do
+			if type(m) == "table" and m.addonName == ALB.MODULE then alThere = true return true end
+		end
+	end
+	return false
+end
+
+-- a table's name -> the slot ("Main Hand", "Onehand" and "Twohand" are all the weapon); else its first item's
+local AL_SLOT = { head = "head", neck = "neck", shoulders = "shoulder", shoulder = "shoulder", back = "back", chest = "chest",
+	wrist = "wrist", wrists = "wrist", hands = "hands", waist = "waist", legs = "legs", feet = "feet", rings = "finger", ring = "finger",
+	trinkets = "trinket", trinket = "trinket", mainhand = "weapon", onehand = "weapon", twohand = "weapon", weapon = "weapon",
+	offhand = "offhand", ranged = "ranged" }
+local EQUIP_SLOT = { INVTYPE_HEAD = "head", INVTYPE_NECK = "neck", INVTYPE_SHOULDER = "shoulder", INVTYPE_CLOAK = "back",
+	INVTYPE_CHEST = "chest", INVTYPE_ROBE = "chest", INVTYPE_WRIST = "wrist", INVTYPE_HAND = "hands", INVTYPE_WAIST = "waist",
+	INVTYPE_LEGS = "legs", INVTYPE_FEET = "feet", INVTYPE_FINGER = "finger", INVTYPE_TRINKET = "trinket", INVTYPE_WEAPON = "weapon",
+	INVTYPE_2HWEAPON = "weapon", INVTYPE_WEAPONMAINHAND = "weapon", INVTYPE_SHIELD = "offhand", INVTYPE_HOLDABLE = "offhand",
+	INVTYPE_WEAPONOFFHAND = "offhand", INVTYPE_RANGED = "ranged", INVTYPE_RANGEDRIGHT = "ranged", INVTYPE_THROWN = "ranged",
+	INVTYPE_RELIC = "ranged" }
+-- (a key's class: its start; "Pal" a paladin's, "Warlock" before "Warrior")
+local KEY_CLASS = { { "warlock", "WARLOCK" }, { "warrior", "WARRIOR" }, { "paladin", "PALADIN" }, { "pal", "PALADIN" },
+	{ "priest", "PRIEST" }, { "rogue", "ROGUE" }, { "hunter", "HUNTER" }, { "shaman", "SHAMAN" }, { "mage", "MAGE" },
+	{ "druid", "DRUID" } }
+
+-- a word's talent tree for a class ("tank": a druid's bear; "ele", "sv", "resto"); a word's start too ("arc": arcane)
+local function TreeOfWord(word, class)
+	local F = ns.Filters
+	if not (F and F.TreeOf) or word == "" then return nil end
+	local t = F.TreeOf(word, class)
+	if t or #word < 3 then return t end
+	for w, id in pairs(F.ROLE_WORDS or {}) do
+		if w:sub(1, #word) == word and F.TreeOf(w, class) == id then return id end
+	end
+	return nil
+end
+--- The class, the spec's name (as OneForAll's lists name it: Feral Tank, Beast Mastery...) and the phase a list is, by
+--- its name, else its key; nil when neither says.
+function ALB.SpecOf(name, key)
+	local class, tree
+	local cw, words = (Str(name) or ""):match("^(%a+)%s+(.-)%s+BiS")
+	if cw then
+		class = Lower(cw):upper()
+		local known = false
+		for _, c in ipairs(B.CLASSES) do if c == class then known = true end end
+		if not known then class = nil end
+		for w in (words or ""):gmatch("%a+") do
+			tree = class and TreeOfWord(Lower(w), class)
+			if tree then break end
+		end
+	end
+	if not tree then
+		local k = Lower(tostring(key or "")):gsub("[^%a]", "")
+		class = nil
+		for _, c in ipairs(KEY_CLASS) do
+			if k:sub(1, #c[1]) == c[1] then class, tree = c[2], TreeOfWord(k:sub(#c[1] + 1), c[2]) break end
+		end
+	end
+	if not (class and tree) then return nil end
+	local phase = tonumber((Str(name) or ""):match("[Pp]hase%s*(%d+)")) or 0
+	return class, TREE_SPEC[tree] or ns.UpperFirst(tree), phase
+end
+
+--- Its lists, read (its module loaded first, out of combat); nil when they can't be.
+function ALB.Read()
+	if alRead then return alRead end
+	local A = ALCore()
+	if not A then return nil end
+	local st = A.ItemDB.Storage[ALB.MODULE]
+	if type(st) ~= "table" then
+		if InCombatLockdown() then return nil end
+		ns.Safe(A.Loader.LoadModule, A.Loader, ALB.MODULE)
+		st = A.ItemDB.Storage[ALB.MODULE]
+		if type(st) ~= "table" then
+			ns:Trace("bis: AtlasLoot's " .. ALB.MODULE .. " didn't load")
+			return nil
+		end
+	end
+	local instant = C_Item and C_Item.GetItemInfoInstant
+	local by, n = {}, 0
+	for key, c in pairs(st) do
+		local class, spec, phase
+		if type(c) == "table" and type(c.items) == "table" then class, spec, phase = ALB.SpecOf(ns.Safe(c.GetName, c, true), key) end
+		if class then
+			local slots, any = {}, false
+			for i = 1, #c.items do
+				local list = ns.Safe(A.ItemDB.GetItemTable, A.ItemDB, ALB.MODULE, key, i, 1)
+				local ids = {}
+				for _, row in ipairs(type(list) == "table" and list or {}) do
+					local id = type(row) == "table" and Num(row[2])
+					if id and id > 0 then ids[#ids + 1] = { id, Num(row[1]) or #ids + 1 } end
+				end
+				table.sort(ids, function(a, b) return a[2] < b[2] end)
+				local said = Lower(Str(ns.Safe(c.GetNameForItemTable, c, i, true)) or ""):gsub("[^%a]", "")
+				local slot = AL_SLOT[said]
+				if not slot and ids[1] and instant then slot = EQUIP_SLOT[select(4, ns.Safe(instant, ids[1][1])) or ""] end
+				if slot and ids[1] then
+					local out = slots[slot] or {}
+					slots[slot] = out
+					local seen = {}
+					for _, x in ipairs(out) do seen[x[1]] = true end
+					for r, x in ipairs(ids) do
+						if not seen[x[1]] then seen[x[1]] = true out[#out + 1] = { x[1], r } end
+					end
+					any = true
+				end
+			end
+			local ofClass = by[class] or {}
+			by[class] = ofClass
+			local had = ofClass[spec]
+			if any and (not had or phase > had.phase) then
+				if not had then n = n + 1 end
+				ofClass[spec] = { lists = slots, phase = phase }
+			end
+		end
+	end
+	alRead = { by = by, n = n }
+	ns:Trace(("bis: %d lists from AtlasLoot's %s"):format(n, ALB.MODULE))
+	return alRead
+end
+function ALB.Forget() alRead, alThere, alAskedAt = nil, nil, nil end -- (tests)
+
+function ALB.Specs(class)
+	local r = ALB.Read()
+	local ofClass = r and type(class) == "string" and r.by[class]
+	if not ofClass then return nil end
+	local out = {}
+	for s in pairs(ofClass) do out[#out + 1] = s end
+	table.sort(out)
+	return #out > 0 and out or nil
+end
+function ALB.List(class, spec)
+	local r = ALB.Read()
+	local x = r and r.by[class] and r.by[class][spec]
+	return x and x.lists or nil
+end
+function ALB.Credit(class, spec)
+	local r = ALB.Read()
+	local x = r and r.by[class] and r.by[class][spec]
+	return L["BiS lists from AtlasLoot's BestInSlot module (Phase %d)"]:format(x and x.phase or 0)
 end
 
 ----------------------------------------------------------------------
@@ -229,7 +440,8 @@ local function Tooltip(e, t)
 	t:AddLine(L["%s %s: %s, %s"]:format(e.bisSpec, ClassName(e.bisClass), B.SLOT_SAY[e.bisSlot] or e.bisSlot, B.RankSay(e.bisRank)), 1, 0.82, 0)
 	if e.where then t:AddLine(e.where, 0.8, 0.8, 0.8, true) end
 	if e.have then t:AddLine(e.have == "equipped" and L["You're wearing it"] or L["You have it"], 0.4, 1, 0.4) end
-	t:AddLine(L["Pre-raid BiS lists from OneForAll (wowtbc.gg)"], 0.5, 0.5, 0.5)
+	local src = B.SOURCES[e.bisFrom]
+	if src then t:AddLine(src.Credit(e.bisClass, e.bisSpec), 0.5, 0.5, 0.5) end
 end
 
 local wait
@@ -247,6 +459,7 @@ function B.Rows(class)
 	local where = WhereIndex()
 	local C = rawget(_G, "C_Item")
 	local cname = ClassName(class)
+	local src = B.Source()
 	for si, spec in ipairs(B.Specs(class) or {}) do
 		local list = B.List(class, spec) or {}
 		for oi, slot in ipairs(B.SLOTS) do
@@ -259,7 +472,7 @@ function B.Rows(class)
 				out[#out + 1] = {
 					key = class .. ":" .. spec .. ":" .. slot .. ":" .. id, kind = "bis", name = name, _lname = Lower(name),
 					itemID = id, icon = C and C.GetItemIconByID and ns.Safe(C.GetItemIconByID, id) or nil, quality = ns.ItemQuality(id),
-					bisClass = class, bisSpec = spec, bisSlot = slot, bisRank = rank, where = from, have = have, isDone = have ~= nil,
+					bisClass = class, bisSpec = spec, bisSlot = slot, bisRank = rank, bisFrom = src and src.id, where = from, have = have, isDone = have ~= nil,
 					classFiles = { [class] = true }, order = si * 1000000 + rank * 10000 + oi * 100 + k, tooltip = Tooltip, generic = false,
 					secure = LINK_CHATBOX, isOpen = ns.ChatBoxNeverOpen, activate = LinkIt,
 					detail = ns.Detail(spec, say, B.RankSay(rank), from, have and (have == "equipped" and L["worn"] or L["yours"])),
@@ -275,8 +488,21 @@ end
 
 local function Collect() return B.Rows(ns.ClassToken()) end
 
-OA.AddSetup(function()
-	if ns.providers.bis or not B.Available() or not B.Specs(ns.ClassToken() or "WARRIOR") then return end
+--- @bis, from whichever source is there: OneForAll's setup runs it, and Setup.lua's "Bis" (after AtlasLoot's and
+--- OneForAll's). AtlasLoot's module list may come after ours: asked again a few times.
+local alTries = 0
+function B.Setup()
+	if ns.providers.bis then return end
+	local src = B.Source()
+	if not src then
+		if ALCore() and alTries < 5 then
+			alTries = alTries + 1
+			C_Timer.After(3, B.Setup)
+		end
+		return
+	end
+	-- (OneForAll's: only with lists for your class; AtlasLoot's are read when first asked)
+	if src == OFA and not B.Specs(ns.ClassToken() or "WARRIOR") then return end
 	B.Forget()
 	ns:RegisterProvider("bis", {
 		label = L["BiS"], color = "ffff8000",
@@ -284,14 +510,26 @@ OA.AddSetup(function()
 		explicit = true, -- (only asked for: a search for an item's name finds the item, not its place on six lists)
 		lazy = true, collect = Collect, follows = "loot",
 		events = { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_CLOSED" },
+		-- (AtlasLoot's module not read yet and in combat: it loads after)
+		busy = function()
+			local s = B.Source()
+			if s == ALB and not alRead and InCombatLockdown() then return L["AtlasLoot's BiS lists load after combat"] end
+			return nil
+		end,
 	})
-end)
-OA.AddStatus(function()
-	if not ns.providers.bis then return nil end
+end
+OA.AddSetup(B.Setup)
+if ns.Integrations and ns.Integrations._ then ns.Integrations._.SetupBis = B.Setup end
+
+--- .integrations' "BiS lists:" line: how many specs' lists and whose; nil without any. (Its own line whoever gives them,
+--- as the item sets.)
+function B.Status()
+	local src = ns.providers.bis and B.Source()
+	if not src then return nil end
 	local n = 0
 	for _, c in ipairs(B.CLASSES) do n = n + #(B.Specs(c) or {}) end
-	return L["pre-raid BiS lists of %d specs (@bis)"]:format(n)
-end)
+	return L["%d from %s (%s)"]:format(n, src.name, "@bis")
+end
 
 ----------------------------------------------------------------------
 -- "my bis", "bis for my spec", "bis i'm missing", "bis trinkets", "bis for fury warrior", "feral tank bis"
@@ -439,6 +677,8 @@ function B.Footer(q, rows)
 	local spec, how = B.MySpec()
 	spec = q.spec or spec
 	local parts = { L["Pre-raid BiS"] }
+	local src = B.Source()
+	if src then parts[#parts + 1] = L["from %s"]:format(src.name) end
 	if spec then
 		parts[#parts + 1] = spec .. ((not q.spec and how) and (" (" .. (how == "picked" and L["picked in .weights"] or L["your talents"]) .. ")") or "")
 	else

@@ -224,7 +224,7 @@ Scan.ANSWERS = {
 	-- "enchants for my weapon", "enchants for bracers", "agility enchants", "enchants i can make": OneForAll's enchants
 	-- (@enchant, Providers/Integrations/OneForAll/Enchants.lua)
 	Asks("Enchants", { examples = { "enchants for my weapon", "enchants for bracers", "agility enchants", "enchants i can make" } }),
-	-- "my bis", "bis i'm missing", "bis trinkets", "bis for fury": OneForAll's pre-raid BiS lists (@bis,
+	-- "my bis", "bis i'm missing", "bis trinkets", "bis for fury": OneForAll's or AtlasLoot's BiS lists (@bis,
 	-- Providers/Integrations/OneForAll/Bis.lua, 1.12.6)
 	Asks("Bis", { examples = { "my bis", "bis for my spec", "bis im missing", "bis trinkets", "bis for fire mage" },
 		custom = "another class's lists: @bis holds your class's" }),

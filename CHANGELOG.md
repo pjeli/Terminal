@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.12.11 (in testing)
+
+**BiS lists from AtlasLoot** (the player: "Atlasloot now has BiS lists; use it as a fallback if OFA is not installed")
+- `@bis` without OneForAll: AtlasLoot's BestInSlot lists (its AtlasLootClassic_BiS module), read through AtlasLoot's
+  own item database as `@loot` reads its other modules. Each spec's list, the latest phase AtlasLoot has; an item's
+  place in its slot's list is its rank (the BiS pick, then alternative 1, 2...), as AtlasLoot's own BiS tooltip ranks
+  them. Read when first asked, out of combat (in combat `@bis` says it loads after).
+- Everything else as with OneForAll's lists: your spec from `.weights` or your talents, `is:bis`, `spec:`, `slot:`,
+  `is:todo`, the questions ("my bis", "bis for fire mage"). With both installed, OneForAll's lists are used.
+- The tooltip, the footer and `.integrations` ("BiS lists: 25 from AtlasLoot") say whose lists they are.
+- Fixed: `@loot` no longer lists AtlasLoot's BiS lists as places items drop ("Warrior Tank BiS (Phase 0), Head"); AtlasLoot's
+  own source tooltips leave that module out too.
+
 ## 1.12.10 (in testing)
 
 **Gear that improves a spell** (the player: "build for all of those")

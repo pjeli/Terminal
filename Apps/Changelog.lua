@@ -14,14 +14,14 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.12.10", when = "in testing",
+		v = "1.12.11", when = "in testing",
 		items = {
 			"Gear that makes your attacks dodged or parried less often, or raises a weapon skill: \"dodged or parried\", \"dagger skill\", \"weapon skill\" (stat:expertise, stat:daggerskill, stat:weaponskill), read from the items' own tooltips.",
 			"Gear with a proc (\"chance on hit\", \"when struck\": is:proc), with a Use: effect (is:onuse) or that makes you move faster (\"run speed\": is:speed), read from the same tooltips: \"trinkets with a proc\", \"boots that increase run speed\".",
 			"Gear that improves a spell or ability: \"helm that improves renew\", \"gear that improves my spells\" (affects:renew, affects:shadow, affects:mine), from its Equip:, set and Use: lines.",
-			"With OneForAll: its pre-raid BiS lists (@bis): \"my bis\", \"bis i'm missing\", \"bis trinkets\", \"bis for fire mage\"; the picks listed first, then the first alternatives, then the second...; each item says its slot, whether it's the pick or an alternative, where it drops and whether you have it. Your spec is the one picked in .weights, else your talents'; is:bis keeps any list's items on yours (\"@loot is:bis\").",
+			"Pre-raid BiS lists (@bis), OneForAll's, else AtlasLoot's (its BestInSlot lists): \"my bis\", \"bis i'm missing\", \"bis trinkets\", \"bis for fire mage\"; the picks listed first, then the first alternatives, then the second...; each item says its slot, whether it's the pick or an alternative, where it drops and whether you have it. Your spec is the one picked in .weights, else your talents'; is:bis keeps any list's items on yours (\"@loot is:bis\").",
 			"With OneForAll: a boat's, zeppelin's, airship's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport): OneForAll's own times.",
-			"Fixed: @guild lists your guild again (it stopped with \"couldn't read the list\" since the game began keeping the guild's member roster from addons).",
+			"Fixed: @guild lists your guild again (it stopped with \"couldn't read the list\" since the game began keeping the guild's member roster from addons); @loot no longer lists AtlasLoot's BiS lists as places items drop.",
 		},
 	},
 	{
