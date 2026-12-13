@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.13.1", when = "in testing",
+		v = "1.13.2", when = "in testing",
 		items = {
+			"Hide the minimap buttons after every login too: \".minimap hide always\" (or the setting \"Hide minimap buttons at login\"); \".minimap show\" turns it off. Buttons their addon can't keep hidden (ItemSwap's, GlowingBars') no longer come back at each login.",
 			"Questie's data is asked of QuestieDB the way its author asks addons to (by name, for the version Terminal is written for), ready for when QuestieDB stops sharing it the old way.",
 		},
 	},

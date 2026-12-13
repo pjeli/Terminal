@@ -728,6 +728,7 @@ local SET_DESC = {
 	autoScan = L["Read your professions quietly after login."],
 	mailWarn = L["Say at login when mail with something in it runs out soon."],
 	thankBuffs = L["Do a /thank to a player outside your group who buffs you (a buff that lasts over a minute), each at most once in 10 minutes, never in combat or a boss fight. With OneForAll's own \"Thank players who buff you\" on, Terminal leaves it to OneForAll."],
+	minimapHide = L["Hide every addon's minimap button after each login, as .minimap hide does (.minimap hide always turns it on, .minimap show off)."],
 	fzfGlow = L["The glow round the prompt while fuzzy finding (Tab+`)."],
 	fzfColor = L["The fuzzy finding glow's colour."],
 	waypoints = L["Where Enter's waypoints go: TomTom's arrow, the map pin, or both."],
@@ -749,6 +750,7 @@ local SET_WORDS = {
 	blinkRate = "blink speed cursor", zenDim = "zen dimming dim dark screen",
 	autoScan = "professions index login scan", mailWarn = "mail expire expiring warning login",
 	thankBuffs = "thank thanks buff buffs buffed emote auto automatic social",
+	minimapHide = "minimap buttons icons hide hidden clutter declutter login always startup",
 	fzfGlow = "fuzzy glow fzf", fzfColor = "fuzzy glow fzf colour color", waypoints = "waypoints waypoint tomtom map pin arrow",
 }
 O.SET_NAME, O.SET_DESC, O.SET_WORDS = SET_NAME, SET_DESC, SET_WORDS -- (tests: every setting has a description and words)

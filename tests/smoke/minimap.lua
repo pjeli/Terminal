@@ -125,6 +125,46 @@ do -- (review 1.10.6) the new lists' names aren't Simple mode's kind words: "min
 	E.ForgetKinds()
 end
 
+do -- (1.13.2, the player: ".minimap hide always ... on start-up of Terminal it will always auto-hide the minimap buttons";
+	-- ItemSwap's and GlowingBars' own buttons came back at every login) the setting minimapHide: hidden now and after
+	-- each login, a few quiet passes and LibDBIcon's word when it makes a button later; .minimap show turns it off
+	local T = ns.Theme
+	local settingWas = T.Get().minimapHide
+	local created
+	lib.RegisterCallback = function(owner, event, fn) if event == "LibDBIcon_IconCreated" then created = fn end end
+	MB.ForgetHook()
+	check(T.FIELDS.minimapHide and T.FIELDS.minimapHide.kind == "bool" and ns.Options.SET_DESC.minimapHide and ns.Options.SET_WORDS.minimapHide,
+		"a setting of its own: .set minimapHide, its row and its words")
+	local lines = ns.commands.minimap.run("hide always")
+	check(MB.Always() and T.Get().minimapHide == true and not foo.shown and not questie.shown and lines[2] == L["They're hidden after every login too (.minimap show stops that)."],
+		".minimap hide always: hidden now, and the setting on: " .. table.concat(lines, " / "))
+	-- a new login: the addons make their buttons shown again (another addon's own frame, as ItemSwap's)
+	foo.shown = true
+	MB.AtLogin()
+	check(foo.shown, "not at once: the addons' buttons come seconds after login")
+	FlushAll()
+	check(not foo.shown, "hidden by the passes after login")
+	-- a LibDBIcon button made later: hidden when LibDBIcon says so
+	local late = Frame("LibDBIcon10_Late")
+	late.db = { hide = false }
+	lib.objects.Late = late
+	check(type(created) == "function", "LibDBIcon's IconCreated callback registered")
+	created("LibDBIcon_IconCreated", late, "Late")
+	FlushAll()
+	check(not late.shown and late.db.hide == true, "a button LibDBIcon makes later: hidden by its own setting")
+	-- .minimap show: shown, and no longer at login
+	lines = ns.commands.minimap.run("show")
+	check(not MB.Always() and foo.shown and lines[2] == L["No longer hidden after every login."], ".minimap show turns it off: " .. table.concat(lines, " / "))
+	foo.shown = true
+	MB.AtLogin(); FlushAll()
+	check(foo.shown, "off: a login hides nothing")
+	created("LibDBIcon_IconCreated", late, "Late"); FlushAll()
+	lib.objects.Late, lib.RegisterCallback = nil, nil
+	MB.ForgetHook()
+	T.Set("minimapHide", settingWas and "on" or "off", true)
+	MB.All(false)
+end
+
 _G.LibStub, _G.issecurevariable, _G.Minimap, _G.MinimapBackdrop = was.stub, was.sec, was.minimap, was.backdrop
 OA.Lib, ns.Print = was.ofa, was.print
 if C_AddOns then C_AddOns.GetAddOnMetadata = was.meta end

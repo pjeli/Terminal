@@ -197,13 +197,25 @@ ns:RegisterCommand("minimap", {
 	desc = L["Hide or show every addon's minimap button: hide (kept by each addon's own setting where it has one), show, list"],
 	aliases = { "minimapbuttons", "mmb" },
 	complete = function()
-		return { { "hide", L["hide every addon's minimap button"] }, { "show", L["show them again"] }, { "list", L["each button, shown or hidden"] } }
+		return { { "hide", L["hide every addon's minimap button"] }, { "hide always", L["hide them now and after every login"] },
+			{ "show", L["show them again"] }, { "list", L["each button, shown or hidden"] } }
 	end,
 	run = function(args)
-		local a = Lower(strtrim(args or ""))
+		local a = Lower(strtrim(args or "")):gsub("%s+", " ")
+		-- (1.13.2, the player: ".minimap hide always ... on start-up of Terminal it will always auto-hide the minimap
+		-- buttons") the setting minimapHide: hidden now, and after every login (MB.AtLogin)
+		if a == "hide always" or a == "always" or a == "always hide" then
+			MB.SetAlways(true)
+			return { MB.Said(true, MB.All(true)), L["They're hidden after every login too (.minimap show stops that)."] }
+		end
 		if a == "hide" or a == "show" then
 			local hide = a == "hide"
-			return { MB.Said(hide, MB.All(hide)) }
+			local lines = { MB.Said(hide, MB.All(hide)) }
+			if not hide and MB.Always() then
+				MB.SetAlways(false)
+				lines[#lines + 1] = L["No longer hidden after every login."]
+			end
+			return lines
 		end
 		local lines = {}
 		for _, b in ipairs(MB.Buttons()) do
@@ -214,6 +226,54 @@ ns:RegisterCommand("minimap", {
 		return lines
 	end,
 })
+
+----------------------------------------------------------------------
+-- Hidden after every login (1.13.2): the setting minimapHide (.minimap hide always, .set minimapHide on, the settings
+-- rows). Each login, a few passes of "hide all" once addons have made their buttons (some make theirs seconds after
+-- login), and LibDBIcon's own word when it makes one later (its LibDBIcon_IconCreated callback). Quiet: nothing said.
+-- Another addon's button (no setting of its own Terminal can reach, GlowingBars') is hidden again by each pass;
+-- LibDBIcon's and OneForAll's stay hidden by their own settings anyway. .minimap show turns it off.
+----------------------------------------------------------------------
+
+MB.LOGIN_PASSES = { 2, 8, 20 } -- (seconds after login)
+
+function MB.Always()
+	local T = ns.Theme
+	return T and T.Get and T.Get().minimapHide == true or false
+end
+function MB.SetAlways(on)
+	local T = ns.Theme
+	if T and T.Set then T.Set("minimapHide", on and "on" or "off", true) end
+end
+
+--- One quiet pass: every shown button hidden, while the setting is on.
+function MB.Pass()
+	if not MB.Always() then return 0 end
+	local n = MB.All(true)
+	if n > 0 then ns:Trace(("minimap: %d buttons hidden (minimapHide)"):format(n)) end
+	return n
+end
+
+local passQueued = false
+local function PassSoon()
+	if passQueued then return end
+	passQueued = true
+	C_Timer.After(0.5, function() passQueued = false; MB.Pass() end)
+end
+
+local hooked -- (LibDBIcon's callback, registered once)
+function MB.ForgetHook() hooked = nil end -- (tests)
+function MB.AtLogin()
+	for _, s in ipairs(MB.LOGIN_PASSES) do C_Timer.After(s, MB.Pass) end
+	local lib = MB.Lib()
+	if lib and not hooked and type(lib.RegisterCallback) == "function" then
+		hooked = true
+		pcall(lib.RegisterCallback, MB, "LibDBIcon_IconCreated", function() if MB.Always() then PassSoon() end end)
+	end
+end
+local loginFrame = CreateFrame("Frame")
+loginFrame:RegisterEvent("PLAYER_LOGIN")
+loginFrame:SetScript("OnEvent", function() MB.AtLogin() end)
 
 ----------------------------------------------------------------------
 -- "hide all minimap buttons", "show all minimap buttons", "minimap buttons"

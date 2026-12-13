@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.13.2 (in testing)
+
+**Minimap buttons hidden at every login** (the player: "a `.minimap hide always` command ... so that on start-up of
+Terminal it will always auto-hide the minimap buttons", with ItemSwap's and GlowingBars' buttons coming back)
+- `.minimap hide always` hides every addon's minimap button now and after every login; `.minimap show` shows them and
+  turns it off. Also a setting: "Hide minimap buttons at login" (`.set minimapHide on`, the settings rows).
+- After login a few quiet passes hide what addons made (some make their buttons seconds later), and a button
+  LibDBIcon makes later in the session is hidden when LibDBIcon says so.
+- Buttons whose addon has no setting Terminal can reach (ItemSwap's, GlowingBars') no longer come back at each login;
+  LibDBIcon's and OneForAll's stay hidden by their own settings as before.
+- No new files: a /reload is enough.
+
 ## 1.13.1 (in testing)
 
 **QuestieDB asked for by name** (QuestieDB's author, Terminal's issue #1: "Move to GetLibQuestieDB (QuestieDB contract 6)")
