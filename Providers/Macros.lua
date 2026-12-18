@@ -56,86 +56,93 @@ local ACCOUNT_SLOTS = 120
 local MA = {}
 ns.Macros = MA
 
--- the slash words that cast or use (the game's own, other languages too; English), and those taking a list
-local castWords, listWords
-local function Words()
-	if castWords then return castWords, listWords end
-	castWords, listWords = { cast = true, use = true, castsequence = true, castrandom = true, userandom = true },
-		{ castsequence = true, castrandom = true, userandom = true }
-	for _, k in ipairs({ "CAST", "USE", "CASTSEQUENCE", "CASTRANDOM", "USERANDOM" }) do
-		for i = 1, 8 do
-			local w = _G["SLASH_" .. k .. i]
-			if type(w) == "string" then
-				w = ns.Lower((w:gsub("^/", "")))
-				castWords[w] = true
-				if k ~= "CAST" and k ~= "USE" then listWords[w] = true end
-			end
-		end
-	end
-	return castWords, listWords
-end
-
-local known -- lowercase names you know or have: { [name] = true }, made when asked, forgotten when that changes
---- The spells you know (your spellbook's list), your mounts', pets' and toys' names (lowercase).
+local known, knownOf -- lowercase spell names you know (yours and your pet's): made from the spell list it was made from
+--- The spells you know (your spellbook's list) and your pet's (lowercase), made again when the spell list is.
 local function Known()
-	if known then return known end
-	known = {}
-	for _, id in ipairs({ "spells", "mounts", "pets", "toys" }) do
-		local p = ns.providers[id]
-		for _, e in ipairs(p and ns:GetEntries(p) or {}) do
-			local n = type(e.name) == "string" and e.name
-			if n then known[ns.Lower(n)] = true end
-		end
+	local p = ns.providers.spells
+	local list = p and ns:GetEntries(p) or {}
+	if known and knownOf == list then return known end
+	known, knownOf = {}, list
+	for _, e in ipairs(list) do
+		local n = type(e.name) == "string" and e.name
+		if n then known[ns.Lower(n)] = true end
+	end
+	-- (your pet's: a hunter's Claw, a warlock's Spell Lock; while it's out. 1.13.13)
+	local SB = C_SpellBook
+	local pets = SB and SB.HasPetSpells and ns.Num(ns.Safe(SB.HasPetSpells))
+	local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
+	for i = 1, pets and bank and SB.GetSpellBookItemName and pets or 0 do
+		local n = ns.Str(ns.Safe(SB.GetSpellBookItemName, i, bank))
+		if n then known[ns.Lower(n)] = true end
 	end
 	return known
 end
+local collected -- your mounts' and toys' names: read only when a name is nothing else (building those lists costs)
+local function Collected(l)
+	if not collected then
+		collected = {}
+		for _, id in ipairs({ "mounts", "toys" }) do
+			local p = ns.providers[id]
+			for _, e in ipairs(p and ns:GetEntries(p) or {}) do
+				local n = type(e.name) == "string" and e.name
+				if n then collected[ns.Lower(n)] = true end
+			end
+		end
+	end
+	return collected[l] == true
+end
 local forget = CreateFrame("Frame")
-for _, ev in ipairs({ "SPELLS_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_MACROS", "NEW_MOUNT_ADDED", "NEW_PET_ADDED", "NEW_TOY_ADDED" }) do
+for _, ev in ipairs({ "SPELLS_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_MACROS", "NEW_MOUNT_ADDED",
+	"NEW_TOY_ADDED", "UNIT_PET", "PET_BAR_UPDATE" }) do
 	pcall(forget.RegisterEvent, forget, ev)
 end
-local kept = {} -- body -> its problems, until something changes
-forget:SetScript("OnEvent", function() known, kept = nil, {} end)
+local kept, keptOf = {}, nil -- body -> its problems, until something changes (or the spell list is made again)
+forget:SetScript("OnEvent", function(_, event)
+	kept = {}
+	if event == "UNIT_PET" or event == "PET_BAR_UPDATE" then known = nil end
+	if event == "NEW_MOUNT_ADDED" or event == "NEW_TOY_ADDED" then collected = nil end
+end)
 MA.forget = forget -- (tests)
 
---- Do you know or have it? A spell of yours (or your pet's: the game's own answer by name), an item you carry or wear
---- (by name or item:<id>), a mount, pet or toy.
+--- Do you know or have it? A spell of yours or your pet's (else the game's own answer by name), an item you carry or
+--- wear (by name or item:<id>, a toy by its id), a mount or toy of yours.
 function MA.Have(name)
-	local id = tonumber(name:match("^item:(%d+)"))
 	local count = (C_Item and C_Item.GetItemCount) or _G.GetItemCount
-	if id then return (count and (ns.Num(ns.Safe(count, id)) or 0) > 0) or false end
+	local equipped = (C_Item and C_Item.IsEquippedItem) or _G.IsEquippedItem
+	local id = tonumber(name:match("^item:(%d+)"))
+	if id then
+		if count and (ns.Num(ns.Safe(count, id)) or 0) > 0 then return true end
+		if equipped and ns.Safe(equipped, id) == true then return true end
+		local toy = _G.PlayerHasToy
+		return toy ~= nil and ns.Safe(toy, id) == true
+	end
 	local l = ns.Lower(name)
 	if Known()[l] then return true end
 	if count and (ns.Num(ns.Safe(count, name)) or 0) > 0 then return true end
-	local equipped = (C_Item and C_Item.IsEquippedItem) or _G.IsEquippedItem
 	if equipped and ns.Safe(equipped, name) == true then return true end
 	local info = C_Spell and C_Spell.GetSpellInfo and ns.Safe(C_Spell.GetSpellInfo, name)
-	return type(info) == "table" and ns.Lower(tostring(info.name or "")) == l
+	local n = type(info) == "table" and ns.Str(info.name)
+	if n and ns.Lower(n) == l then return true end
+	return Collected(l)
 end
 
---- A macro's lines that cast or use something you don't know or have: { { line, name } }, in its order.
+--- A macro's lines that cast or use something you don't know or have: { { line, name } }, the first of each line.
 function MA.Problems(body)
 	if type(body) ~= "string" or body == "" or ns.Secret(body) then return {} end
+	local list = ns.providers.spells and rawget(ns.providers.spells, "_entries")
+	if keptOf ~= list then kept, keptOf = {}, list end -- (the spell list made again: judged again)
 	local got = kept[body]
 	if got then return got end
-	local words, lists = Words()
-	local out = {}
-	local n = 0
-	for line in (body .. "\n"):gmatch("([^\n]*)\n") do
-		n = n + 1
-		local cmd, args = line:match("^%s*/(%S+)%s+(.+)$")
-		cmd = cmd and ns.Lower(cmd)
-		if cmd and words[cmd] then
-			args = args:gsub("reset=%S+", "")
-			local seps = lists[cmd] and "[^;,]+" or "[^;]+"
-			for part in args:gmatch(seps) do
-				local name = part:gsub("%b[]", ""):gsub("^%s*!?%s*", ""):gsub("%s*%(.-%)%s*$", ""):gsub("%s+$", "")
-				-- (an equipment slot or a bag and slot: "13", "0 3"; nothing named)
-				if name ~= "" and not name:match("^%d+$") and not name:match("^%d+%s+%d+$") and not MA.Have(name) then
-					out[#out + 1] = { n, name }
-					break
-				end
+	local out, bad = {}, nil
+	local SP = ns.Spells
+	if SP and SP.MacroCasts then
+		SP.MacroCasts(body, function(n, name)
+			-- (an equipment slot or a bag and slot: "13", "0 3"; nothing named)
+			if n ~= bad and not name:match("^%d+$") and not name:match("^%d+%s+%d+$") and not MA.Have(name) then
+				out[#out + 1] = { n, name }
+				bad = n
 			end
-		end
+		end)
 	end
 	kept[body] = out
 	return out
@@ -202,14 +209,18 @@ ns:RegisterProvider("macros", {
 })
 
 -- "broken macros", "macros that don't work", "which macros are broken" (a search question: @macro is:broken)
-local BROKEN = { broken = true, work = true, working = true, invalid = true, bad = true, fix = true, failing = true }
+local BROKEN = { broken = true, invalid = true, bad = true, fix = true, failing = true }
+-- ("work" only said with a "not": "macros that work" aren't broken ones; review 1.13.13)
+local NEGATION = { dont = true, doesnt = true, ["not"] = true, no = true, isnt = true, arent = true, cant = true }
 function MA.Question(text)
 	local t = ns.QuestionText(text, { ["not"] = true })
 	if not t then return nil end
-	local macro, broken = false, false
+	local macro, broken, negated = false, false, false
 	for w in t:gmatch("%S+") do
 		if w == "macro" or w == "macros" then macro = true
 		elseif BROKEN[w] then broken = true
+		elseif NEGATION[w] then negated = true
+		elseif (w == "work" or w == "working") then broken = broken or negated
 		elseif not (w == "my" or w == "which" or w == "what" or w == "are" or w == "is" or w == "that" or w == "dont" or w == "doesnt"
 			or w == "show" or w == "list" or w == "me" or w == "any" or w == "the" or w == "to" or w == "need" or w == "not"
 			or w == "do" or w == "does"

@@ -118,6 +118,9 @@ ns:RegisterCommand("integrations", {
 			or L["not found"], I.FailedText("AtlasLoot"))
 		local src = QD.Source()
 		local found = src == "QuestieDB" and L["QuestieDB found (without Questie)"] or L["found"]
+		-- (QuestieDB refused Terminal's contract: nothing read from it, and why; review 1.13.13)
+		local refused = QD.Refused and QD.Refused()
+		if refused then Add("QuestieDB:", L["refused Terminal (contract %d): %s"]:format(QD.CONTRACT, refused)) end
 		Add("Questie:", npc.on
 			and (npc.list and L["%s. %d NPCs (@npc), %s quests (@questie)"]:format(found, #npc.list, qdb.list and #qdb.list or L["indexing"])
 				-- (the NPC list freed while unused: nothing is indexing)

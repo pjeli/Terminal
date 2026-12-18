@@ -26,6 +26,7 @@ local Safe = ns.Safe
 -- there was (the global is going away; a later QuestieDB names in chat each addon still reading it).
 QD.CONTRACT = 6
 local given -- what GetLibQuestieDB gave, asked once a session (false: refused, or it failed)
+local refusedWhy -- (what QuestieDB said when it refused: .integrations says it; review 1.13.13)
 --- The QuestieDB library as Terminal may read it, or nil.
 function QD.Library()
 	local get = rawget(_G, "GetLibQuestieDB")
@@ -33,13 +34,16 @@ function QD.Library()
 	if given == nil then
 		local ok, lib, why = pcall(get, QD.CONTRACT, ADDON)
 		given = ok and type(lib) == "table" and lib or false
-		if not given and ns.Trace then
-			ns:Trace("questiedb: GetLibQuestieDB(" .. QD.CONTRACT .. ") gave nothing: " .. tostring(ok and why or lib))
+		if not given then
+			refusedWhy = ns.Str(ok and why or lib) or "?"
+			if ns.Trace then ns:Trace("questiedb: GetLibQuestieDB(" .. QD.CONTRACT .. ") gave nothing: " .. refusedWhy) end
 		end
 	end
 	return given or nil
 end
-function QD.ForgetLibrary() given = nil end -- (tests)
+function QD.ForgetLibrary() given, refusedWhy = nil, nil end -- (tests)
+--- Why QuestieDB refused Terminal's contract, or nil when it didn't.
+function QD.Refused() return given == false and refusedWhy or nil end
 
 --- The QuestieDB addon's library, when it is loaded and has what Terminal reads.
 function QD.Lib()

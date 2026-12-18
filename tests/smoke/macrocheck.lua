@@ -43,6 +43,30 @@ local ok, err = pcall(function()
 		check(Problems(MACROS[4][2]) == "1:Frostbolt", "a sequence: each named (reset= dropped): " .. Problems(MACROS[4][2]))
 		check(Problems(MACROS[5][2]) == "" and Problems(MACROS[6][2]) == "", "an item worn; item:<id> carried")
 		check(Problems("/say hello\n/run print(1)") == "", "other lines aren't judged")
+		-- (review 1.13.13) conditions with commas in a list's command; an item name with a comma; item:<id> worn or a toy
+		check(Problems("/castsequence [@focus,harm] reset=target Fireball, Fireball") == "", "a condition's comma isn't a name: "
+			.. Problems("/castsequence [@focus,harm] reset=target Fireball, Fireball"))
+		CARRIED["Thunderfury, Blessed Blade of the Windseeker"] = 1
+		check(Problems("/use Thunderfury, Blessed Blade of the Windseeker") == "", "an item's name with a comma: one name")
+		local names = ns.Spells.MacroSpellNames("/use Thunderfury, Blessed Blade of the Windseeker\n/castrandom [flyable,nomounted] A, B")
+		check(names["thunderfury, blessed blade of the windseeker"] and names.a and names.b and not names["[flyable"],
+			"the spells' reading: the same rule (Spells.lua, Keybinds.lua)")
+		CARRIED["Thunderfury, Blessed Blade of the Windseeker"] = nil
+		local toy = rawget(_G, "PlayerHasToy")
+		_G.PlayerHasToy = function(id) return id == 54452 end
+		C_Item.IsEquippedItem = function(x) return x == "Shiny Trinket" or x == 18832 end
+		T.Fire("BAG_UPDATE_DELAYED")
+		check(Problems("/use item:54452\n/use item:18832") == "", "item:<id>: a toy, a worn item")
+		_G.PlayerHasToy = toy
+		-- your pet's spells while it's out
+		local sb, bank = C_SpellBook, rawget(Enum, "SpellBookSpellBank")
+		_G.C_SpellBook = setmetatable({ HasPetSpells = function() return 1 end, GetSpellBookItemName = function(i, b) if i == 1 and b == 2 then return "Claw" end end }, { __index = sb })
+		Enum.SpellBookSpellBank = { Player = 1, Pet = 2 }
+		T.Fire("UNIT_PET", "player")
+		check(Problems("/cast Claw") == "", "a pet's spell: fine while it's out")
+		_G.C_SpellBook, Enum.SpellBookSpellBank = sb, bank
+		T.Fire("UNIT_PET", "player")
+		check(Problems("/cast Claw") == "1:Claw", "dismissed: said")
 	end
 
 	do -- the rows, is:broken
@@ -71,6 +95,7 @@ local ok, err = pcall(function()
 			and Line("which macros are broken") == "@macro is:broken sort:list " and Line("macros that do not work") == "@macro is:broken sort:list ",
 			"broken macros: " .. tostring(Line("broken macros")))
 		check(MA.Question("macros") == nil and MA.Question("broken gear") == nil and MA.Question("heal macro broken sword") == nil, "not its own")
+		check(MA.Question("macros that work") == nil and MA.Question("which macros work") == nil, "(review 1.13.13) macros that work aren't broken ones")
 		check(ns.Questions.Ranked("broken macros")[1].a.id == "Macros", "the registry gives it the line")
 		local res = T.UI:Search("@macro is:broken sort:list")
 		local names = {}

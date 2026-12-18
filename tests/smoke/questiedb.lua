@@ -1307,6 +1307,7 @@ do
 		QD.ForgetLibrary(); QD.ResetForTests()
 		check(QD.Library() == nil and QD.Lib() == nil and QD.Library() == nil, "refused: no library, not the global")
 		check(#asks == 2, "a refusal is asked once (QuestieDB prints it): " .. #asks)
+		check(QD.Refused() == "update Terminal", "(review 1.13.13) why it refused, for .integrations: " .. tostring(QD.Refused()))
 		-- an error inside it: nothing either
 		_G.GetLibQuestieDB = function() error("broken") end
 		QD.ForgetLibrary(); QD.ResetForTests()

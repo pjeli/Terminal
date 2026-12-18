@@ -438,6 +438,7 @@ function T.Changed()
 	if ns.Zen and ns.Zen.ThemeChanged then ns.Zen.ThemeChanged() end
 	if ns.Options and ns.Options.Refresh then ns.Options.Refresh() end
 	if ns.SlashKey then ns.SlashKey.Apply() end
+	if ns.MinimapButtons and ns.MinimapButtons.SettingChanged then ns.MinimapButtons.SettingChanged() end
 end
 
 local function Hex(v)

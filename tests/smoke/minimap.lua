@@ -3,7 +3,7 @@
 -- buttons hidden by their addon's own saved setting (db.hide), OneForAll's by its own (mmHide), any other addon's for
 -- the session (said so); Blizzard's and map pins never touched; .minimap hide|show|list; the question's first row.
 local T = ...
-local ns, check, UI, FlushAll = T.ns, T.check, T.UI, T.FlushAll
+local ns, check, UI, FlushAll, Fire = T.ns, T.check, T.UI, T.FlushAll, T.Fire
 local MB, L, OA = ns.MinimapButtons, ns.L, ns.OneForAll
 
 io.write("[minimap buttons: hidden by their addons' own settings]\n")
@@ -159,6 +159,27 @@ do -- (1.13.2, the player: ".minimap hide always ... on start-up of Terminal it 
 	MB.AtLogin(); FlushAll()
 	check(foo.shown, "off: a login hides nothing")
 	created("LibDBIcon_IconCreated", late, "Late"); FlushAll()
+	-- (review 1.13.13) in a fight: nothing hidden until it's over
+	local combat = _G.InCombatLockdown
+	_G.InCombatLockdown = function() return true end
+	MB.SetAlways(true)
+	foo.shown = true
+	check(MB.Pass() == 0 and foo.shown, "in a fight: not hidden from here")
+	_G.InCombatLockdown = combat
+	Fire("PLAYER_REGEN_ENABLED")
+	check(not foo.shown, "after the fight: hidden")
+	-- turned on from the options or .set (not .minimap hide always): hidden then, not at the next login
+	MB.SetAlways(false)
+	foo.shown = true
+	T.Set("minimapHide", "on")
+	check(not foo.shown, ".set minimapHide on: hidden now")
+	-- turned on after login with no LibDBIcon callback yet: hooked then
+	MB.SetAlways(false)
+	MB.ForgetHook()
+	created = nil
+	MB.SetAlways(true)
+	check(type(created) == "function", ".minimap hide always after login: LibDBIcon's later buttons too")
+	MB.SetAlways(false)
 	lib.objects.Late, lib.RegisterCallback = nil, nil
 	MB.ForgetHook()
 	T.Set("minimapHide", settingWas and "on" or "off", true)

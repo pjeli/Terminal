@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.13.13 (in testing)
+
+**Review fixes: broken macros, minimap buttons at login, QuestieDB**
+- Broken macros:
+  - A condition with a comma in a list's command no longer reads as a name ("/castrandom [flyable,nomounted] Swift
+    Gryphon, Brown Horse" said "[flyable" was broken).
+  - An item's name with a comma is one name ("/use Thunderfury, Blessed Blade of the Windseeker"), here and in
+    "spells not on my bars" and `is:nokey`: one reading of macros for all three now (`SP.MacroCasts`).
+  - Your pet's spells count while it's out (a hunter's Claw, a warlock's Spell Lock); `item:<id>` counts a worn item
+    and a toy; companion pets' names no longer count (/cast doesn't summon them).
+  - "macros that work" isn't "broken macros".
+  - Speed: the spell names are read again only when the spell list is; mounts and toys are read only for a name
+    that's nothing else (building those lists costs).
+- Minimap buttons: turning "Hide minimap buttons at login" on from the options or `.set` hides them then, as `.minimap
+  hide always` does; turned on after login, LibDBIcon's later buttons are hidden too; nothing is hidden from here in a
+  fight (after it instead); the options' checkbox follows `.minimap hide always`.
+- `.integrations` says when QuestieDB refused Terminal's contract, and why.
+
 ## 1.13.12 (in testing)
 
 **Review fixes: quests by experience and money**

@@ -3586,6 +3586,7 @@ L["recent average"] = true
 L["recipes"] = true
 L["recipes and where to learn them"] = true
 L["recipes to learn: the least skill needed first (those whose skill isn't known last); sort:cantake: the quests you can take first, then by level, saying what each needs"] = true
+L["refused Terminal (contract %d): %s"] = true
 L["remove files from /tmp"] = true
 L["removed directory '/%s'"] = true
 L["repair %s"] = true

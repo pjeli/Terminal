@@ -3959,4 +3959,5 @@ L["(taken from %s)"] = "(взята у %s)"
 L["You're at the level cap: quests give no experience (\"quests that pay the most\": the money they pay)"] = "У вас максимальный уровень: задания не дают опыта (\"quests that pay the most\": деньги, которые они платят)"
 L["You're at the level cap: quests give no experience (sort:pays: the money they pay)"] = "У вас максимальный уровень: задания не дают опыта (sort:pays: деньги, которые они платят)"
 L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:pays: the money it pays, when the game knows it"] = "задания (ваши и из Questie): опыт, который каждое даёт вам сейчас (число игры, иначе QuestieDB для вашего уровня); sort:xp сначала больше, каждая строка его показывает; pays:>1g и sort:pays: деньги, которые оно платит, если игра это знает"
+L["refused Terminal (contract %d): %s"] = "отказал Terminal (контракт %d): %s"
 --@end-do-not-package@

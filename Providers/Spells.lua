@@ -464,34 +464,55 @@ function SP.SlotCounts(slot)
 end
 
 -- the slash words that cast or use something, the game's own (other languages) and English
-local castWords
+-- (and those taking a list, split on commas: /cast and /use aren't, an item's name may have one: "Thunderfury,
+-- Blessed Blade of the Windseeker"; 1.13.13)
+local castWords, listWords
 local function CastWords()
-	if castWords then return castWords end
+	if castWords then return castWords, listWords end
 	castWords = { cast = true, use = true, castsequence = true, castrandom = true, userandom = true }
+	listWords = { castsequence = true, castrandom = true, userandom = true }
 	for _, k in ipairs({ "CAST", "USE", "CASTSEQUENCE", "CASTRANDOM", "USERANDOM" }) do
 		for i = 1, 8 do
 			local w = _G["SLASH_" .. k .. i]
-			if type(w) == "string" then castWords[ns.Lower((w:gsub("^/", "")))] = true end
-		end
-	end
-	return castWords
-end
-
---- The spell names a macro's text casts or uses (conditions, "!", "(Rank 3)", castsequence's reset= dropped).
-function SP.MacroSpellNames(body, into)
-	into = into or {}
-	if type(body) ~= "string" or ns.Secret(body) then return into end
-	local words = CastWords()
-	for line in body:gmatch("[^\n]+") do
-		local cmd, args = line:match("^%s*/(%S+)%s+(.+)$")
-		if cmd and words[ns.Lower(cmd)] then
-			args = args:gsub("%b[]", ""):gsub("reset=%S+", "")
-			for part in args:gmatch("[^;,]+") do
-				local n = part:gsub("^%s*!?", ""):gsub("%s*%(.-%)%s*$", ""):gsub("%s+$", "")
-				if n ~= "" then into[ns.Lower(n)] = true end
+			if type(w) == "string" then
+				w = ns.Lower((w:gsub("^/", "")))
+				castWords[w] = true
+				if k ~= "CAST" and k ~= "USE" then listWords[w] = true end
 			end
 		end
 	end
+	return castWords, listWords
+end
+
+--- Each name a macro's text casts or uses, in order: fn(line number, name); fn giving true stops. Conditions, "!",
+--- "(Rank 3)", reset= dropped, each ";" clause's conditions before a list is split on commas ("/castrandom
+--- [flyable,nomounted] A, B"). One reading for every macro check (Spells' unplaced, Keybinds' is:nokey, Macros'
+--- is:broken; 1.13.13, there were two that read them differently).
+function SP.MacroCasts(body, fn)
+	if type(body) ~= "string" or ns.Secret(body) then return end
+	local words, lists = CastWords()
+	local n = 0
+	for line in (body .. "\n"):gmatch("([^\n]*)\n") do
+		n = n + 1
+		local cmd, args = line:gsub("\r$", ""):match("^%s*/(%S+)%s+(.+)$")
+		cmd = cmd and ns.Lower(cmd)
+		if cmd and words[cmd] then
+			local list = lists[cmd]
+			for clause in args:gmatch("[^;]+") do
+				clause = clause:gsub("%b[]", ""):gsub("reset=%S+", "")
+				for part in clause:gmatch(list and "[^,]+" or "[^\n]+") do
+					local name = part:gsub("^%s*!?%s*", ""):gsub("%s*%(.-%)%s*$", ""):gsub("%s+$", "")
+					if name ~= "" and fn(n, name) then return end
+				end
+			end
+		end
+	end
+end
+
+--- The spell names a macro's text casts or uses (lowercase -> true).
+function SP.MacroSpellNames(body, into)
+	into = into or {}
+	SP.MacroCasts(body, function(_, name) into[ns.Lower(name)] = true end)
 	return into
 end
 

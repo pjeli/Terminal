@@ -236,6 +236,7 @@ ns:RegisterCommand("minimap", {
 ----------------------------------------------------------------------
 
 MB.LOGIN_PASSES = { 2, 8, 20 } -- (seconds after login)
+local lastAlways -- (the setting as last seen: turned on from the options, the buttons hidden then too)
 
 function MB.Always()
 	local T = ns.Theme
@@ -244,11 +245,25 @@ end
 function MB.SetAlways(on)
 	local T = ns.Theme
 	if T and T.Set then T.Set("minimapHide", on and "on" or "off", true) end
+	if on then MB.Hook() end -- (turned on after login: LibDBIcon's later buttons too; review 1.13.13)
+	lastAlways = on and true or false
+	-- (quiet: no new look to draw; the options panel's checkbox all the same)
+	if ns.Options and ns.Options.Refresh then pcall(ns.Options.Refresh) end
 end
 
---- One quiet pass: every shown button hidden, while the setting is on.
+-- (in a fight other addons' frames aren't hidden from here: after it; review 1.13.13)
+local afterFight = CreateFrame("Frame")
+afterFight:SetScript("OnEvent", function(self)
+	self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+	MB.Pass()
+end)
+--- One quiet pass: every shown button hidden, while the setting is on (after a fight, in one).
 function MB.Pass()
 	if not MB.Always() then return 0 end
+	if InCombatLockdown and InCombatLockdown() then
+		pcall(afterFight.RegisterEvent, afterFight, "PLAYER_REGEN_ENABLED")
+		return 0
+	end
 	local n = MB.All(true)
 	if n > 0 then ns:Trace(("minimap: %d buttons hidden (minimapHide)"):format(n)) end
 	return n
@@ -263,13 +278,25 @@ end
 
 local hooked -- (LibDBIcon's callback, registered once)
 function MB.ForgetHook() hooked = nil end -- (tests)
-function MB.AtLogin()
-	for _, s in ipairs(MB.LOGIN_PASSES) do C_Timer.After(s, MB.Pass) end
+--- LibDBIcon's "a button was made" callback, once: the setting on, it's hidden too.
+function MB.Hook()
 	local lib = MB.Lib()
 	if lib and not hooked and type(lib.RegisterCallback) == "function" then
 		hooked = true
 		pcall(lib.RegisterCallback, MB, "LibDBIcon_IconCreated", function() if MB.Always() then PassSoon() end end)
 	end
+end
+function MB.AtLogin()
+	lastAlways = MB.Always()
+	for _, s in ipairs(MB.LOGIN_PASSES) do C_Timer.After(s, MB.Pass) end
+	MB.Hook()
+end
+--- A setting changed (Theme.lua's T.Changed): minimapHide turned on from the options or .set hides them now, as
+--- ".minimap hide always" does (review 1.13.13: it waited for the next login).
+function MB.SettingChanged()
+	local now = MB.Always()
+	if now and lastAlways == false then MB.Hook() MB.Pass() end
+	if lastAlways ~= nil then lastAlways = now end
 end
 local loginFrame = CreateFrame("Frame")
 loginFrame:RegisterEvent("PLAYER_LOGIN")
