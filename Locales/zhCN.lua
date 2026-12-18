@@ -3921,4 +3921,9 @@ L["Terminal takes your statistics a moment after you log in: not yet."] = "Termi
 L["What moved since you logged in (%s), the most first"] = "登录以来的变化（%s），最多的在前"
 L["since login"] = "登录以来"
 L["your statistics at login (\"since login\" counts from them)"] = "登录时的统计（\"登录以来\"从它们算起）"
+L["%d give %s xp"] = "%d 个给 %s 经验"
+L["%d give %s xp, enough for level %d"] = "%d 个给 %s 经验，足够升到 %d 级"
+L["%d give %s xp, %s short of level %d"] = "%d 个给 %s 经验，还差 %s 升到 %d 级"
+L["Ready to turn in: %s"] = "可交付：%s"
+L["Your quests: %s"] = "你的任务：%s"
 --@end-do-not-package@

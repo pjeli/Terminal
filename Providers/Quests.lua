@@ -629,22 +629,36 @@ local MOST = { best = true, most = true, top = true, highest = true, biggest = t
 local QUEST = { quest = true, quests = true }
 local LITTLE = { the = true, a = true, that = true, which = true, what = true, are = true, is = true, me = true, show = true,
 	list = true, of = true, to = true, i = true, can = true, take = true, available = true, now = true, with = true,
-	["do"] = true, should = true, get = true, ["in"] = true, log = true, quest = true, quests = true }
+	["do"] = true, should = true, get = true, ["in"] = true, log = true, quest = true, quests = true,
+	-- ("will my quests level me", "can i level from my quests", 1.13.7)
+	will = true, would = true, enough = true, from = true, turn = true, turning = true, all = true, up = true, ["if"] = true,
+	together = true, next = true, much = true, how = true, many = true }
+local LEVEL = { level = true, ding = true, levelup = true, lvl = true }
 
 --- The question: { money = bool, mine = bool, words = { ... } }, or nil.
 function QX.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
-	local xp, money, quest, most, mine = false, false, false, false, false
+	local xp, money, quest, most, mine, level = false, false, false, false, false, false
 	local words = {}
+	-- (levelling up said, "level me", "level up", "ding", "enough to level"; not a level compared, "quests above my
+	-- level", which is the levels' filter)
+	local all = " " .. t .. " "
+	local up = (all:find(" level me ") or all:find(" level up ") or all:find(" levelup ") or all:find(" ding ")
+		or all:find(" enough to level ") or all:find(" level from ")) ~= nil
+	local compared = (all:find(" above ") or all:find(" below ") or all:find(" lower ") or all:find(" higher ")
+		or all:find(" under ") or all:find(" over ") or all:find(" than ") or all:find(" levels ")) ~= nil
 	for w in t:gmatch("%S+") do
-		if XP_WORD[w] then xp = true
+		if LEVEL[w] then level = true
+		elseif XP_WORD[w] then xp = true
 		elseif MONEY_WORD[w] then money = true
 		elseif QUEST[w] then quest = true
 		elseif MOST[w] then most = true
 		elseif w == "my" or w == "mine" then mine = true
 		elseif not LITTLE[w] then words[#words + 1] = w end
 	end
+	-- (your log's quests and the next level: "will my quests level me"; the footer compares, QX.Footer)
+	if quest and level and mine and up and not compared and not money then return { mine = true, words = words } end
 	if not (quest and (xp or money) and (most or money)) or (xp and money) then return nil end
 	-- (other words: a zone or a quest's name; "best xp quests in duskwood")
 	if #words > 3 then return nil end
@@ -662,11 +676,44 @@ function QX.Line(q)
 end
 QX.ToAdvanced = QX.Line
 
+--- What your log's quests (`rows`, those the answer lists) give together, and what you need for the next level:
+--- { ready = n, readyXP, all = n, allXP, need = xp to the next level, next = that level }.
+function QX.Sum(rows)
+	local out = { ready = 0, readyXP = 0, all = 0, allXP = 0 }
+	local done = C_QuestLog and (C_QuestLog.ReadyForTurnIn or C_QuestLog.IsComplete)
+	for _, e in ipairs(rows or {}) do
+		local x = e.kind == "quests" and QT.RowXP(e)
+		if x then
+			out.all, out.allXP = out.all + 1, out.allXP + x
+			if done and e.questID and Call(done, e.questID) == true then out.ready, out.readyXP = out.ready + 1, out.readyXP + x end
+		end
+	end
+	local cur, max = Num(Call(_G.UnitXP, "player")), Num(Call(_G.UnitXPMax, "player"))
+	local me = _G.UnitLevel and Num(Call(_G.UnitLevel, "player"))
+	if cur and max and max > 0 and me then out.need, out.next = math.max(0, max - cur), me + 1 end
+	return out
+end
+
+--- "4 give 6,200 xp, 1,300 short of level 31" (or "enough for level 31").
+local function Against(n, xp, s)
+	if not s.need then return L["%d give %s xp"]:format(n, ns.Thousands(xp)) end
+	if xp >= s.need then return L["%d give %s xp, enough for level %d"]:format(n, ns.Thousands(xp), s.next) end
+	return L["%d give %s xp, %s short of level %d"]:format(n, ns.Thousands(xp), ns.Thousands(s.need - xp), s.next)
+end
+
 function QX.Footer(q, rows)
 	q = q or {}
 	if q.money then return L["The money each quest in your log pays, the most first"] end
 	if QT.AtCap() then return L["You're at the level cap: quests give no experience (sort:money: the money they pay)"] end
-	if q.mine then return L["The experience each quest in your log gives you now, the most first"] end
+	if q.mine then
+		-- (1.13.7: what they give together against the next level, ready to turn in and all of them)
+		local s = QX.Sum(rows)
+		if s.all == 0 then return L["The experience each quest in your log gives you now, the most first"] end
+		local parts = {}
+		if s.ready > 0 and s.ready < s.all then parts[#parts + 1] = L["Ready to turn in: %s"]:format(Against(s.ready, s.readyXP, s)) end
+		parts[#parts + 1] = L["Your quests: %s"]:format(Against(s.all, s.allXP, s))
+		return table.concat(parts, ns.DETAIL_SEP)
+	end
 	return L["Quests you can take now, the most experience for you first (the game's number, else QuestieDB's)"]
 end
 

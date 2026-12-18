@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.7 (in testing)
+
+**Will my quests level me?** (the player's pick)
+- "will my quests level me", "can i level from my quests", "how much xp are my quests worth": your quest log by
+  experience (`@quest sort:xp`), the footer adding up what they give against the experience to your next level: the
+  ones ready to turn in, then all of them ("Ready to turn in: 2 give 1,650 xp, 1,350 short of level 31 · Your
+  quests: 3 give 5,100 xp, enough for level 31"). "my best xp quests" says the same now.
+- Words narrowing it ("will my quests in duskwood level me") add up only those listed.
+- No new files: a /reload is enough.
+
 ## 1.13.6 (in testing)
 
 **Statistics since login** (the player's pick)

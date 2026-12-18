@@ -84,6 +84,33 @@ local ok, err = pcall(function()
 		check(QX.Footer({}) == L["You're at the level cap: quests give no experience (sort:money: the money they pay)"], "at the cap: says so")
 		level = 30
 	end
+
+	do -- (1.13.7) "will my quests level me": what your log's quests give together against the next level
+		local function Line(text) local q = QX.Question(text) return q and QX.Line(q) end
+		check(Line("will my quests level me") == "@quest sort:xp " and Line("can i level from my quests") == "@quest sort:xp "
+			and Line("how much xp are my quests worth") == "@quest sort:xp ", "your log, the most first: " .. tostring(Line("will my quests level me")))
+		check(QX.Question("quests level 30") == nil and QX.Question("quests above my level") == nil
+			and QX.Question("quests at my level") == nil and QX.Question("quests 2 levels below my level") == nil,
+			"not without \"my\", nor a level compared (the levels' filter)")
+		local xpNow, xpMax = rawget(_G, "UnitXP"), rawget(_G, "UnitXPMax")
+		local ready = C_QuestLog.ReadyForTurnIn
+		_G.UnitXP = function() return 9000 end
+		_G.UnitXPMax = function() return 12000 end -- (3,000 to level 31)
+		C_QuestLog.ReadyForTurnIn = function(id) return id == 33 or id == 41 end
+		local rows = { Row("quests", 33, "Wolves"), Row("quests", 40, "Big One"), Row("quests", 41, "Middle") }
+		local sum = QX.Sum(rows)
+		check(sum.ready == 2 and sum.readyXP == 1650 and sum.all == 3 and sum.allXP == 5100 and sum.need == 3000 and sum.next == 31,
+			"ready 2 (1,650), all 3 (5,100), 3,000 to level 31")
+		local f = QX.Footer({ mine = true }, rows)
+		check(f == L["Ready to turn in: %s"]:format(L["%d give %s xp, %s short of level %d"]:format(2, ns.Thousands(1650), ns.Thousands(1350), 31))
+			.. ns.DETAIL_SEP .. L["Your quests: %s"]:format(L["%d give %s xp, enough for level %d"]:format(3, ns.Thousands(5100), 31)),
+			"the footer compares: " .. f)
+		C_QuestLog.ReadyForTurnIn = function() return true end
+		f = QX.Footer({ mine = true }, rows)
+		check(f == L["Your quests: %s"]:format(L["%d give %s xp, enough for level %d"]:format(3, ns.Thousands(5100), 31)), "all ready: said once: " .. f)
+		check(QX.Footer({ mine = true }, {}) == L["The experience each quest in your log gives you now, the most first"], "none: as before")
+		_G.UnitXP, _G.UnitXPMax, C_QuestLog.ReadyForTurnIn = xpNow, xpMax, ready
+	end
 end)
 
 _G.GetQuestLogRewardXP, _G.GetQuestLogRewardMoney, _G.UnitLevel = was.xp, was.money, was.level

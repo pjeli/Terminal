@@ -3921,4 +3921,9 @@ L["Terminal takes your statistics a moment after you log in: not yet."] = "Termi
 L["What moved since you logged in (%s), the most first"] = "Lo que ha cambiado desde que iniciaste sesión (%s), lo mayor primero"
 L["since login"] = "desde el inicio de sesión"
 L["your statistics at login (\"since login\" counts from them)"] = "tus estadísticas al iniciar sesión (\"desde el inicio de sesión\" cuenta a partir de ellas)"
+L["%d give %s xp"] = "%d dan %s PX"
+L["%d give %s xp, enough for level %d"] = "%d dan %s PX, suficiente para el nivel %d"
+L["%d give %s xp, %s short of level %d"] = "%d dan %s PX, faltan %s para el nivel %d"
+L["Ready to turn in: %s"] = "Listas para entregar: %s"
+L["Your quests: %s"] = "Tus misiones: %s"
 --@end-do-not-package@

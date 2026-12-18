@@ -3921,4 +3921,9 @@ L["Terminal takes your statistics a moment after you log in: not yet."] = "Termi
 L["What moved since you logged in (%s), the most first"] = "Что изменилось с момента входа (%s), сначала больше"
 L["since login"] = "с момента входа"
 L["your statistics at login (\"since login\" counts from them)"] = "ваша статистика при входе (от неё считается \"с момента входа\")"
+L["%d give %s xp"] = "%d дают %s опыта"
+L["%d give %s xp, enough for level %d"] = "%d дают %s опыта, хватит на уровень %d"
+L["%d give %s xp, %s short of level %d"] = "%d дают %s опыта, не хватает %s до уровня %d"
+L["Ready to turn in: %s"] = "Готовы к сдаче: %s"
+L["Your quests: %s"] = "Ваши задания: %s"
 --@end-do-not-package@
