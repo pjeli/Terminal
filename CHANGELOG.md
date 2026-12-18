@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.8 (in testing)
+
+**Broken macros** (the player's pick)
+- `@macro is:broken`: macros with a `/cast` or `/use` line (`/castsequence`, `/castrandom`, `/userandom` too, the
+  game's own words in other languages) naming something you neither know nor have: not a spell in your spellbook (or
+  your pet's, as the game answers by name), not an item you carry or wear (by name or `item:<id>`), not a mount, pet
+  or toy of yours. Conditions, `!`, a rank and `reset=` are dropped; slot numbers ("13", "0 3") aren't names.
+- A broken macro's row says the first line that won't work, in red ("line 2: Pyroblast isn't a spell you know or an
+  item you have"); its tooltip lists every one. Judged again when you learn a spell, your bags or gear change, or a
+  macro is edited.
+- Questions: "broken macros", "macros that don't work", "which macros are broken".
+- No new files: a /reload is enough.
+
 ## 1.13.7 (in testing)
 
 **Will my quests level me?** (the player's pick)

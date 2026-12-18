@@ -92,6 +92,8 @@ Scan.ANSWERS = {
 	-- "how many times have i died", "how much gold have i looted", "my statistics": @statistic, the Statistics tab's
 	-- counts (Providers/Statistics.lua, 1.13.3)
 	Asks("Statistics", { examples = { "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics", "todays stats", "stats this session", "what have i done today" } }),
+	-- "broken macros", "macros that don't work": @macro is:broken (Providers/Macros.lua, 1.13.8)
+	Asks("Macros", { examples = { "broken macros", "macros that dont work", "which macros are broken" } }),
 	-- "free keys", "what's on f", "spells on my bars without a key": the keybinding helper (Providers/Keybinds.lua, 1.13.4)
 	-- (over the how-to help: "what does ctrl 2 do" names a game key; Terminal's own, "what does shift enter do", isn't one)
 	Asks("Keybinds", { over = { "HowTo" }, examples = { "free keys", "free ctrl keys", "whats on f", "what does ctrl 2 do", "spells on my bars without a key", "spells with no keybind" } }),

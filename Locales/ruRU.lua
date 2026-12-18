@@ -3926,4 +3926,8 @@ L["%d give %s xp, enough for level %d"] = "%d дают %s опыта, хвати
 L["%d give %s xp, %s short of level %d"] = "%d дают %s опыта, не хватает %s до уровня %d"
 L["Ready to turn in: %s"] = "Готовы к сдаче: %s"
 L["Your quests: %s"] = "Ваши задания: %s"
+L["@macro: broken (a /cast or /use line naming something you don't know or don't have: the row says which line)"] = "@macro: broken (строка /cast или /use называет то, чего вы не знаете или не имеете: строка результата говорит, какая)"
+L["Every macro casts or uses something you have"] = "Каждый макрос применяет то, что у вас есть"
+L["Macros that cast or use something you don't know or don't have"] = "Макросы, применяющие то, чего вы не знаете или не имеете"
+L["line %d: %s isn't a spell you know or an item you have"] = "строка %d: %s — не известное вам заклинание и не ваш предмет"
 --@end-do-not-package@

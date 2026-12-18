@@ -619,7 +619,11 @@ local AttuneClass = AttuneIs("class")
 IS.key = AttuneIs("key")
 IS.class = function(e) return (e.kind == "quests" and e.classQuest == true) or AttuneClass(e) end
 -- (your gear's wear: Durability.lua)
-IS.broken = function(e) return e.kind == "durability" and e.duraKind ~= "total" and e.duraCur == 0 end
+IS.broken = function(e)
+	-- (a macro naming something you don't know or have: Macros.lua, 1.13.8)
+	if e.kind == "macros" then return ns.Macros ~= nil and ns.Macros.Why(e) ~= nil end
+	return e.kind == "durability" and e.duraKind ~= "total" and e.duraCur == 0
+end
 -- is:started: an achievement or a quest with some progress made, not done yet or done ("achievements almost done": with
 -- is:todo and sort:progress)
 IS.started = function(e)
@@ -836,7 +840,7 @@ F.APPLIES = {
 		dead = GROUP, tank = GROUP, healer = GROUP, dps = GROUP, far = GROUP, inrange = GROUP, unbuffed = GROUP,
 		shareable = { "groupquests" }, together = { "groupquests" },
 		raid = { "lockouts", "attune", "quests" }, dungeon = { "lockouts", "attune", "quests" }, key = { "attune" }, class = { "attune", "quests" },
-		broken = { "durability" }, damaged = { "durability" },
+		broken = { "durability", "macros" }, damaged = { "durability" },
 		holiday = { "calendar" }, invite = { "calendar" }, today = { "calendar" }, guild = { "calendar" },
 		sold = { "auctions" }, listed = { "auctions" }, mine = { "lootlog", "combatlog" },
 		death = { "combatlog" }, taken = { "combatlog" }, dealt = { "combatlog" },
@@ -968,6 +972,7 @@ F.HELP = {
 	{ "is:openable", L["lockboxes (@lockbox): openable (your Lockpicking opens it now), carried (you carry one); skillup, orange yellow green grey red: their colour at your skill; sort:need: the least skill first"] },
 	{ "is:todo", L["quests: done todo complete (ready = complete) grey leftbehind drop; achievements: done todo; items: usable equippable quest soulbound boe enchanted unenchanted; recipes: craftable skillup (orange or yellow) orange yellow green grey; mounts, pets, toys: favorite; items, loot: favorite (starred in DungeonJournal)"] },
 	{ "is:ready", L["spells: ready (off cooldown) passive unplaced (not on any bar or key); currencies: capped; NPCs: vendor trainer classtrainer proftrainer flightmaster innkeeper banker repair..."] },
+	{ "is:broken", L["@macro: broken (a /cast or /use line naming something you don't know or don't have: the row says which line)"] },
 	{ "is:changed", L["@statistic: changed (moved since you logged in; since:login says the same), each row saying how much; sort:change: the most first"] },
 	{ "xp:>2000", L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:money: the money it pays, when the game knows it"] },
 	{ "is:free", L["@keybind: free (the keys nothing is bound to: Enter starts Quick Keybind Mode), unbound (actions with no key); bind:ctrl-f: what that key does (bind:f: with any modifier); @spell is:nokey: spells on your bars that no key presses"] },

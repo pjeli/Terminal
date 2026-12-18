@@ -3926,4 +3926,8 @@ L["%d give %s xp, enough for level %d"] = "%d geben %s EP, genug für Stufe %d"
 L["%d give %s xp, %s short of level %d"] = "%d geben %s EP, %s fehlen bis Stufe %d"
 L["Ready to turn in: %s"] = "Bereit zum Abgeben: %s"
 L["Your quests: %s"] = "Deine Quests: %s"
+L["@macro: broken (a /cast or /use line naming something you don't know or don't have: the row says which line)"] = "@macro: broken (eine /cast- oder /use-Zeile nennt etwas, das du nicht kennst oder nicht hast: die Zeile sagt, welche)"
+L["Every macro casts or uses something you have"] = "Jedes Makro wirkt oder benutzt etwas, das du hast"
+L["Macros that cast or use something you don't know or don't have"] = "Makros, die etwas wirken oder benutzen, das du nicht kennst oder nicht hast"
+L["line %d: %s isn't a spell you know or an item you have"] = "Zeile %d: %s ist kein Zauber, den du kennst, und kein Gegenstand, den du hast"
 --@end-do-not-package@

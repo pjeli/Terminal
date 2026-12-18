@@ -3926,4 +3926,8 @@ L["%d give %s xp, enough for level %d"] = "%d 个给 %s 经验，足够升到 %d
 L["%d give %s xp, %s short of level %d"] = "%d 个给 %s 经验，还差 %s 升到 %d 级"
 L["Ready to turn in: %s"] = "可交付：%s"
 L["Your quests: %s"] = "你的任务：%s"
+L["@macro: broken (a /cast or /use line naming something you don't know or don't have: the row says which line)"] = "@macro：broken（某行 /cast 或 /use 指向你不会或没有的东西：结果行会指出是哪一行）"
+L["Every macro casts or uses something you have"] = "每个宏施放或使用的都是你拥有的东西"
+L["Macros that cast or use something you don't know or don't have"] = "施放或使用你不会或没有的东西的宏"
+L["line %d: %s isn't a spell you know or an item you have"] = "第 %d 行：%s 不是你会的法术，也不是你有的物品"
 --@end-do-not-package@
