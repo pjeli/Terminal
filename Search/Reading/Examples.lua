@@ -359,6 +359,37 @@ local function Gather()
 	if BN and BN.KnownArea then
 		for _, e in ipairs(Entries("items")) do if BN.KnownArea(e) then f.areaGear = true break end end
 	end
+	-- (1.13.14, the review's consistency pass: the 1.13.x features' hints, each where it's of use; from lists already
+	-- made, as the rest)
+	-- statistics that moved since login
+	local ST = ns.Statistics
+	if ST and ST.Start and ST.Start() then
+		for _, e in ipairs(Entries("statistics")) do
+			local d = e.change
+			if type(d) == "number" and d > 0 then f.statsMoved = true break end
+		end
+	end
+	-- quests in your log ready to turn in, and whether they'd level you (then urgent)
+	local QX = ns.QuestXP
+	if QX and QX.Sum and f.level and not (ns.QuestTip and ns.QuestTip.AtCap()) then
+		local s = QX.Sum(Entries("quests"))
+		if s.ready > 0 then f.levelUp = (s.need and s.readyXP >= s.need) and "enough" or "ready" end
+		f.xpQuests = true
+	end
+	-- spells on your bars no key presses
+	local K = ns.Keybinds
+	if K and K.NoKey then
+		for _, e in ipairs(Entries("spells")) do if K.NoKey(e) then f.nokey = true break end end
+	end
+	-- broken macros (only when that's cheap: the mount and toy lists already made, or none)
+	local MA = ns.Macros
+	if MA and MA.Why and MA.Cheap and MA.Cheap() then
+		for _, e in ipairs(Entries("macros")) do if MA.Why(e) then f.brokenMacros = true break end end
+	end
+	-- another character's keybinds kept: copying from it
+	local KC = ns.KeybindCopy
+	local others = KC and KC.Others and KC.Others()
+	if others and others[1] then f.copyFrom = ns.QuestionName(others[1][2]) end
 	-- the dungeon you're in (its loot: "the deadmines upgrades")
 	local inside, kind = Safe(IsInInstance)
 	if inside == true and (kind == "party" or kind == "raid") then
@@ -512,6 +543,12 @@ local function AdvancedExamples(f, add)
 	if f.questJunk then add((ns.providers.bank and "@item @bank" or "@item") .. " is:unneeded", nil, nil, f.questJunk.full) end
 	if f.minimap then add("@minimap") end
 	if f.areaGear then add("@item bonus:here", nil, "field") end
+	-- (1.13.14) the 1.13.x features
+	if f.statsMoved then add("@statistic is:changed sort:change") end
+	if f.xpQuests then add("@questie is:cantake sort:xp", "Questie", "field") end
+	if f.levelUp then add("@quest sort:xp", nil, nil, f.levelUp == "enough") end
+	if f.nokey then add("@spell is:nokey sort:list") end
+	if f.brokenMacros then add("@macro is:broken sort:list") end
 end
 
 local function SimpleExamples(f, add)
@@ -547,6 +584,13 @@ local function SimpleExamples(f, add)
 	end
 	if f.minimap then add("hide all minimap buttons (" .. L["%d shown"]:format(f.minimap) .. ")") end
 	if f.areaGear then add("gear with a bonus here", nil, "field") end -- ("what biome am i in" is a fixed one)
+	-- (1.13.14) the 1.13.x features
+	if f.statsMoved then add("todays stats") end
+	if f.xpQuests then add("best xp quests", "Questie", "field") end
+	if f.levelUp then add("will my quests level me", nil, nil, f.levelUp == "enough") end
+	if f.nokey then add("spells on my bars without a key") end
+	if f.brokenMacros then add("broken macros") end
+	if f.copyFrom then add("copy keybinds from " .. f.copyFrom) end
 	-- (TSM or Auctionator: what your bags would bring, from the lists as last read; the amount is a note, not typed)
 	local AN = ns.Auctionator
 	if AN and AN.On and AN.On() then

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.14 (in testing)
+
+**"try:" hints for the 1.13.x features** (the review's consistency pass: the 1.10.x features each had them)
+- Each made only where it's of use to this character, from lists already made: "today's stats" (a statistic moved
+  since login), "best xp quests" (below the level cap, with Questie), "will my quests level me" (quests ready to turn
+  in; urgent when they'd level you), "spells on my bars without a key", "broken macros" (only when judging them
+  needs no mount or toy list made), "copy keybinds from <name>" (another character's keybinds kept; Simple mode).
+  Advanced mode's as `@statistic is:changed sort:change`, `@questie is:cantake sort:xp`, `@quest sort:xp`, `@spell
+  is:nokey sort:list`, `@macro is:broken sort:list`.
+
 ## 1.13.13 (in testing)
 
 **Review fixes: broken macros, minimap buttons at login, QuestieDB**

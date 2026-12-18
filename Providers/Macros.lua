@@ -148,6 +148,15 @@ function MA.Problems(body)
 	return out
 end
 
+--- Can macros be judged without making the mount or toy list (a hint's question: the prompt's "try:", Examples.lua)?
+function MA.Cheap()
+	for _, id in ipairs({ "mounts", "toys" }) do
+		local p = ns.providers[id]
+		if p and not rawget(p, "_entries") and not collected then return false end
+	end
+	return true
+end
+
 --- What's wrong with a macro, said ("line 2: Fire Blast isn't a spell you know or an item you have"), or nil.
 function MA.Why(e)
 	local p = MA.Problems(MacroBody(e))

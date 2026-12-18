@@ -9,7 +9,8 @@ io.write("[layer: what layer am i on, my layer, @layer]\n")
 do
 	local was = { guid = _G.UnitGUID, easy = ns.db.easyMode }
 	local asked = 0
-	_G.UnitGUID = function(u) asked = asked + 1 return "Creature-0-4372-0-2051-299-0000AB12CD" end
+	-- (a creature's: your own, read for other things since 1.13.14's hints, isn't a layer's)
+	_G.UnitGUID = function(u) if u ~= "player" then asked = asked + 1 end return "Creature-0-4372-0-2051-299-0000AB12CD" end
 	local function Ask(q)
 		UI:Open(q); FlushAll()
 		local r = UI.Results()

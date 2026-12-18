@@ -82,6 +82,44 @@ local ok, err = pcall(function()
 	s = Hints(false)
 	check(not s["lockpicking skill ups"] and not s["nearest convergence"] and not s["cheapest crate for favor"]
 		and not Find(s, "quest items i no longer need"), "not a rogue, not Skyborne, no OneForAll, nothing left over: none of them")
+
+	-- (1.13.14) the 1.13.x features: statistics moved since login, ready quests that level you, spells with no key,
+	-- a broken macro, another character's keybinds
+	local ST, QX, K, MA, KC = ns.Statistics, ns.QuestXP, ns.Keybinds, ns.Macros, ns.KeybindCopy
+	local w2 = { start = ST.Start, sum = QX.Sum, nokey = K.NoKey, cheap = MA.Cheap, why = MA.Why, others = KC.Others,
+		stats = ns.providers.statistics and rawget(ns.providers.statistics, "_entries"),
+		spells = ns.providers.spells and rawget(ns.providers.spells, "_entries"),
+		macros = ns.providers.macros and rawget(ns.providers.macros, "_entries"), level = _G.UnitLevel }
+	_G.UnitLevel = function() return 30 end
+	ST.Start = function() return { at = 0, v = {} } end
+	if ns.providers.statistics then ns.providers.statistics._entries = { { kind = "statistics", change = 3 } } end
+	QX.Sum = function() return { ready = 2, readyXP = 5000, all = 3, allXP = 6000, need = 3000, next = 31 } end
+	K.NoKey = function(e) return e.kind == "spells" end
+	if ns.providers.spells then ns.providers.spells._entries = { { kind = "spells", name = "Frostbolt" } } end
+	MA.Cheap = function() return true end
+	MA.Why = function() return "line 1" end
+	if ns.providers.macros then ns.providers.macros._entries = { { kind = "macros", name = "M" } } end
+	KC.Others = function() return { { "g", "Lilo Pally", {} } } end
+	s = Hints(false)
+	check(s["todays stats"] and s["best xp quests"] and s["will my quests level me"] and s["will my quests level me"].todo
+		and s["spells on my bars without a key"] and s["broken macros"] and not s["broken macros"].todo and s["copy keybinds from lilo pally"],
+		"the 1.13.x features' hints, urgent when the quests level you")
+	a = Hints(true)
+	-- (@questie's needs Questie's list, not set up here)
+	check(a["@statistic is:changed sort:change"] and a["@quest sort:xp"] and a["@spell is:nokey sort:list"]
+		and a["@macro is:broken sort:list"], "Advanced mode's, the same: " .. (function() local t = {} for k in pairs(a) do t[#t + 1] = k end table.sort(t) return table.concat(t, " | ") end)())
+	ST.Start = function() return nil end
+	QX.Sum = function() return { ready = 0, readyXP = 0, all = 1, allXP = 100 } end
+	K.NoKey = function() return false end
+	MA.Cheap = function() return false end
+	KC.Others = function() return {} end
+	s = Hints(false)
+	check(not s["todays stats"] and not s["will my quests level me"] and not s["spells on my bars without a key"] and not s["broken macros"]
+		and not Find(s, "copy keybinds from"), "nothing moved, none ready, all keyed, macros not cheap to judge, no other character: none")
+	ST.Start, QX.Sum, K.NoKey, MA.Cheap, MA.Why, KC.Others, _G.UnitLevel = w2.start, w2.sum, w2.nokey, w2.cheap, w2.why, w2.others, w2.level
+	if ns.providers.statistics then ns.providers.statistics._entries = w2.stats end
+	if ns.providers.spells then ns.providers.spells._entries = w2.spells end
+	if ns.providers.macros then ns.providers.macros._entries = w2.macros end
 end)
 LB.KnowsPick, LB.Skill, C_Item.GetItemCount, SK.IsSkyborne, SK.Mine, SK.Blessing = was.knows, was.skill, was.count, was.sky, was.mine, was.bless
 QI.Unneeded, MB.Buttons, BN.KnownArea, C_Container.GetContainerNumFreeSlots = was.unneeded, was.buttons, was.area, was.free
