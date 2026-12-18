@@ -11,6 +11,12 @@ local L = ns.L
 -- button, clicked the same way (QUICK_NAV; QuickKeybindFrame is protected: Terminal's code never shows it).
 -- Terminal's code only reads the page and points at the row, as GameOptions.lua's HighlightSetting does for a
 -- setting.
+--
+-- The keybinding helper (1.13.4, the player's pick): what's on each action button shown on the row ("Action Button 3 ·
+-- Fireball", read off Blizzard's own buttons: each has its slot, `action`, and its binding, `bindingAction`); the keys
+-- nothing is bound to as rows (is:free; Enter starts Quick Keybind Mode); bind:ctrl-f, what a key does (bind:f: with
+-- any modifier); is:unbound, actions with no key; @spell is:nokey, spells on your bars with no key.
+--   "free keys", "free ctrl keys", "what's on f", "what does ctrl-2 do", "spells on my bars without a key"  (K.Question)
 
 local K = {}
 ns.Keybinds = K
@@ -187,17 +193,162 @@ end
 
 local ICON = "Interface\\Icons\\INV_Misc_Key_03"
 
+----------------------------------------------------------------------
+-- The action buttons: what each holds, the key that presses it
+----------------------------------------------------------------------
+
+-- Blizzard's bars: the buttons' name prefix, their binding's, the bar frame that hides them, the slots they hold when
+-- the button can't say (the main bar's first page; the side and bottom bars' pages: ActionButtonUtil's)
+K.BARS = {
+	{ "ActionButton", "ACTIONBUTTON", nil, 0 },
+	{ "MultiBarBottomLeftButton", "MULTIACTIONBAR1BUTTON", "MultiBarBottomLeft", 60 },
+	{ "MultiBarBottomRightButton", "MULTIACTIONBAR2BUTTON", "MultiBarBottomRight", 48 },
+	{ "MultiBarRightButton", "MULTIACTIONBAR3BUTTON", "MultiBarRight", 24 },
+	{ "MultiBarLeftButton", "MULTIACTIONBAR4BUTTON", "MultiBarLeft", 36 },
+	{ "MultiBar5Button", "MULTIACTIONBAR5BUTTON", "MultiBar5", 144 },
+	{ "MultiBar6Button", "MULTIACTIONBAR6BUTTON", "MultiBar6", 156 },
+	{ "MultiBar7Button", "MULTIACTIONBAR7BUTTON", "MultiBar7", 168 },
+}
+K.KEEP = 2 -- (s the buttons' read is kept: a bar changed shows by the next search)
+local buttons, buttonsAt -- the read: { { name, command, slot, shown, key } }, and when
+
+--- Every action button of the bars you have: its name, its binding command, the slot it holds now, whether its bar
+--- shows, and its key text (nil: none). Read only: the buttons' own fields, as their hotkey text reads them.
+function K.Buttons()
+	local now = GetTime()
+	if buttons and now - (buttonsAt or 0) < K.KEEP then return buttons end
+	local out = {}
+	for _, bar in ipairs(K.BARS) do
+		local frame = bar[3] and _G[bar[3]]
+		local barShown = not bar[3] or not (frame and frame.IsShown) or frame:IsShown() == true
+		for i = 1, 12 do
+			local name = bar[1] .. i
+			local b = _G[name]
+			local slot = type(b) == "table" and ns.Num(rawget(b, "action")) or (bar[4] + i)
+			local command = type(b) == "table" and Str(rawget(b, "bindingAction")) or (bar[2] .. i)
+			local k1 = ns.Safe(GetBindingKey, command)
+			if not Str(k1) and type(b) == "table" then k1 = ns.Safe(GetBindingKey, "CLICK " .. name .. ":LeftButton") end
+			out[#out + 1] = { name = name, command = command, slot = slot, shown = barShown, key = KeysText(k1) }
+		end
+	end
+	buttons, buttonsAt = out, now
+	return out
+end
+
+local function SpellNameOf(id)
+	local n = type(id) == "number" and C_Spell and C_Spell.GetSpellName and ns.Safe(C_Spell.GetSpellName, id)
+	return Str(n)
+end
+
+--- What an action slot holds, by name (a spell, an item, a macro's name), or nil when empty.
+function K.SlotWhat(slot)
+	if not (slot and ns.Safe(HasAction, slot)) then return nil end
+	local kind, id = ns.Safe(GetActionInfo, slot)
+	if ns.Secret(kind) or ns.Secret(id) then return nil end
+	if kind == "spell" then return SpellNameOf(id) end
+	if kind == "item" then return ns.ItemName(id) end
+	return Str(ns.Safe(GetActionText, slot)) -- (a macro's name; a mount's, a flyout's)
+end
+
+--- The spells on your bars by name (lowercase): true when a key presses one of their buttons, false when none does.
+--- A macro counts for every spell it casts.
+function K.SpellKeys()
+	local into = {}
+	local SP = ns.Spells
+	for _, b in ipairs(K.Buttons()) do
+		if b.shown and b.slot and ns.Safe(HasAction, b.slot) then
+			local kind, id, sub = ns.Safe(GetActionInfo, b.slot)
+			if ns.Secret(kind) or ns.Secret(id) or ns.Secret(sub) then kind = nil end
+			local names = {}
+			if kind == "spell" then
+				local n = SpellNameOf(id)
+				if n then names[ns.Lower(n)] = true end
+			elseif kind == "macro" then
+				if sub == "spell" then
+					local n = SpellNameOf(id)
+					if n then names[ns.Lower(n)] = true end
+				end
+				local text = Str(ns.Safe(GetActionText, b.slot))
+				local index = text and ns.Num(ns.Safe(GetMacroIndexByName, text))
+				if index and index > 0 and SP and SP.MacroSpellNames then SP.MacroSpellNames(ns.Safe(GetMacroBody, index), names) end
+			end
+			for n in pairs(names) do into[n] = into[n] or (b.key ~= nil) end
+		end
+	end
+	return into
+end
+
+--- A spell on your bars that no key presses (is:nokey): not on any keyed button, nor bound itself ("SPELL <name>").
+function K.NoKey(e)
+	if e.kind ~= "spells" or e.passive or type(e.name) ~= "string" then return false end
+	if K.SpellKeys()[ns.Lower(e.name)] ~= false then return false end
+	return not Str(ns.Safe(GetBindingKey, "SPELL " .. e.name))
+end
+
+local bars = CreateFrame("Frame")
+for _, ev in ipairs({ "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR",
+	"PLAYER_ENTERING_WORLD", "UPDATE_MACROS" }) do
+	pcall(bars.RegisterEvent, bars, ev)
+end
+bars:SetScript("OnEvent", function() buttons = nil end)
+K.barEvents = bars -- (tests)
+
+----------------------------------------------------------------------
+-- Keys: free ones, and what a key does (bind:)
+----------------------------------------------------------------------
+
+-- the keys offered when free: letters, digits, F1-F12 and the punctuation keys, alone and with one modifier
+K.MODS = { "", "SHIFT-", "CTRL-", "ALT-" }
+K.KEYS = {}
+for c in ("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):gmatch(".") do K.KEYS[#K.KEYS + 1] = c end
+for d = 1, 9 do K.KEYS[#K.KEYS + 1] = tostring(d) end
+K.KEYS[#K.KEYS + 1] = "0"
+for f = 1, 12 do K.KEYS[#K.KEYS + 1] = "F" .. f end
+for _, c in ipairs({ "-", "=", "[", "]", ";", "'", ",", ".", "/" }) do K.KEYS[#K.KEYS + 1] = c end
+
+--- A key as its parts: the modifiers set ({ CTRL = true }) and the key itself, upper case ("CTRL-SHIFT-F" -> F).
+function K.Parts(key)
+	local mods, base = {}, tostring(key or ""):upper()
+	while true do
+		local m, rest = base:match("^(%u+)%-(.+)$")
+		if m and (m == "CTRL" or m == "SHIFT" or m == "ALT" or m == "META") then mods[m] = true; base = rest else break end
+	end
+	return mods, base
+end
+
+--- Does a key ("CTRL-F") answer what was asked ("ctrl-f": exactly; "f": with any modifier)?
+function K.KeyIs(key, asked)
+	local am, ab = K.Parts(asked)
+	local km, kb = K.Parts(key)
+	if kb ~= ab then return false end
+	if not next(am) then return true end
+	for _, m in ipairs({ "CTRL", "SHIFT", "ALT", "META" }) do
+		if (am[m] or false) ~= (km[m] or false) then return false end
+	end
+	return true
+end
+
+--- Nothing bound to this key (the game's own answer, GetBindingAction)?
+function K.Free(key)
+	local a = ns.Safe(GetBindingAction, key)
+	return ns.Secret(a) or a == nil or a == ""
+end
+
+local function FreeTip() return L["Nothing is bound to this key. Enter starts Quick Keybind Mode: hover an action button, spell or macro and press it."] end
+
 ns:RegisterProvider("keybinds", {
 	label = L["Keybind"],
 	color = "ffffb2bf", -- (apart from @stored's lavender)
 	aliases = { "keybind", "keybinds", "binding", "bindings", "hotkey", "hotkeys", "key" },
 	noCombat = true, -- opening windows is protected in combat
 	lazy = true, -- hundreds of actions: only offered once you type something
-	events = { "UPDATE_BINDINGS" },
+	-- (and what the action buttons hold: their rows say it)
+	events = { "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_MACROS" },
 	guard = 1,
 	-- (Terminal binds Enter itself for each press it sets up, and lets it go after: UPDATE_BINDINGS then, none of your
 	-- bindings changed)
-	ignoreEvent = function()
+	ignoreEvent = function(event)
+		if event ~= "UPDATE_BINDINGS" then return false end
 		local at = ns.Secure and ns.Secure.boundAt
 		return at ~= nil and GetTime() - at < 0.5
 	end,
@@ -215,6 +366,12 @@ ns:RegisterProvider("keybinds", {
 			secondary = QuickInCombat, secondarySecure = QUICK_SPEC, secondaryIsOpen = NeverOpen, secondaryAfter = QuickStarted,
 		}
 		if not (GetNumBindings and GetBinding) then return out end
+		-- (an action button's binding: what its button holds now, on the row and in its words)
+		local holds = {}
+		for _, b in ipairs(K.Buttons()) do
+			local what = b.shown and K.SlotWhat(b.slot)
+			if what then holds[b.command] = what end
+		end
 		local category
 		for i = 1, GetNumBindings() do
 			local ok, command, cat, k1, k2 = pcall(GetBinding, i)
@@ -229,17 +386,161 @@ ns:RegisterProvider("keybinds", {
 					-- (the game's own section: an action with no category of its own is under "Other", as the page lists it)
 					category = Str(cat) and (Str(_G[cat]) or cat) or Str(_G.BINDING_HEADER_OTHER) or category
 					local keys = KeysText(k1, k2)
+					local what = holds[command]
 					out[#out + 1] = {
 						key = command, name = name, icon = ICON,
-						detail = (keys or L["not bound"]) .. (category and (ns.DETAIL_SEP .. category) or ""),
-						text = "keybind binding hotkey " .. (keys or "unbound") .. " " .. (category or ""),
-						rowText = name, category = category,
+						detail = ns.Detail(keys or L["not bound"], category, what),
+						text = "keybind binding hotkey " .. (keys or "unbound") .. " " .. (category or "") .. " " .. ns.Lower(what or ""),
+						rowText = name, category = category, rawKeys = { Str(k1), Str(k2) }, unbound = not keys,
 						-- (always pressed while the section is unfolded by a click; the route off and the page open: pointed at only)
 						secure = OPEN_SPEC, isOpen = IsOpen, after = PointAtRow, activate = OpenDirect,
 					}
 				end
 			end
 		end
+		-- the keys nothing is bound to (is:free): Enter starts Quick Keybind Mode
+		local free = L["free"]
+		for _, mod in ipairs(K.MODS) do
+			for _, k in ipairs(K.KEYS) do
+				local key = mod .. k
+				if K.Free(key) then
+					local shown = KeysText(key) or key
+					out[#out + 1] = {
+						key = "free:" .. key, name = shown, icon = ICON, free = true, rawKeys = { key },
+						detail = free,
+						text = "keybind binding hotkey key keys free unbound unused " .. ns.Lower(shown),
+						tip = FreeTip(), rowText = QuickText(),
+						secure = QUICK_SPEC, isOpen = NeverOpen, after = QuickStarted, activate = QuickInCombat,
+					}
+				end
+			end
+		end
 		return out
 	end,
+	-- (a plain search: the actions only; the free keys when asked for, is:free or @keybind)
+	plain = function(_, list)
+		if K.plainOf ~= list then
+			local keep = {}
+			for _, e in ipairs(list) do if not e.free then keep[#keep + 1] = e end end
+			K.plain, K.plainOf = keep, list
+		end
+		return K.plain
+	end,
 })
+
+----------------------------------------------------------------------
+-- "free keys", "what's on f", "spells on my bars without a key"
+----------------------------------------------------------------------
+
+local KEY_WORD = { key = true, keys = true, keybind = true, keybinds = true, keybinding = true, keybindings = true,
+	bind = true, binds = true, binding = true, bindings = true, hotkey = true, hotkeys = true }
+local FREE_WORD = { free = true, unbound = true, unused = true, available = true, spare = true, open = true, empty = true }
+local MOD_WORD = { ctrl = "CTRL", control = "CTRL", shift = "SHIFT", alt = "ALT" }
+local ASK = { what = true, whats = true, which = true, are = true, is = true, my = true, i = true, can = true, ["do"] = true,
+	show = true, list = true, me = true, the = true, any = true, still = true, left = true, to = true, ["for"] = true,
+	use = true, there = true, have = true, a = true, all = true, with = true, ["on"] = true, keyboard = true }
+local SPELL_WORD = { spell = true, spells = true, ability = true, abilities = true }
+local BAR_WORD = { bar = true, bars = true, action = true, actionbar = true, actionbars = true, button = true, buttons = true }
+
+--- A key as typed ("f", "2", "f5", ";"), upper case as the game names it; nil when it isn't one.
+local function BaseKey(w)
+	if not w then return nil end
+	if w:match("^%a$") or w:match("^%d$") then return w:upper() end
+	local f = w:match("^f(%d%d?)$")
+	if f and tonumber(f) >= 1 and tonumber(f) <= 12 then return "F" .. f end
+	return nil
+end
+
+--- The question: { free = mods } ("free ctrl keys"), { on = "CTRL-F" } ("what's on ctrl-f"), { nokey = words }
+--- ("spells on my bars without a key"); nil when the line isn't about keys.
+function K.Question(text, raw)
+	local t = ns.QuestionText(text, { without = true, no = true })
+	if not t then return nil end
+	local words = {}
+	for w in t:gmatch("%S+") do words[#words + 1] = w end
+	local has = {}
+	for _, w in ipairs(words) do has[w] = true end
+	-- spells with no key
+	local spell, keyWord, noWord = false, false, false
+	for _, w in ipairs(words) do
+		if SPELL_WORD[w] then spell = true end
+		if KEY_WORD[w] then keyWord = true end
+		if w == "without" or w == "no" or w == "unbound" or w == "unkeyed" or w == "keyless" or w == "nokey" then noWord = true end
+	end
+	if spell and noWord and (keyWord or has.unbound or has.unkeyed or has.keyless or has.nokey) then
+		local rest = {}
+		for _, w in ipairs(words) do
+			if not (SPELL_WORD[w] or KEY_WORD[w] or BAR_WORD[w] or ASK[w] or w == "without" or w == "no" or w == "unbound"
+				or w == "unkeyed" or w == "keyless" or w == "nokey" or w == "that" or w == "dont" or w == "arent") then
+				rest[#rest + 1] = w
+			end
+		end
+		return { nokey = rest }
+	end
+	if has.no or has.without then return nil end
+	-- free keys
+	local free = false
+	for _, w in ipairs(words) do if FREE_WORD[w] then free = true end end
+	if free and keyWord then
+		local mods = {}
+		for _, w in ipairs(words) do
+			if MOD_WORD[w] then mods[#mods + 1] = MOD_WORD[w]
+			elseif not (FREE_WORD[w] or KEY_WORD[w] or ASK[w] or w == "i" or w == "could") then return nil end
+		end
+		return { free = mods }
+	end
+	-- what a key does: "whats on f", "what is on ctrl f", "whats bound to shift 2", "what does alt q do", "what is f bound to"
+	if not (has.what or has.whats) then return nil end
+	if not (has["on"] or has.bound or (has.does and has["do"])) then return nil end
+	local mods, base, other = {}, nil, false
+	for i, w in ipairs(words) do
+		-- ("a" and "i" are keys only where a key goes: last, or after "on", "to" or a modifier)
+		local little = w == "a" or w == "i"
+		local prev = words[i - 1]
+		if MOD_WORD[w] then mods[#mods + 1] = MOD_WORD[w]
+		elseif not base and BaseKey(w) and (not little or i == #words or prev == "on" or prev == "to" or MOD_WORD[prev]) then base = BaseKey(w)
+		elseif not (w == "what" or w == "whats" or w == "is" or w == "on" or w == "does" or w == "do" or w == "bound"
+			or w == "to" or w == "my" or w == "key" or w == "the" or w == "button") then other = true end
+	end
+	if not base or other then return nil end
+	table.sort(mods)
+	local key = ""
+	for _, m in ipairs({ "CTRL", "SHIFT", "ALT" }) do
+		for _, x in ipairs(mods) do if x == m then key = key .. m .. "-" break end end
+	end
+	return { on = key .. base }
+end
+
+--- The question as Advanced syntax: its answer and its Alt+` (a search question).
+function K.Line(q)
+	q = q or {}
+	if q.nokey then
+		local parts = { "@spell", "is:nokey" }
+		for _, w in ipairs(q.nokey) do parts[#parts + 1] = w end
+		parts[#parts + 1] = "sort:list"
+		return table.concat(parts, " ") .. " "
+	end
+	if q.on then return "@keybind bind:" .. q.on:lower() .. " " end
+	local parts = { "@keybind", "is:free" }
+	for _, m in ipairs(q.free or {}) do parts[#parts + 1] = m:lower() end
+	parts[#parts + 1] = "sort:list"
+	return table.concat(parts, " ") .. " "
+end
+K.ToAdvanced = K.Line
+
+--- A key as the game writes it ("Ctrl-F").
+function K.KeyText(key) return KeysText(key) or key end
+
+function K.Footer(q, rows)
+	q = q or {}
+	if q.nokey then return L["Spells on your bars that no key presses"] end
+	if q.on then return L["What %s does"]:format(K.KeyText(q.on)) end
+	return L["Keys nothing is bound to: Enter starts Quick Keybind Mode"]
+end
+
+function K.None(q)
+	q = q or {}
+	if q.nokey then return { ns.NoteRow(L["Every spell on your bars has a key"]) } end
+	if q.on then return { ns.NoteRow(L["Nothing is bound to %s"]:format(K.KeyText(q.on))) } end
+	return { ns.NoteRow(L["Every key like that is bound"]) }
+end

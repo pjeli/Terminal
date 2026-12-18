@@ -452,6 +452,22 @@ IS.ready = Ready
 IS.passive = function(e) return e.kind == "spells" and e.passive == true end
 -- spells you can cast that aren't on any bar or key (Spells.lua)
 IS.unplaced = function(e) return e.kind == "spells" and ns.Spells ~= nil and ns.Spells.Unplaced(e) end
+-- the keybinding helper (Providers/Keybinds.lua, 1.13.4): spells on your bars no key presses; the keys nothing is bound
+-- to; actions with no key; bind:ctrl-f, what a key does (bind:f: with any modifier)
+IS.nokey = function(e) return e.kind == "spells" and ns.Keybinds ~= nil and ns.Keybinds.NoKey(e) end
+IS.free = function(e) return e.kind == "keybinds" and e.free == true end
+IS.unbound = function(e) return e.kind == "keybinds" and e.unbound == true end
+KEYS.bind = function(v)
+	local K = ns.Keybinds
+	if not (K and v and v ~= "") then return nil end
+	return function(e)
+		if e.kind ~= "keybinds" then return false end
+		for _, k in ipairs(e.rawKeys or {}) do
+			if K.KeyIs(k, v) then return true end
+		end
+		return false
+	end
+end
 IS.capped = Capped
 IS.craftable = Craftable
 -- (a quest: the log's colour for your level, Quests.lua's `diffName`; is:red is a quest's only: 0.63.3)
@@ -725,7 +741,7 @@ F.VALUES = {
 		"cod", "expiring", "unread", "returned", "auction", "money", "sent", "incoming", "dead", "tank", "healer", "dps", "far", "inrange", "unbuffed",
 		"shareable", "together", "raid", "dungeon", "key", "class", "broken", "damaged", "holiday", "invite", "today", "guild",
 		"sold", "listed", "mine", "death", "taken", "dealt", "ability", "reward", "canbuy", "tameable", "elite", "rare", "rareelite", "boss",
-		"daily", "repeatable", "openable", "carried", "fillable", "unneeded", "needed", "bis" },
+		"daily", "repeatable", "openable", "carried", "fillable", "unneeded", "needed", "bis", "nokey", "free", "unbound" },
 	-- (and the consumables Group.lua's missing: takes: 0.49.2, review)
 	missing = { "fortitude", "intellect", "wild", "spirit", "shadow", "blessing", "consumables", "food", "elixir" },
 	when = { "today", "tomorrow", "week", "weekend", "nextweek", "month", "nextmonth" },
@@ -783,7 +799,7 @@ F.APPLIES = {
 		daily = { "questie", "quests" }, repeatable = { "questie", "quests" },
 		foryou = { "questie", "quests" }, cantake = { "questie", "quests" }, itemstart = { "questie" }, started = { "achievements", "quests" },
 		grey = { "recipes", "professions", "quests", "lockbox" }, leftbehind = { "quests" }, drop = { "quests" },
-		passive = { "spells" }, unplaced = { "spells" }, known = { "spells", "classspells" }, ability = { "spells" }, tameable = { "npc" }, tamable = { "npc" }, reward = { "reputation" }, rewards = { "reputation" },
+		passive = { "spells" }, unplaced = { "spells" }, nokey = { "spells" }, free = { "keybinds" }, unbound = { "keybinds" }, known = { "spells", "classspells" }, ability = { "spells" }, tameable = { "npc" }, tamable = { "npc" }, reward = { "reputation" }, rewards = { "reputation" },
 		canbuy = { "reputation" }, buyable = { "reputation" }, capped = { "currency" },
 		vendor = NPC, trainer = NPC, classtrainer = NPC, proftrainer = NPC, innkeeper = NPC, banker = NPC, repair = NPC,
 		auctioneer = NPC, questgiver = NPC, stablemaster = NPC, spirithealer = NPC, battlemaster = NPC, weaponmaster = NPC,
@@ -929,6 +945,7 @@ F.HELP = {
 	{ "is:openable", L["lockboxes (@lockbox): openable (your Lockpicking opens it now), carried (you carry one); skillup, orange yellow green grey red: their colour at your skill; sort:need: the least skill first"] },
 	{ "is:todo", L["quests: done todo complete (ready = complete) grey leftbehind drop; achievements: done todo; items: usable equippable quest soulbound boe enchanted unenchanted; recipes: craftable skillup (orange or yellow) orange yellow green grey; mounts, pets, toys: favorite; items, loot: favorite (starred in DungeonJournal)"] },
 	{ "is:ready", L["spells: ready (off cooldown) passive unplaced (not on any bar or key); currencies: capped; NPCs: vendor trainer classtrainer proftrainer flightmaster innkeeper banker repair..."] },
+	{ "is:free", L["@keybind: free (the keys nothing is bound to: Enter starts Quick Keybind Mode), unbound (actions with no key); bind:ctrl-f: what that key does (bind:f: with any modifier); @spell is:nokey: spells on your bars that no key presses"] },
 	{ "is:known", L["@spell: only your spellbook (without it, the spells you don't know yet are listed too, any class's)"] },
 	{ "is:unknown", L["@recipe: the recipes of your professions you don't know yet, with how each is learned (is:learnable: those your skill allows now)"] },
 	{ "is:unlearned", L["@flight: flight paths you haven't learned (learned: those you have; one no flight master's map has shown yet counts as unlearned)"] },

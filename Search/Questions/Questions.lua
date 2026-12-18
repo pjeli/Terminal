@@ -92,6 +92,9 @@ Scan.ANSWERS = {
 	-- "how many times have i died", "how much gold have i looted", "my statistics": @statistic, the Statistics tab's
 	-- counts (Providers/Statistics.lua, 1.13.3)
 	Asks("Statistics", { examples = { "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics" } }),
+	-- "free keys", "what's on f", "spells on my bars without a key": the keybinding helper (Providers/Keybinds.lua, 1.13.4)
+	-- (over the how-to help: "what does ctrl 2 do" names a game key; Terminal's own, "what does shift enter do", isn't one)
+	Asks("Keybinds", { over = { "HowTo" }, examples = { "free keys", "free ctrl keys", "whats on f", "what does ctrl 2 do", "spells on my bars without a key", "spells with no keybind" } }),
 	-- "lockboxes i can open", "lockpicking skill ups", "my lockboxes": @lockbox (Providers/Lockboxes.lua, 1.10.1)
 	Asks("Lockboxes", { examples = { "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking" } }),
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)

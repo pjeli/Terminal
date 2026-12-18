@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.13.4 (in testing)
+
+**A keybinding helper** (the player's pick: "free keys", "spells on my bars without a key", "what's on F")
+- The keys nothing is bound to are `@keybind` rows of their own (`is:free`): letters, digits, F1-F12 and the
+  punctuation keys, alone and with Shift, Ctrl or Alt, as the game says (`GetBindingAction`). Enter starts Quick
+  Keybind Mode. Plain searches leave them out. "free keys", "free ctrl keys", "which keys are free".
+- What a key does: `bind:ctrl-f` (exactly), `bind:f` (with any modifier, and which of them are still free). "what's on
+  f", "what does shift 2 do", "what is bound to alt f5".
+- An action button's binding row says what the button holds now (a spell, an item, a macro's name), read off
+  Blizzard's own buttons (their slot and binding), so "`@keybind` fireball" finds the key Fireball is on.
+  `is:unbound`: actions with no key.
+- `@spell is:nokey`: spells on your bars (bars switched on) that no key presses, a macro counting for every spell it
+  casts; a spell bound itself has a key. "spells on my bars without a key", "spells with no keybind".
+- No new files: a /reload is enough.
+
 ## 1.13.3 (in testing)
 
 **Your statistics** (`@statistic`, also `@stat`; the player's pick from the December addon survey: nothing in

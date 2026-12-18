@@ -336,7 +336,10 @@ E.VERBS = {
 	end,
 	skills = { L["show"], L["show in chat"] },
 	currency = { L["show"] }, panels = { L["open"] },
-	gameoptions = { L["show in options"] }, keybinds = { L["show in keybindings"], L["quick keybind mode"] },
+	gameoptions = { L["show in options"] }, keybinds = function(e) -- (a free key: Enter starts Quick Keybind Mode, Keybinds.lua)
+		if e.free then return L["quick keybind mode"] end
+		return L["show in keybindings"], L["quick keybind mode"]
+	end,
 	terminal = TerminalVerbs,
 }
 
