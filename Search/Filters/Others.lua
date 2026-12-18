@@ -714,9 +714,6 @@ function F.RowTime(e)
 	if type(at) == "number" then return at end
 	local k = e.kind
 	if k == "buyback" then return type(e.t) == "number" and e.t or nil end
-	-- (a statistic: when it moved since login, later than any start, so since:login keeps it and older: never does;
-	-- Statistics.lua)
-	if k == "statistics" then local d = e.change return type(d) == "number" and d > 0 and math.huge or nil end
 	if k == "lootlog" then local d = rawget(e, "entry") return type(d) == "table" and type(d.t) == "number" and d.t or nil end
 	if k == "mail" then
 		local m = rawget(e, "mail")
@@ -735,10 +732,15 @@ function F.RowTime(e)
 	return nil
 end
 -- (when it starts: worked out once, as the search is made)
+-- (a statistic: since:login (session) keeps those that moved since; no other time, its moves aren't dated;
+-- Statistics.lua, review 1.13.10)
+local function StatMoved(e) local d = e.change return type(d) == "number" and d > 0 end
 KEYS.since = function(v)
 	local from = F.TimeStart(v)
 	if from == nil then return nil end
+	local login = v == "login" or v == "session"
 	return function(e)
+		if e.kind == "statistics" then return login and StatMoved(e) end
 		local t = F.RowTime(e)
 		return t ~= nil and t >= from
 	end
@@ -747,6 +749,7 @@ KEYS.older = function(v)
 	local from = F.TimeStart(v)
 	if from == nil then return nil end
 	return function(e)
+		if e.kind == "statistics" then return false end
 		local t = F.RowTime(e)
 		return t ~= nil and t < from
 	end
@@ -874,7 +877,8 @@ F.APPLIES = {
 	repreward = { ["*"] = { "questie", "quests" } }, -- (Rewards.lua)
 	skill = { ["*"] = { "questie", "quests" } }, -- (Rewards.lua)
 	prof = { ["*"] = { "recipes", "missing" } }, profession = { ["*"] = { "recipes", "missing" } },
-	since = { ["*"] = { "lootlog", "mail", "auctions", "history", "combatlog", "buyback" } },
+	since = { ["*"] = { "lootlog", "mail", "auctions", "history", "combatlog", "buyback" },
+		login = { "lootlog", "mail", "auctions", "history", "combatlog", "buyback", "statistics" } },
 	older = { ["*"] = { "lootlog", "mail", "auctions", "history", "combatlog", "buyback" } },
 	before = { ["*"] = { "lootlog", "mail", "auctions", "history", "combatlog", "buyback" } },
 	value = { ["*"] = MADE }, worth = { ["*"] = MADE }, slots = { ["*"] = { "items", "loot", "stored", "bank", "shared", "questie", "quests" } },

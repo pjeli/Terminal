@@ -271,7 +271,7 @@ Scan.ANSWERS = {
 		custom = "your mail with the auction house's news and every mailbox" }),
 	-- "how many linen do i have", "do i have linen cloth": how many in all and where (Suggest.lua. Was after the
 	-- collections' and the mail's: "how many mounts do i have", "do i have mail" are theirs)
-	Asks("HaveQ", { examples = { "how many linen do i have", "do i have linen cloth" },
+	Asks("HaveQ", { over = { "Statistics" }, examples = { "how many linen do i have", "do i have linen cloth" },
 		custom = "one row per item counting your bags, bank and alts together" }),
 	-- "who is dead", "who needs fortitude", "who is out of range", "group healers": Group.lua
 	Asks("Group", { examples = { "who is dead", "who is offline" } }),

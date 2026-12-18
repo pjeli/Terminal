@@ -27,6 +27,7 @@ ns.Statistics = ST
 
 local where = {} -- statistic id -> { category, index, category's name, its parent's } (GetStatistic's two-argument form, the tab's)
 local values = {} -- statistic id -> its value as the game writes it (false: none yet), until a count moves
+local numbers = {} -- statistic id -> ST.Number's answer, forgotten with the values (review 1.13.10: per row, per filter)
 
 --- A value as plain text: the game writes money with coin icons ("12 |T...GoldIcon...|t"), letters instead; other
 --- icons and colours dropped.
@@ -45,7 +46,10 @@ function ST.Value(id)
 	local at = where[id]
 	local q, skip, got
 	if at then q, skip, got = Safe(_G.GetStatistic, at[1], at[2]) end
-	if not at or (got ~= nil and got ~= id) then q = Safe(_G.GetStatistic, id) end -- (moved in the list: by its id)
+	-- (moved in the list: by its id; the other statistic's skip not kept, review 1.13.10)
+	if not at or (got ~= nil and got ~= id) then skip = nil q = Safe(_G.GetStatistic, id) end
+	-- (a number as the value, as Forever's own tab takes it with tonumber: kept as text)
+	if type(q) == "number" and not ns.Secret(q) then q = tostring(q) end
 	q = (not skip) and Str(q) or nil
 	if q and (q == "--" or tonumber(q) == 0) then q = nil end
 	values[id] = q or false
@@ -54,13 +58,24 @@ end
 
 --- The number a value starts with (money in copper), for sorting and is:counted; 0 when none yet.
 function ST.Number(id)
-	local q = ST.Value(id)
+	local kept = numbers[id]
+	if kept then return kept end
+	local n = ST.Parse(ST.Value(id))
+	numbers[id] = n
+	return n
+end
+
+--- A value's number: money in copper ("12g 34s 5c"), a count ("1,234" or "1.234": thousands marked either way), a
+--- fraction ("1.5"); 0 when none.
+function ST.Parse(q)
 	if not q then return 0 end
 	local plain = ST.Plain(q) or ""
+	-- (thousands marks: groups of three after the first, either mark; "1.5" is a fraction)
+	plain = plain:gsub("(%d)[,%.](%d%d%d)%f[%D]", "%1%2"):gsub("(%d)[,%.](%d%d%d)%f[%D]", "%1%2")
 	local g, s, c = plain:match("^(%d+)g"), plain:match("(%d+)s"), plain:match("(%d+)c")
 	-- (the value is text: tonumber, never ns.Num, which takes numbers only)
 	if g or s or c then return (tonumber(g) or 0) * 10000 + (tonumber(s) or 0) * 100 + (tonumber(c) or 0) end
-	return tonumber((plain:gsub(",", ""):match("^%-?%d+%.?%d*"))) or 0
+	return tonumber(plain:match("^%-?%d+%.?%d*")) or 0
 end
 
 ----------------------------------------------------------------------
@@ -68,11 +83,20 @@ end
 ----------------------------------------------------------------------
 
 ST.START_DELAY = 5 -- (s after login before the numbers are taken: the game sends them a moment after)
-local waitingStart = false -- (taken when nothing was counted yet: tried again on the next CRITERIA_UPDATE)
+ST.RETRY = 2 -- (s: while nothing is counted yet, one more try this long after a count moves, not one a kill)
+local waitingStart = false -- (taken when nothing was counted yet: tried again after the next CRITERIA_UPDATE)
+local retrying = false
 
 --- This character's numbers at login: { at = time, v = { [id] = number } }, or nil when not taken yet.
+-- (your GUID, read once it's known: every row's detail asks, review 1.13.10)
+local myGuid
+local function Guid()
+	myGuid = myGuid or ns.PlayerGUID()
+	return myGuid
+end
+function ST.ForgetGuid() myGuid = nil end -- (tests: another character)
 function ST.Start()
-	local guid = ns.PlayerGUID()
+	local guid = Guid()
 	local all = guid and ns.DbTable("statsAtLogin")
 	local s = all and all[guid]
 	return type(s) == "table" and type(s.v) == "table" and s or nil
@@ -81,15 +105,15 @@ end
 --- Takes every statistic's number now, as this session's start. Waits (false) while the game has counted nothing yet.
 function ST.TakeStart()
 	local p = ns.providers.statistics
-	local guid = ns.PlayerGUID()
+	local guid = Guid()
 	if not (p and guid) then return false end
-	values = {}
+	values, numbers = {}, {}
 	local v, any = {}, false
 	for _, e in ipairs(ns:GetEntries(p)) do
 		local id = rawget(e, "key")
 		local n = ST.Number(id)
-		v[id] = n
-		if n ~= 0 then any = true end
+		-- (only the counted ones kept: one not here is 0, ST.Change)
+		if n ~= 0 then v[id] = n any = true end
 	end
 	if not any then waitingStart = true return false end
 	waitingStart = false
@@ -121,14 +145,26 @@ end
 local watch = CreateFrame("Frame")
 pcall(watch.RegisterEvent, watch, "CRITERIA_UPDATE")
 pcall(watch.RegisterEvent, watch, "PLAYER_ENTERING_WORLD")
+--- A login: the last session's start forgotten at once (review 1.13.10: until the new one was taken, rows counted
+--- from it, and a /reload in those seconds kept it all session).
+function ST.ForgetStart()
+	local guid = Guid()
+	local all = guid and ns.DbTable("statsAtLogin")
+	if all then all[guid] = nil end
+end
+
 watch:SetScript("OnEvent", function(_, event, isLogin)
 	if event == "PLAYER_ENTERING_WORLD" then
 		-- (a login starts a new session; a /reload keeps the one it was in, unless none was taken yet)
-		if isLogin == true or not ST.Start() then C_Timer.After(ST.START_DELAY, function() ST.TakeStart() end) end
+		if isLogin == true then ST.ForgetStart() end
+		if not ST.Start() then C_Timer.After(ST.START_DELAY, function() ST.TakeStart() end) end
 		return
 	end
-	if next(values) then values = {} end
-	if waitingStart then ST.TakeStart() end
+	if next(values) then values, numbers = {}, {} end
+	if waitingStart and not retrying then
+		retrying = true
+		C_Timer.After(ST.RETRY, function() retrying = false if waitingStart then ST.TakeStart() end end)
+	end
 end)
 ST.watch = watch -- (tests)
 
@@ -153,6 +189,14 @@ local function TabShown()
 	local f = _G[TAB]
 	return f ~= nil and f.IsVisible ~= nil and f:IsVisible() == true
 end
+--- Enter's "already open": the character window on any tab (review 1.13.10: the character key on its Character tab
+--- closed it; no key opens the Statistics tab, it's pointed at instead).
+local function WindowShown()
+	if TabShown() then return true end
+	local cf = _G.CharacterFrame
+	return cf ~= nil and cf.IsVisible ~= nil and cf:IsVisible() == true
+end
+ST.WindowShown = WindowShown
 
 -- the game's press: the character key's binding (its micro button), the tab's /click where the tab is a button
 local function TabClick() return ns.Secure.CharTabMacro(TAB, { Str(_G.STATISTICS) or "Statistics", "Statistics" }) end
@@ -160,8 +204,17 @@ ST.SECURE = { binding = "TOGGLECHARACTER0", buttons = { "CharacterMicroButton" }
 
 --- After the press: the statistic's row when the tab shows, else the tab to open (pointed at).
 function ST.PointAt(e)
+	if TabShown() then
+		-- (a statistic further down the tab: its list scrolled to it once, by its id; review 1.13.10)
+		ns.PointAtRow({
+			frame = function() local f = _G[TAB] return f and f:IsVisible() and f or nil end,
+			find = function(f) return ns.FindByText(f, e.name) end,
+			scroll = function(f) return ns.ScrollBoxTo(rawget(f, "ScrollBox"), function(d) return d.statID == e.key end) end,
+			fail = function() ns:Trace("statistics: no row for " .. tostring(e.name) .. " (its category folded?)") end,
+		})
+		return
+	end
 	ns.Highlight:Find(function()
-		if TabShown() then return ns.FindByText(_G[TAB], e.name) end
 		local cf = _G.CharacterFrame
 		if not (cf and cf.IsVisible and cf:IsVisible()) then return nil end
 		local t = ST.Tab()
@@ -177,6 +230,7 @@ end
 --- "Total deaths: 42", for the chat box.
 function ST.ChatText(e)
 	local v = ST.Value(e.key)
+	if v and ST.IsMoney(e.key) then return tostring(e.name) .. ": " .. ns.Money(ST.Number(e.key), true) end
 	return tostring(e.name) .. ": " .. (v and ST.Plain(v) or "0")
 end
 local CHATBOX, ToChatBox = ns.ChatBoxPair(ST.ChatText)
@@ -230,7 +284,7 @@ end
 function ST.Collect()
 	local out = {}
 	if not (_G.GetStatisticsCategoryList and _G.GetCategoryNumAchievements and _G.GetStatistic) then return out end
-	where, values = {}, {}
+	where, values, numbers = {}, {}, {}
 	for _, c in ipairs(ST.Categories()) do
 		for i = 1, Num(Safe(_G.GetCategoryNumAchievements, c.id)) or 0 do
 			local _, skip, id = Safe(_G.GetStatistic, c.id, i)
@@ -263,7 +317,7 @@ ns:RegisterProvider("statistics", {
 
 statMeta = ns:CompactMeta(ns.providers.statistics, {
 	icon = ICON,
-	secure = ST.SECURE, isOpen = TabShown, after = ST.PointAt, activate = OpenYourself,
+	secure = ST.SECURE, isOpen = WindowShown, after = ST.PointAt, activate = OpenYourself,
 	secondary = ToChatBox, secondarySecure = CHATBOX, secondaryIsOpen = ns.ChatBoxNeverOpen,
 	noPlace = true,
 }, { detail = Detail, color = Color, tip = Tip, count = function(t) return ST.Number(rawget(t, "key")) end,
@@ -308,9 +362,14 @@ function ST.Stem(w)
 end
 
 --- Does a statistic's name say every one of `stems` (a name's word starting with it)?
+local stemmed = setmetatable({}, { __mode = "k" }) -- (a row's name's stems, made once: every keystroke asks)
 local function NameSays(e, stems)
-	local words = {}
-	for w in ns.QuestionName(tostring(e.name)):gmatch("%S+") do words[#words + 1] = ST.Stem(w) end
+	local words = stemmed[e]
+	if not words then
+		words = {}
+		for w in ns.QuestionName(tostring(e.name)):gmatch("%S+") do words[#words + 1] = ST.Stem(w) end
+		stemmed[e] = words
+	end
 	for _, s in ipairs(stems) do
 		local found = false
 		for _, w in ipairs(words) do
@@ -342,16 +401,21 @@ function ST.Question(text)
 	if session and not others and (statSaid or (done and (words[1] == "what" or words[1] == "whats"))) then
 		return { session = true, words = {} }
 	end
-	local said, howMany = false, false
+	local said, howMany, own, today = false, false, false, false
 	for i, w in ipairs(words) do
 		if w == "statistic" or w == "statistics" then said = true end
 		if STAT_WORD[w] and (words[i - 1] == "my" or words[i + 1] == "statistics") then said = true end
 		if w == "how" and (words[i + 1] == "many" or words[i + 1] == "much") then howMany = true end
+		-- (what you have now, "how much gold do i have", "how many quests have i got": not a statistic, the items' and
+		-- gold's questions; review 1.13.10)
+		if (w == "have" or w == "own" or w == "carry") and (words[i - 2] == "do" or words[i - 1] == "do") then own = true end
+		if w == "got" and words[i - 2] == "have" then own = true end
+		if SESSION[w] then today = true end
 	end
-	if not (said or howMany) then return nil end
+	if not (said or howMany) or (own and not said) then return nil end
 	local stems = {}
 	for _, w in ipairs(words) do
-		if not ASK[w] then
+		if not (ASK[w] or SESSION[w] or (today and (w == "this" or w == "since"))) then
 			local s = ST.Stem(w)
 			if s then stems[#stems + 1] = s end
 		end
@@ -365,14 +429,16 @@ function ST.Question(text)
 		end
 		if not any and not said then return nil end
 	end
-	return { words = stems }
+	-- ("how many times have i died today": what moved since login, by those words)
+	return { words = stems, session = today or nil }
 end
 
 --- The question as Advanced syntax: its answer and its Alt+` (a search question).
 function ST.Line(q)
-	if q and q.session then return "@statistic is:changed sort:change " end
 	local parts = { "@statistic" }
+	if q and q.session then parts[#parts + 1] = "is:changed" end
 	for _, w in ipairs(q and q.words or {}) do parts[#parts + 1] = w end
+	if q and q.session then parts[#parts + 1] = "sort:change" end
 	return table.concat(parts, " ") .. " "
 end
 ST.ToAdvanced = ST.Line

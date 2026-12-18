@@ -20,6 +20,7 @@ local was = { list = rawget(_G, "GetStatisticsCategoryList"), info = _G.GetCateg
 	guid = rawget(_G, "UnitGUID") }
 ns.db.statsAtLogin = nil
 _G.UnitGUID = function() return "Player-1-0000STAT" end
+ST.ForgetGuid()
 _G.GetStatisticsCategoryList = function() return { 130, 122 } end
 _G.GetCategoryInfo = function(c) local x = CATS[c] if x then return x[1], x[2] end end
 _G.GetCategoryNumAchievements = function(c) return LISTED[c] and #LISTED[c] or 0 end
@@ -71,9 +72,27 @@ local ok, err = pcall(function()
 		T.Fire("CRITERIA_UPDATE")
 	end
 
+	do -- (review 1.13.10) values: thousands marks either way, a number returned, a fraction
+		check(ST.Parse("1,234") == 1234 and ST.Parse("1.234") == 1234 and ST.Parse("1.5") == 1.5 and ST.Parse("12,345,678") == 12345678
+			and ST.Parse("1,234 |TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t 5 |TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t") == 12340500,
+			"numbers: " .. ST.Parse("1,234") .. " " .. ST.Parse("1.5"))
+		VALUES[112] = 7
+		local r = Rows()
+		check(r[112].detail == ns.Detail("7", "Deaths"), "a number returned: its value: " .. tostring(r[112].detail))
+		VALUES[112] = "3"
+		r = Rows()
+		-- Enter's "open": the character window on any tab (the character key on its first tab closed it)
+		local cf = rawget(_G, "CharacterFrame")
+		_G.CharacterFrame = { IsVisible = function() return true end }
+		check(r[60].isOpen(r[60]) == true, "the character window open: not pressed again")
+		_G.CharacterFrame = { IsVisible = function() return false end }
+		check(r[60].isOpen(r[60]) == false, "closed: pressed")
+		_G.CharacterFrame = cf
+	end
+
 	do -- Shift+Enter: "Total deaths: 42" in the chat box; Enter: the character key, the tab pointed at
 		local r = Rows()
-		check(ST.ChatText(r[60]) == "Total deaths: 42" and ST.ChatText(r[328]) == "Gold looted: 12g 34s 5c",
+		check(ST.ChatText(r[60]) == "Total deaths: 42" and ST.ChatText(r[328]) == "Gold looted: " .. ns.Money(123405, true),
 			"the chat box's text: " .. ST.ChatText(r[328]))
 		local spec = r[60].secondarySecure
 		local m = spec and spec.macro(r[60])
@@ -119,8 +138,10 @@ local ok, err = pcall(function()
 		check(ST.Start() == nil, "nothing counted yet: not taken")
 		VALUES[60], VALUES[112], VALUES[328] = saved[1], saved[2], saved[3]
 		T.Fire("CRITERIA_UPDATE")
+		T.Fire("CRITERIA_UPDATE") -- (one try for several counts: review 1.13.10)
+		T.FlushAll()
 		local s = ST.Start()
-		check(s and s.v[60] == 42 and s.v[328] == 123405 and s.v[107] == 0, "taken once the game counts: " .. tostring(s and s.v[60]))
+		check(s and s.v[60] == 42 and s.v[328] == 123405 and s.v[107] == nil, "taken once the game counts (no zeros kept): " .. tostring(s and s.v[60]))
 		VALUES[60] = "45"
 		VALUES[328] = GOLD:gsub("^12", "13")
 		T.Fire("CRITERIA_UPDATE")
@@ -133,6 +154,7 @@ local ok, err = pcall(function()
 		check(Pass("is:changed", r[60]) and not Pass("is:changed", r[112]), "is:changed")
 		check(Pass("since:login", r[60]) and not Pass("since:login", r[112]), "since:login")
 		check(not Pass("older:login", r[60]), "older:login: not one that moved")
+		check(not Pass("since:1h", r[60]) and not Pass("since:today", r[60]), "(review 1.13.10) other times: a statistic's moves aren't dated")
 		local rows = T.UI:Search("@statistic is:changed sort:change")
 		check(#rows == 2 and rows[1].key == 328 and rows[2].key == 60, "sort:change: the most first: " .. tostring(rows[1] and rows[1].name))
 		local at = s.at
@@ -140,6 +162,8 @@ local ok, err = pcall(function()
 		T.FlushAll()
 		check(ST.Start().at == at and ST.Start().v[60] == 42, "a /reload keeps the session's start")
 		T.Fire("PLAYER_ENTERING_WORLD", true, false)
+		check(ST.Start() == nil and ST.Change(60) == nil, "(review 1.13.10) a login forgets the last session's start at once")
+		T.Fire("PLAYER_ENTERING_WORLD", false, true) -- (a /reload before the new one is taken: taken all the same)
 		T.FlushAll()
 		check(ST.Start().v[60] == 45 and ST.Change(60) == 0, "a login starts again")
 		local function Line(text) local q = ST.Question(text) return q and ST.Line(q) end
@@ -147,6 +171,11 @@ local ok, err = pcall(function()
 			and Line("what have i done today") == "@statistic is:changed sort:change " and Line("my stats since login") == "@statistic is:changed sort:change ",
 			"since login, asked: " .. tostring(Line("todays stats")))
 		check(ST.Question("what have i done") == nil and ST.Question("quests done today") == nil, "not its own: no session said; quests")
+		check(Line("how many times have i died today") == "@statistic is:changed death sort:change ", "(review 1.13.10) today: what moved: "
+			.. tostring(Line("how many times have i died today")))
+		check(ST.Question("how much gold do i have") == nil and ST.Question("how many quests have i got") == nil
+			and ST.Question("how much gold have i looted") ~= nil and Line("my statistics gold do i have") == "@statistic gold ",
+			"(review 1.13.10) what you have now isn't a statistic, unless it's said")
 		check(ST.Footer({ session = true }) == L["What moved since you logged in (%s), the most first"]:format(L["just now"]), "its footer")
 		check(ST.None({ session = true })[1].name == L["Nothing counted since you logged in"], "none moved")
 		VALUES[60], VALUES[328] = "42", GOLD
@@ -155,6 +184,7 @@ end)
 
 ns.db.statsAtLogin = was.start
 _G.UnitGUID = was.guid
+ST.ForgetGuid()
 _G.GetStatisticsCategoryList, _G.GetCategoryInfo, _G.GetCategoryNumAchievements = was.list, was.info, was.num
 _G.GetStatistic, _G.GetAchievementInfo, ns.Print = was.stat, was.ach, was.print
 ns:Changed("statistics")

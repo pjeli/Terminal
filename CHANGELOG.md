@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.13.10 (in testing)
+
+**Review fixes: statistics** (a performance, bugs, quality and consistency pass over everything since 1.13.0)
+- Enter on a statistic no longer closes the character window when it's open on its Character tab (the character key
+  toggles that page): the window open on any tab counts as open, and the Statistics tab is pointed at.
+- A statistic further down the Statistics tab is scrolled to (by its id) before it's pointed at.
+- "since login": a login forgets the last session's start at once (rows counted from it for the first seconds, and a
+  /reload then kept it all session); while nothing is counted yet it's tried again once a moment after a count
+  moves, not on every kill; only counted statistics are kept. `since:` other than login/session no longer keeps every
+  moved statistic (their moves aren't dated); Tab offers `since:login` on `@statistic`.
+- Values: thousands marks either way ("1,234", "1.234"), a number returned instead of text, the fallback by id no
+  longer reading another statistic's "skip"; money in the chat box as money.
+- Questions: "how much gold do i have", "how many quests have i got" are the gold's and items' questions again (what
+  you have now isn't a statistic unless "statistics" is said); "how many times have i died today" lists what moved
+  since login.
+- Speed: each statistic's number kept with its value, your GUID read once, the names' stems made once, not on every
+  keystroke.
+
 ## 1.13.9 (in testing)
 
 **Copy keybinds between characters** (the player's pick)

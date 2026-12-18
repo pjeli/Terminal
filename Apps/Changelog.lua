@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.13.9", when = "in testing",
+		v = "1.13.10", when = "in testing",
 		items = {
 			"Copy keybinds from another character: \"copy keybinds from <name>\" lists what differs, Enter copies one, the top row all of them; \"undo keybind copy\" puts yours back. Each character's keybinds are kept from its next login.",
 			"Broken macros: \"broken macros\", \"macros that don't work\" (@macro is:broken) list the macros that cast or use something you don't know or don't have, each row saying which line (\"line 2: Pyroblast isn't a spell you know or an item you have\").",
@@ -25,6 +25,7 @@ CL.LOG = {
 			"Your statistics, as the Statistics tab of your character window counts them (@stat): \"how many times have i died\", \"how much gold have i looted\", \"my statistics\"; each with its count, Enter points at the tab, Shift+Enter puts \"Total deaths: 42\" in the chat box.",
 			"Hide the minimap buttons after every login too: \".minimap hide always\" (or the setting \"Hide minimap buttons at login\"); \".minimap show\" turns it off. Buttons their addon can't keep hidden (ItemSwap's, GlowingBars') no longer come back at each login.",
 			"Questie's data is asked of QuestieDB the way its author asks addons to (by name, for the version Terminal is written for), ready for when QuestieDB stops sharing it the old way.",
+			"Fixed (a review of everything since 1.13.0): statistics: Enter no longer closes the character window open on its first tab, finds a statistic further down the tab, numbers with thousands marks; \"since login\" counts from this login at once; \"how much gold do i have\" is your gold again, not a statistic.",
 		},
 	},
 	{
