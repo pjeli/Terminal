@@ -573,19 +573,27 @@ end
 -- xp: and sort:xp, pays: and sort:money (1.13.5, the player's pick): a quest row's experience and money, as its
 -- tooltip says them. Kept per quest for your level (a sort over Questie's thousands asks once each), forgotten when you
 -- level, when a quest's data comes in, or your log changes.
-local xpKept, moneyKept, keptLevel = {}, {}, nil
-local function Fresh()
-	local me = _G.UnitLevel and Num(Call(_G.UnitLevel, "player"))
-	if me ~= keptLevel then xpKept, moneyKept, keptLevel = {}, {}, me end
-end
+-- (review 1.13.12: all forgotten on a level up only; one quest's when its data comes in or it joins or leaves your
+-- log. Every QUEST_LOG_UPDATE wiped them, and a sort over Questie's thousands asked each again. Questie's buff bonuses
+-- moving aren't watched: the next level up, or a /reload, reads them again.)
+local xpKept, moneyKept = {}, {}
 local forget = CreateFrame("Frame")
-for _, ev in ipairs({ "PLAYER_LEVEL_UP", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE" }) do pcall(forget.RegisterEvent, forget, ev) end
-forget:SetScript("OnEvent", function() if next(xpKept) or next(moneyKept) then xpKept, moneyKept = {}, {} end end)
+for _, ev in ipairs({ "PLAYER_LEVEL_UP", "QUEST_DATA_LOAD_RESULT", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }) do
+	pcall(forget.RegisterEvent, forget, ev)
+end
+forget:SetScript("OnEvent", function(_, event, a, b)
+	if event == "PLAYER_LEVEL_UP" then xpKept, moneyKept = {}, {} return end
+	-- (QUEST_ACCEPTED's quest is its second value on older clients, the first on newer ones)
+	for _, id in ipairs({ Num(a) or false, Num(b) or false }) do
+		if id then xpKept[id], moneyKept[id] = nil, nil end
+	end
+end)
 QT.xpForget = forget -- (tests)
 
 --- The quest a row is (a quest in your log, Questie's), or nil.
 function QT.RowQuest(e)
-	if e.kind ~= "quests" and e.kind ~= "questie" then return nil end
+	local k = e.kind -- (read once: a compact row's is a metamethod call)
+	if k ~= "quests" and k ~= "questie" then return nil end
 	local q = rawget(e, "qid") or e.qid or rawget(e, "questID") or e.questID
 	return type(q) == "number" and q or nil
 end
@@ -594,7 +602,6 @@ end
 function QT.RowXP(e)
 	local id = QT.RowQuest(e)
 	if not id then return nil end
-	Fresh()
 	local x = xpKept[id]
 	if x == nil then x = QT.Experience(id) or false; xpKept[id] = x end
 	return x or nil
@@ -604,7 +611,6 @@ end
 function QT.RowMoney(e)
 	local id = QT.RowQuest(e)
 	if not id then return nil end
-	Fresh()
 	local m = moneyKept[id]
 	if m == nil then m = QT.Money(id) or false; moneyKept[id] = m end
 	return m or nil
@@ -623,7 +629,12 @@ end
 local QX = {}
 ns.QuestXP = QX
 local XP_WORD = { xp = true, exp = true, experience = true }
-local MONEY_WORD = { money = true, gold = true, pay = true, pays = true, paying = true, coin = true, coins = true }
+-- (money: "pay" said, or money's words with a "most": "quests in gold coast quarry" is a place; review 1.13.12)
+local PAY_WORD = { pay = true, pays = true, paying = true }
+local MONEY_WORD = { money = true, gold = true, coin = true, coins = true }
+-- (a list of other things named: "zones with the best xp quests" is the zones' question)
+local NOT_QUESTS = { zone = true, zones = true, dungeon = true, dungeons = true, place = true, places = true, area = true,
+	areas = true, mob = true, mobs = true, npc = true, npcs = true, item = true, items = true }
 local MOST = { best = true, most = true, top = true, highest = true, biggest = true, ["for"] = true, worth = true,
 	give = true, gives = true, giving = true, reward = true, rewards = true }
 local QUEST = { quest = true, quests = true }
@@ -639,8 +650,9 @@ local LEVEL = { level = true, ding = true, levelup = true, lvl = true }
 function QX.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
-	local xp, money, quest, most, mine, level = false, false, false, false, false, false
-	local words = {}
+	local xp, money, quest, most, mine, level, pay = false, false, false, false, false, false, false
+	local words, list = {}, {}
+	for w in t:gmatch("%S+") do list[#list + 1] = w end
 	-- (levelling up said, "level me", "level up", "ding", "enough to level"; not a level compared, "quests above my
 	-- level", which is the levels' filter)
 	local all = " " .. t .. " "
@@ -648,21 +660,33 @@ function QX.Question(text)
 		or all:find(" enough to level ") or all:find(" level from ")) ~= nil
 	local compared = (all:find(" above ") or all:find(" below ") or all:find(" lower ") or all:find(" higher ")
 		or all:find(" under ") or all:find(" over ") or all:find(" than ") or all:find(" levels ")) ~= nil
-	for w in t:gmatch("%S+") do
-		if LEVEL[w] then level = true
+	local lvl, atLeast
+	for i, w in ipairs(list) do
+		local n = tonumber(w)
+		if NOT_QUESTS[w] then return nil
+		elseif LEVEL[w] then level = true
 		elseif XP_WORD[w] then xp = true
+		elseif PAY_WORD[w] then money, pay = true, true
 		elseif MONEY_WORD[w] then money = true
 		elseif QUEST[w] then quest = true
 		elseif MOST[w] then most = true
-		elseif w == "my" or w == "mine" then mine = true
+		-- ("my level" isn't your log: "best xp quests for my level"; review 1.13.12)
+		elseif (w == "my" or w == "mine") and not LEVEL[list[i + 1] or ""] then mine = true
+		elseif w == "my" then -- (before "level")
+		-- (a number: a level after "level", an amount before "xp": filters, not words to find)
+		elseif n and LEVEL[list[i - 1] or ""] then lvl = n
+		elseif n and XP_WORD[list[i + 1] or ""] then atLeast = n
 		elseif not LITTLE[w] then words[#words + 1] = w end
 	end
+	if money and not (pay or most) then return nil end
 	-- (your log's quests and the next level: "will my quests level me"; the footer compares, QX.Footer)
-	if quest and level and mine and up and not compared and not money then return { mine = true, words = words } end
-	if not (quest and (xp or money) and (most or money)) or (xp and money) then return nil end
+	-- (a level compared, "quests above my level": the levels' filter, whichever way it's asked; review 1.13.12)
+	if compared then return nil end
+	if quest and level and mine and up and not money then return { mine = true, words = words } end
+	if not (quest and (xp or money) and (most or money or atLeast)) or (xp and money) then return nil end
 	-- (other words: a zone or a quest's name; "best xp quests in duskwood")
 	if #words > 3 then return nil end
-	return { money = money, mine = mine or money, words = words }
+	return { money = money, mine = mine or money, words = words, lvl = lvl, atLeast = atLeast }
 end
 
 --- The question as Advanced syntax: its answer and its Alt+` (a search question).
@@ -670,8 +694,12 @@ function QX.Line(q)
 	q = q or {}
 	local parts = { q.mine and "@quest" or "@questie" }
 	if not q.mine then parts[#parts + 1] = "is:cantake" end
+	if q.lvl then parts[#parts + 1] = "lvl:" .. q.lvl end
+	if q.atLeast then parts[#parts + 1] = "xp:>=" .. q.atLeast end
 	for _, w in ipairs(q.words or {}) do parts[#parts + 1] = w end
-	parts[#parts + 1] = q.money and "sort:money" or "sort:xp"
+	-- (your log at the level cap: the money, experience being none; review 1.13.12)
+	local money = q.money or (q.mine and QT.AtCap())
+	parts[#parts + 1] = money and "sort:pays" or "sort:xp"
 	return table.concat(parts, " ") .. " "
 end
 QX.ToAdvanced = QX.Line
@@ -680,12 +708,12 @@ QX.ToAdvanced = QX.Line
 --- { ready = n, readyXP, all = n, allXP, need = xp to the next level, next = that level }.
 function QX.Sum(rows)
 	local out = { ready = 0, readyXP = 0, all = 0, allXP = 0 }
-	local done = C_QuestLog and (C_QuestLog.ReadyForTurnIn or C_QuestLog.IsComplete)
 	for _, e in ipairs(rows or {}) do
 		local x = e.kind == "quests" and QT.RowXP(e)
-		if x then
+		-- (only quests worth something; ready as the rest of this file says it, Complete: one rule; review 1.13.12)
+		if x and x > 0 then
 			out.all, out.allXP = out.all + 1, out.allXP + x
-			if done and e.questID and Call(done, e.questID) == true then out.ready, out.readyXP = out.ready + 1, out.readyXP + x end
+			if e.questID and Complete(e.questID) then out.ready, out.readyXP = out.ready + 1, out.readyXP + x end
 		end
 	end
 	local cur, max = Num(Call(_G.UnitXP, "player")), Num(Call(_G.UnitXPMax, "player"))
@@ -704,7 +732,11 @@ end
 function QX.Footer(q, rows)
 	q = q or {}
 	if q.money then return L["The money each quest in your log pays, the most first"] end
-	if QT.AtCap() then return L["You're at the level cap: quests give no experience (sort:money: the money they pay)"] end
+	-- (Simple mode's words: no Advanced syntax there; review 1.13.12)
+	if QT.AtCap() then
+		return ns.Said(L["You're at the level cap: quests give no experience (\"quests that pay the most\": the money they pay)"],
+			L["You're at the level cap: quests give no experience (sort:pays: the money they pay)"])
+	end
 	if q.mine then
 		-- (1.13.7: what they give together against the next level, ready to turn in and all of them)
 		local s = QX.Sum(rows)

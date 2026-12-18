@@ -733,7 +733,8 @@ function Scan.AnswerView(self, rows, tail)
 		for _, e in ipairs(real) do other[#other + 1] = e end
 		return other
 	elseif sort then
-		return B.Order(out, sort)
+		-- (sort:xp typed after a question: its rows say it too; review 1.13.12)
+		return B.NoteRows(B.Order(out, sort), sort)
 	end
 	return out
 end

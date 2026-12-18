@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.13.12 (in testing)
+
+**Review fixes: quests by experience and money**
+- `sort:money` is vendor value again, as "| sum money" says it (on items it sorted nothing); a quest's money is
+  `sort:pays` (and `pays:>1g`). "quests that pay the most" uses it.
+- The question: "best xp quests for my level" lists quests you can take (the "my" of "my level" made it your log);
+  "best xp quests for level 30" and "quests that give 1000 xp" become `lvl:30` and `xp:>=1000`; a level compared
+  ("... above my level"), another list ("zones with the best xp quests") or a place ("quests in gold coast quarry")
+  isn't its own. Your log at the level cap sorts by money.
+- The level-cap footer has no Advanced syntax in Simple mode. "will my quests level me" counts only quests worth
+  something, ready to turn in as the rest of the quest code says it.
+- `sort:xp` typed after a question ("quests for stormwind rep sort:xp") says each row's amount too.
+- Speed: the experience kept per quest is forgotten on a level up, or for one quest when its data comes in or it
+  joins or leaves your log (every quest log update wiped it); no level read per row; the rows' "+3,450 xp" made only
+  when drawn.
+
 ## 1.13.11 (in testing)
 
 **Review fixes: keybinding helper and copying keybinds**

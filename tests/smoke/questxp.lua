@@ -37,6 +37,9 @@ local ok, err = pcall(function()
 		check(QT.RowXP(b) == 3500, "a level up: asked again")
 		XP[40] = 3450
 		T.Fire("QUEST_LOG_UPDATE")
+		check(QT.RowXP(b) == 3500, "(review 1.13.12) the log changing doesn't forget them all")
+		T.Fire("QUEST_DATA_LOAD_RESULT", 40, true)
+		check(QT.RowXP(b) == 3450, "a quest's data coming in: that one asked again")
 		check(QT.RowXP({ kind = "npc", qid = 40 }) == nil, "only quests")
 	end
 
@@ -47,8 +50,8 @@ local ok, err = pcall(function()
 		check(Pass("pays:>1g", big), "pays:>1g: 1g 50s")
 		check(not Pass("pays:>1g", small), "pays:>1g: not 25s")
 		check(Pass("pays:<1g", small), "pays:<1g: 25s")
-		check(F.SortOf("sort:xp") == "xp" and F.SortOf("sort:money") == "pays" and F.SortOf("sort:-xp") == "-xp"
-			and F.SortOf("sort:experience") == "xp", "sort:xp, sort:money is the quest's reward")
+		check(F.SortOf("sort:xp") == "xp" and F.SortOf("sort:pays") == "pays" and F.SortOf("sort:money") == "value" and F.SortOf("sort:-xp") == "-xp"
+			and F.SortOf("sort:experience") == "xp", "sort:xp; sort:pays the quest's money (sort:money: vendor value, as the steps say it)")
 	end
 
 	do -- sorted: the most first, each row saying it
@@ -57,6 +60,9 @@ local ok, err = pcall(function()
 		table.sort(rows, function(a, b) return (a._score or 0) > (b._score or 0) end)
 		check(rows[1].qid == 40 and rows[2].qid == 41 and rows[3].questID == 33, "the most experience first: " .. tostring(rows[1].name))
 		B.NoteRows(rows, "xp")
+		check(rawget(rows[1], "detail") == nil, "(review 1.13.12) the detail made only when drawn")
+		local keyed = B.NoteRows({ { kind = "questie", key = 40, qid = 40, name = "Big One", detail = "Lv 31" } }, "xp")[1]
+		check(ns.Pipes.Id(keyed) == "questie:40|", "a chain step knows the row it shows (ChainRun's Id): " .. tostring(ns.Pipes.Id(keyed)))
 		check(rows[1].detail == ns.Detail(L["+%s xp"]:format(ns.Thousands(3450)), "Lv 31") and rows[1].qid == 40,
 			"each row says it, before its own detail (a view): " .. tostring(rows[1].detail))
 		check(rows[4].detail == "Lv 31", "none: no note")
@@ -74,14 +80,26 @@ local ok, err = pcall(function()
 		local function Line(text) local q = QX.Question(text) return q and QX.Line(q) end
 		check(Line("best xp quests") == "@questie is:cantake sort:xp " and Line("quests worth the most xp") == "@questie is:cantake sort:xp ",
 			"best xp quests: the ones you can take: " .. tostring(Line("best xp quests")))
-		check(Line("my best xp quests") == "@quest sort:xp " and Line("quests that pay the most") == "@quest sort:money "
+		check(Line("my best xp quests") == "@quest sort:xp " and Line("quests that pay the most") == "@quest sort:pays "
 			and Line("best xp quests in duskwood") == "@questie is:cantake duskwood sort:xp ", "yours; money; a place")
 		check(QX.Question("best xp zones") == nil and QX.Question("quests") == nil and QX.Question("xp quests money") == nil,
 			"not its own: zones, quests alone")
+		-- (review 1.13.12)
+		check(Line("best xp quests for my level") == "@questie is:cantake sort:xp " and Line("best xp quests for level 30") == "@questie is:cantake lvl:30 sort:xp "
+			and Line("quests that give 1000 xp") == "@questie is:cantake xp:>=1000 sort:xp ", "my level isn't my log; numbers as filters: "
+			.. tostring(Line("quests that give 1000 xp")))
+		check(QX.Question("best xp quests above my level") == nil and QX.Question("zones with the best xp quests") == nil
+			and QX.Question("quests in gold coast quarry") == nil, "a level compared, other lists, a place: not its own")
 		check(ns.Questions.Ranked("best xp quests")[1].a.id == "QuestXP", "the registry gives it the line (over the zones)")
 		check(QX.Footer({}) == L["Quests you can take now, the most experience for you first (the game's number, else QuestieDB's)"], "its footer")
 		level = 60
-		check(QX.Footer({}) == L["You're at the level cap: quests give no experience (sort:money: the money they pay)"], "at the cap: says so")
+		check(QX.Footer({}) == L["You're at the level cap: quests give no experience (sort:pays: the money they pay)"], "at the cap: says so")
+		local easy = ns.db.easyMode
+		ns.db.easyMode = true
+		check(QX.Footer({}) == L["You're at the level cap: quests give no experience (\"quests that pay the most\": the money they pay)"],
+			"(review 1.13.12) Simple mode: no Advanced syntax")
+		ns.db.easyMode = easy
+		check(QX.Line({ mine = true }) == "@quest sort:pays ", "your log at the cap: by money")
 		level = 30
 	end
 

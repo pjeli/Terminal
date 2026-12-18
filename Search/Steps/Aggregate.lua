@@ -217,7 +217,8 @@ A.ALIASES = { q = "quality", lvl = "level", itemlevel = "ilvl", ["in"] = "zone",
 	worth = "value", gold = "value", money = "value", vendor = "value", sell = "value", list = "kind", kinds = "kind",
 	sub = "subtype", subtypes = "subtype", types = "type", slots = "slot", zones = "zone", qualities = "quality",
 	owners = "owner", friend = "owner", friends = "owner", factions = "faction", standings = "standing", rep = "standing",
-	categories = "category", cat = "category", bonuses = "bonus", biome = "bonus", biomes = "bonus" }
+	categories = "category", cat = "category", bonuses = "bonus", biome = "bonus", biomes = "bonus",
+	exp = "xp", experience = "xp" }
 A.ORDER = { "value", "price", "count", "kind", "owner", "faction", "standing", "zone", "instance", "dungeon", "raid", "boss", "quality", "category", "type", "subtype", "slot", "bonus", "level", "ilvl" }
 A.OPS = { count = "count", group = "group", sum = "sum", total = "sum", avg = "avg", average = "avg", mean = "avg" }
 A.FIRST_WORDS = { first = true, top = true, head = true }

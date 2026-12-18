@@ -783,7 +783,7 @@ F.VALUES = {
 	-- (no "warband": WoW Forever has no warband bank)
 	["in"] = { "bags", "bank", "mail", "guild", "equipped" },
 	faction = { "horde", "alliance", "neutral", "friendly" },
-	sort = { "distance", "plan", "best", "name", "level", "ilvl", "quality", "value", "count", "damage", "line", "owner", "standing", "progress", "list", "grey", "cantake", "need", "xp", "money", "change" },
+	sort = { "distance", "plan", "best", "name", "level", "ilvl", "quality", "value", "count", "damage", "line", "owner", "standing", "progress", "list", "grey", "cantake", "need", "xp", "pays", "change" },
 	fish = { "mine", "75", "150", "225", "300" },
 	cast = { "instant", "channeled", "<2", ">=3" }, cost = { "0", "mana", "rage", "energy", "<100" },
 	range = { "melee", "self", "30", ">=30" }, cd = { "0", "<10", ">60" },
@@ -860,7 +860,7 @@ F.APPLIES = {
 		name = { "items", "spells", "classspells", "talents", "quests", "recipes" }, level = { "quests", "classspells", "recipes" },
 		damage = { "combatlog" }, line = { "attune" }, owner = { "shared" }, standing = { "reputation" }, progress = { "achievements", "quests" },
 		grey = { "quests" },
-		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" }, xp = { "questie", "quests" }, money = { "questie", "quests" }, change = { "statistics" },
+		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" }, xp = { "questie", "quests" }, pays = { "questie", "quests" }, change = { "statistics" },
 		-- (sort:list: the lists that keep an order of their own)
 		list = { "quests", "spells", "history", "buyback", "lootlog", "combatlog", "lockouts", "auctions", "calendar", "groupquests",
 			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox", "leyline", "crate", "bis" } },
@@ -978,7 +978,7 @@ F.HELP = {
 	{ "is:ready", L["spells: ready (off cooldown) passive unplaced (not on any bar or key); currencies: capped; NPCs: vendor trainer classtrainer proftrainer flightmaster innkeeper banker repair..."] },
 	{ "is:broken", L["@macro: broken (a /cast or /use line naming something you don't know or don't have: the row says which line)"] },
 	{ "is:changed", L["@statistic: changed (moved since you logged in; since:login says the same), each row saying how much; sort:change: the most first"] },
-	{ "xp:>2000", L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:money: the money it pays, when the game knows it"] },
+	{ "xp:>2000", L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:pays: the money it pays, when the game knows it"] },
 	{ "is:free", L["@keybind: free (the keys nothing is bound to: Enter starts Quick Keybind Mode), unbound (actions with no key); bind:ctrl-f: what that key does (bind:f: with any modifier); @spell is:nokey: spells on your bars that no key presses"] },
 	{ "is:known", L["@spell: only your spellbook (without it, the spells you don't know yet are listed too, any class's)"] },
 	{ "is:unknown", L["@recipe: the recipes of your professions you don't know yet, with how each is learned (is:learnable: those your skill allows now)"] },

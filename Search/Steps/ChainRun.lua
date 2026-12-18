@@ -19,7 +19,7 @@ local function Id(e)
 	if k == nil then
 		-- (a view, View's or NearSaid's: the row it shows and how it was found)
 		local mt = getmetatable(e)
-		local base = mt and type(mt.__index) == "table" and mt.__index or nil
+		local base = mt and type(mt.__index) == "table" and mt.__index or rawget(e, "_of") -- (a note's view: Bar.lua)
 		k = base and rawget(base, "key")
 		if k == nil then return e end
 		return tostring(base.kind) .. ":" .. tostring(k) .. "|" .. tostring(rawget(e, "pipeHow") or "")

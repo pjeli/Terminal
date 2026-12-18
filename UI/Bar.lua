@@ -506,12 +506,23 @@ B.SortSpec = SortSpec
 
 --- The rows kept after a sort whose value isn't on them otherwise (sort:xp: "+3,450 xp"): each a view with the value
 --- before its own detail (one copy, as a distance's view: Distances.lua's I.NearView). `rows` is changed in place.
+--- (review 1.13.12: one small table a row, its detail made only when it's drawn; the row it shows is `_of`, as
+--- QuestAccess.lua's views keep it, and ChainRun's Id reads it)
+local NOTE_VIEW = { __index = function(t, k)
+	local e = rawget(t, "_of")
+	if k == "detail" then
+		local ok, n = pcall(rawget(t, "_note"), e)
+		local d = (ok and n) and ns.Detail(n, e.detail) or e.detail
+		rawset(t, "detail", d)
+		return d
+	end
+	return e[k]
+end }
 function B.NoteRows(rows, id)
 	local s = SortSpec(id)
 	if not (s and s.note) then return rows end
 	for i, e in ipairs(rows) do
-		local ok, n = pcall(s.note, e)
-		if ok and n then rows[i] = setmetatable({ detail = ns.Detail(n, e.detail) }, { __index = e }) end
+		if not rawget(e, "_note") then rows[i] = setmetatable({ _of = e, _note = s.note }, NOTE_VIEW) end
 	end
 	return rows
 end
