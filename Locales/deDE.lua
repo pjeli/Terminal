@@ -3954,4 +3954,8 @@ L["your characters' keybinds (to copy between them)"] = "Tastenbelegungen deiner
 L["yours are account-wide: a copy changes them for every character using them"] = "deine gelten accountweit: eine Kopie ändert sie für jeden Charakter, der sie nutzt"
 L["yours kept first: \"undo keybind copy\" puts them back"] = "deine werden zuerst gespeichert: \"undo keybind copy\" stellt sie wieder her"
 L["yours: %s"] = "deine: %s"
+L["Actions with no key"] = "Aktionen ohne Taste"
+L["Every action like that has a key"] = "Jede solche Aktion hat eine Taste"
+L["The game refused %d of the keys."] = "Das Spiel hat %d der Tasten abgelehnt."
+L["(taken from %s)"] = "(von %s genommen)"
 --@end-do-not-package@

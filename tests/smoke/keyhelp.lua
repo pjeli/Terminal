@@ -139,6 +139,13 @@ local ok, err = pcall(function()
 		barShown = true
 		Fresh()
 		check(F.Pass(Spell("Frostbolt"), { F.Parse("is:nokey") }) and not F.Pass(Spell("Fireball"), { F.Parse("is:nokey") }), "is:nokey")
+		-- (review 1.13.11) the buttons read once for every spell row asked, not once a row
+		local asks, has = 0, _G.HasAction
+		_G.HasAction = function(slot) asks = asks + 1 return has(slot) end
+		Fresh()
+		for _ = 1, 20 do K.NoKey(Spell("Frostbolt")) end
+		_G.HasAction = has
+		check(asks > 0 and asks <= #K.BARS * 12, "is:nokey over 20 rows: the bars read once: " .. asks)
 	end
 
 	do -- the questions
@@ -150,6 +157,9 @@ local ok, err = pcall(function()
 			and Line("whats on a") == "@keybind bind:a ", "what a key does: " .. tostring(Line("what's on ctrl-f")))
 		check(Line("spells on my bars without a key") == "@spell is:nokey sort:list " and Line("spells with no keybind") == "@spell is:nokey sort:list "
 			and Line("frost spells without a hotkey") == "@spell is:nokey frost sort:list ", "spells with no key: " .. tostring(Line("frost spells without a hotkey")))
+		check(K.Question("open keybinds") == nil and K.Question("open my keybindings") == nil, "(review 1.13.11) open keybinds: not free keys")
+		check(Line("unbound keybinds") == "@keybind is:unbound sort:list " and Line("unbound actions") == "@keybind is:unbound sort:list "
+			and Line("unbound keys") == "@keybind is:free sort:list ", "unbound actions: is:unbound; unbound keys: free ones")
 		check(K.Question("what does shift enter do") == nil and K.Question("whats on sale") == nil and K.Question("free stuff") == nil
 			and K.Question("spells not on my bars") == nil, "not its questions: Terminal's own keys, other words")
 		local top = ns.Questions.Ranked("what does ctrl 2 do")[1]

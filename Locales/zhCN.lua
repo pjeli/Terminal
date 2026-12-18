@@ -3954,4 +3954,8 @@ L["your characters' keybinds (to copy between them)"] = "你各角色的按键�
 L["yours are account-wide: a copy changes them for every character using them"] = "你的是账号通用的：复制会改变所有使用它们的角色"
 L["yours kept first: \"undo keybind copy\" puts them back"] = "先保存你的：\"undo keybind copy\" 可恢复"
 L["yours: %s"] = "你的：%s"
+L["Actions with no key"] = "没有按键的操作"
+L["Every action like that has a key"] = "这类操作都有按键"
+L["The game refused %d of the keys."] = "游戏拒绝了其中 %d 个按键。"
+L["(taken from %s)"] = "（从 %s 取来）"
 --@end-do-not-package@

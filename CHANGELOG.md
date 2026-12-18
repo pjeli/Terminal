@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.13.11 (in testing)
+
+**Review fixes: keybinding helper and copying keybinds**
+- Copying lost keys moved between actions (yours: map on X; theirs: moving forward on X, map on Y: X ended on
+  nothing), in "copy all", in undo, and copying rows one after another: every old key is now let go first (only
+  while it's still that action's), then the new ones given. Copying a row says whose key it took ("(taken from Move
+  Forward)"); "copy all" says how many keys the game refused, if any.
+- Each character's record now has every action it has, unbound ones too: an action the other character lacks (an
+  addon not loaded there) is left as yours instead of let go. A record read before the bindings loaded isn't kept or
+  offered; a record the same as the last isn't written again (override bindings fire on every fight).
+- "undo keybind copy" goes back only to this session's copy (one from days ago would have undone every change made by
+  hand since).
+- The copy question needs "copy", "compare" or "import", or a character of yours named: "the key of karazhan",
+  "keybinds with shift" aren't it. "copy keybinds from my lilo" drops the "my".
+- "open keybinds" opens them again (it listed free keys); "unbound keybinds", "unbound actions" are the actions with
+  no key (`is:unbound`); "unbound keys" the free keys.
+- Speed: `is:nokey` reads the bars once a search, not once a spell row; the keybinds list isn't made again on a page or
+  stance switch; the copy answer's bindings kept until they change.
+
 ## 1.13.10 (in testing)
 
 **Review fixes: statistics** (a performance, bugs, quality and consistency pass over everything since 1.13.0)

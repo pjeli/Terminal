@@ -11,7 +11,7 @@ io.write("[keycopy: keybinds copied from another character]\n")
 local ORDER = { "MOVEFORWARD", "TOGGLEWORLDMAP", "TOGGLEMOUNTJOURNAL" }
 local KEYS = { MOVEFORWARD = { "W" }, TOGGLEWORLDMAP = { "M" }, TOGGLEMOUNTJOURNAL = {} }
 local saved, combat = 0, false
-local NAMES = { "GetNumBindings", "GetBinding", "SetBinding", "SaveBindings", "GetCurrentBindingSet", "UnitGUID", "UnitName",
+local NAMES = { "GetNumBindings", "GetBinding", "SetBinding", "GetBindingKey", "GetBindingAction", "SaveBindings", "GetCurrentBindingSet", "UnitGUID", "UnitName",
 	"InCombatLockdown", "BINDING_NAME_MOVEFORWARD", "BINDING_NAME_TOGGLEWORLDMAP", "BINDING_NAME_TOGGLEMOUNTJOURNAL" }
 local was = {}
 for _, k in ipairs(NAMES) do was[k] = rawget(_G, k) end
@@ -27,6 +27,16 @@ _G.SetBinding = function(key, command)
 	return true
 end
 _G.SaveBindings = function() saved = saved + 1 end
+_G.GetBindingKey = function(command) return unpack(KEYS[command] or {}) end
+_G.GetBindingAction = function(key)
+	for _, c in ipairs(ORDER) do for _, k in ipairs(KEYS[c]) do if k == key then return c end end end
+	return ""
+end
+local function Bindings() -- (what the keys do now: "MOVEFORWARD=W TOGGLEWORLDMAP=M ...")
+	local t = {}
+	for _, c in ipairs(ORDER) do t[#t + 1] = c .. "=" .. table.concat(KEYS[c], ",") end
+	return table.concat(t, " ")
+end
 _G.GetCurrentBindingSet = function() return 2 end
 _G.UnitGUID = function() return "Player-1-0000MINE" end
 _G.UnitName = function() return "Plamen", "Warr" end
@@ -42,14 +52,15 @@ local ok, err = pcall(function()
 		T.Fire("UPDATE_BINDINGS")
 		T.FlushAll()
 		local r = ns.db.keybindsByChar["Player-1-0000MINE"]
-		check(r and r.name and r.b.MOVEFORWARD == "W" and r.b.TOGGLEWORLDMAP == "M" and r.b.TOGGLEMOUNTJOURNAL == nil and r.set == 2,
+		check(r and r.name and r.b.MOVEFORWARD == "W" and r.b.TOGGLEWORLDMAP == "M" and r.b.TOGGLEMOUNTJOURNAL == "" and r.set == 2,
 			"this character's keybinds kept, by name: " .. tostring(r and r.name))
 	end
 
 	-- another character's: W and Up for moving, the map on Ctrl-M, the mount journal on J, an addon's action on F7
 	ns.db.keybindsByChar["Player-1-0000ALT"] = { name = "Lilo Pally", at = ns.Now() - 7200,
 		b = { MOVEFORWARD = "W\tUP", TOGGLEWORLDMAP = "CTRL-M", TOGGLEMOUNTJOURNAL = "J", SOMEADDON_THING = "F7" } }
-	ns.db.keybindsByChar["Player-1-0000ALT2"] = { name = "Lilo Druid", at = ns.Now(), b = {} }
+	ns.db.keybindsByChar["Player-1-0000ALT2"] = { name = "Lilo Druid", at = ns.Now(), b = { MOVEFORWARD = "W" } }
+	ns.db.keybindsByChar["Player-1-0000EMPTY"] = { name = "Lilo Empty", at = ns.Now(), b = {} } -- (read before its bindings loaded)
 
 	do -- the questions
 		local function Q(text) return KC.Question(text) end
@@ -57,6 +68,9 @@ local ok, err = pcall(function()
 			and Q("keybinds from lilo pally").name == "lilo pally" and Q("use the same keybinds as lilo") == nil, "who: what follows from/with")
 		check(Q("undo keybind copy").undo and Q("restore my keybinds").undo, "undo")
 		check(Q("free keys") == nil and Q("keybinds") == nil and Q("copy items from lilo") == nil, "not its own")
+		check(Q("the key of karazhan") == nil and Q("key from scholomance") == nil and Q("keybinds with shift") == nil
+			and Q("keybinds from lilo pally").name == "lilo pally" and Q("copy keybinds from my lilo").name == "lilo",
+			"(review 1.13.11) no copy said and no character named: not its own")
 		check(ns.Questions.Ranked("copy keybinds from lilo pally")[1].a.id == "KeybindCopy", "the registry gives it the line")
 	end
 
@@ -84,6 +98,49 @@ local ok, err = pcall(function()
 		map.activate(map)
 		check(KEYS.TOGGLEWORLDMAP[1] == "CTRL-M" and #KEYS.TOGGLEWORLDMAP == 1 and saved == before + 1, "copied: the game's binding set and saved")
 		check(KC.BackupOf() and KC.BackupOf().b.TOGGLEWORLDMAP == "M", "yours kept first")
+	end
+
+	do -- (review 1.13.11) keys moved between actions aren't lost: all old keys let go first, only those still theirs
+		local save = { KEYS.MOVEFORWARD, KEYS.TOGGLEWORLDMAP, KEYS.TOGGLEMOUNTJOURNAL }
+		local backup = ns.db.keybindsBackup
+		ns.db.keybindsBackup = nil
+		-- yours: map on X; theirs: forward on X, map on Y (forward comes first in the game's order)
+		KEYS.MOVEFORWARD, KEYS.TOGGLEWORLDMAP, KEYS.TOGGLEMOUNTJOURNAL = {}, { "X" }, {}
+		KC.ForgetCurrent()
+		local rec = { name = "Swap", b = { MOVEFORWARD = "X", TOGGLEWORLDMAP = "Y", TOGGLEMOUNTJOURNAL = "" } }
+		KC.CopyAll(rec)
+		check(Bindings() == "MOVEFORWARD=X TOGGLEWORLDMAP=Y TOGGLEMOUNTJOURNAL=", "copy all: X moved, not lost: " .. Bindings())
+		check(KC.Undo() and Bindings() == "MOVEFORWARD= TOGGLEWORLDMAP=X TOGGLEMOUNTJOURNAL=", "undo: X back on the map: " .. Bindings())
+		-- rows copied one after another from the same list (each row's "yours" out of date by then)
+		local rows = KC.Answer({ name = "lilo pally" })
+		KEYS.MOVEFORWARD, KEYS.TOGGLEWORLDMAP, KEYS.TOGGLEMOUNTJOURNAL = { "J" }, { "M" }, {}
+		KC.ForgetCurrent()
+		rows = KC.Answer({ name = "lilo pally" })
+		local journal, forward
+		for _, e in ipairs(rows) do
+			if e.copyCommand == "TOGGLEMOUNTJOURNAL" then journal = e elseif e.copyCommand == "MOVEFORWARD" then forward = e end
+		end
+		journal.activate(journal) -- (J taken from forward)
+		check(said[#said]:find(L["(taken from %s)"]:format("Move Forward"), 1, true), "says whose key it took: " .. tostring(said[#said]))
+		forward.activate(forward) -- (its old J now the journal's: kept)
+		check(Bindings() == "MOVEFORWARD=W,UP TOGGLEWORLDMAP=M TOGGLEMOUNTJOURNAL=J", "row after row: nothing lost: " .. Bindings())
+		-- an action they lack (an addon not loaded there) isn't let go
+		local actions = KC.Diffs({ name = "x", b = { MOVEFORWARD = "W\tUP" } })
+		check(#actions == 0, "an action they don't have: yours kept")
+		KC.Undo()
+		KEYS.MOVEFORWARD, KEYS.TOGGLEWORLDMAP, KEYS.TOGGLEMOUNTJOURNAL = save[1], save[2], save[3]
+		KC.ForgetCurrent()
+		ns.db.keybindsBackup = backup
+	end
+
+	do -- (review 1.13.11) a backup from an earlier session isn't undone to
+		local session, kept = KC.SESSION, ns.db.keybindsBackup
+		ns.db.keybindsBackup = nil
+		KC.Backup()
+		KC.SESSION = session + 1
+		check(KC.BackupOf() == nil, "an earlier session's backup: dropped")
+		KC.SESSION = session
+		ns.db.keybindsBackup = kept
 	end
 
 	do -- all of them, then undo

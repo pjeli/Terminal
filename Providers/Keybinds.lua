@@ -238,10 +238,7 @@ function K.Buttons()
 	return out
 end
 
-local function SpellNameOf(id)
-	local n = type(id) == "number" and C_Spell and C_Spell.GetSpellName and ns.Safe(C_Spell.GetSpellName, id)
-	return Str(n)
-end
+local function SpellNameOf(id) return type(id) == "number" and ns.SpellName(id) or nil end -- (Util.lua's)
 
 --- What an action slot holds, by name (a spell, an item, a macro's name), or nil when empty.
 function K.SlotWhat(slot)
@@ -255,10 +252,13 @@ end
 
 --- The spells on your bars by name (lowercase): true when a key presses one of their buttons, false when none does.
 --- A macro counts for every spell it casts.
+local spellKeys, spellKeysOf -- (made once per read of the buttons: is:nokey asks for every spell row; review 1.13.11)
 function K.SpellKeys()
+	local list = K.Buttons()
+	if spellKeysOf == list then return spellKeys end
 	local into = {}
 	local SP = ns.Spells
-	for _, b in ipairs(K.Buttons()) do
+	for _, b in ipairs(list) do
 		if b.shown and b.slot and ns.Safe(HasAction, b.slot) then
 			local kind, id, sub = ns.Safe(GetActionInfo, b.slot)
 			if ns.Secret(kind) or ns.Secret(id) or ns.Secret(sub) then kind = nil end
@@ -278,6 +278,7 @@ function K.SpellKeys()
 			for n in pairs(names) do into[n] = into[n] or (b.key ~= nil) end
 		end
 	end
+	spellKeys, spellKeysOf = into, list
 	return into
 end
 
@@ -346,7 +347,9 @@ ns:RegisterProvider("keybinds", {
 	noCombat = true, -- opening windows is protected in combat
 	lazy = true, -- hundreds of actions: only offered once you type something
 	-- (and what the action buttons hold: their rows say it)
-	events = { "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_MACROS" },
+	-- (not a page or stance switch: a druid's forms in a fight made the whole list again, review 1.13.11; the main
+	-- bar's row then says what its first page holds until something is placed)
+	events = { "UPDATE_BINDINGS", "ACTIONBAR_SLOT_CHANGED", "UPDATE_MACROS" },
 	guard = 1,
 	-- (Terminal binds Enter itself for each press it sets up, and lets it go after: UPDATE_BINDINGS then, none of your
 	-- bindings changed)
@@ -437,7 +440,8 @@ ns:RegisterProvider("keybinds", {
 
 local KEY_WORD = { key = true, keys = true, keybind = true, keybinds = true, keybinding = true, keybindings = true,
 	bind = true, binds = true, binding = true, bindings = true, hotkey = true, hotkeys = true }
-local FREE_WORD = { free = true, unbound = true, unused = true, available = true, spare = true, open = true, empty = true }
+-- (not "open": "open keybinds" opens them; review 1.13.11)
+local FREE_WORD = { free = true, unbound = true, unused = true, available = true, spare = true }
 local MOD_WORD = { ctrl = "CTRL", control = "CTRL", shift = "SHIFT", alt = "ALT" }
 local ASK = { what = true, whats = true, which = true, are = true, is = true, my = true, i = true, can = true, ["do"] = true,
 	show = true, list = true, me = true, the = true, any = true, still = true, left = true, to = true, ["for"] = true,
@@ -484,6 +488,13 @@ function K.Question(text, raw)
 	-- free keys
 	local free = false
 	for _, w in ipairs(words) do if FREE_WORD[w] then free = true end end
+	-- ("unbound keybinds", "unbound actions": the actions with no key, is:unbound; free keys are keys)
+	if has.unbound and not (has.key or has.keys) and (keyWord or has.actions or has.action) then
+		for _, w in ipairs(words) do
+			if not (KEY_WORD[w] or ASK[w] or w == "unbound" or w == "actions" or w == "action") then return nil end
+		end
+		return { unbound = true }
+	end
 	if free and keyWord then
 		local mods = {}
 		for _, w in ipairs(words) do
@@ -524,6 +535,7 @@ function K.Line(q)
 		return table.concat(parts, " ") .. " "
 	end
 	if q.on then return "@keybind bind:" .. q.on:lower() .. " " end
+	if q.unbound then return "@keybind is:unbound sort:list " end
 	local parts = { "@keybind", "is:free" }
 	for _, m in ipairs(q.free or {}) do parts[#parts + 1] = m:lower() end
 	parts[#parts + 1] = "sort:list"
@@ -538,6 +550,7 @@ function K.Footer(q, rows)
 	q = q or {}
 	if q.nokey then return L["Spells on your bars that no key presses"] end
 	if q.on then return L["What %s does"]:format(K.KeyText(q.on)) end
+	if q.unbound then return L["Actions with no key"] end
 	return L["Keys nothing is bound to: Enter starts Quick Keybind Mode"]
 end
 
@@ -545,6 +558,7 @@ function K.None(q)
 	q = q or {}
 	if q.nokey then return { ns.NoteRow(L["Every spell on your bars has a key"]) } end
 	if q.on then return { ns.NoteRow(L["Nothing is bound to %s"]:format(K.KeyText(q.on))) } end
+	if q.unbound then return { ns.NoteRow(L["Every action like that has a key"]) } end
 	return { ns.NoteRow(L["Every key like that is bound"]) }
 end
 
@@ -558,21 +572,27 @@ local SEP = ns.DETAIL_SEP
 KC.RECORD_DELAY = 1 -- (s after the bindings change before they're kept: several changes at once kept once)
 
 --- Your keybinds now, as the game lists them: { [command] = { key, ... } } and the commands in the list's order.
+local current, currentOrder -- (kept until the bindings change: the answer is made again on every keystroke)
+local function Keys(ok, command, cat, ...)
+	local keys = {}
+	for j = 1, select("#", ...) do local k = Str((select(j, ...))) if k then keys[#keys + 1] = k end end
+	return ok and Str(command) or nil, keys
+end
 function KC.Current()
+	if current then return current, currentOrder end
 	local map, order = {}, {}
 	if not (GetNumBindings and GetBinding) then return map, order end
 	for i = 1, ns.Num(ns.Safe(GetNumBindings)) or 0 do
-		local got = { pcall(GetBinding, i) }
-		local command = got[1] and Str(got[2])
+		local command, keys = Keys(pcall(GetBinding, i))
 		if command and not command:find("^HEADER_") then
 			order[#order + 1] = command
-			local keys = {}
-			for j = 4, #got do local k = Str(got[j]) if k then keys[#keys + 1] = k end end
 			map[command] = keys
 		end
 	end
+	current, currentOrder = map, order
 	return map, order
 end
+function KC.ForgetCurrent() current, currentOrder = nil, nil end
 
 local function Packed(keys) return #keys > 0 and table.concat(keys, "\t") or nil end
 local function Unpacked(s)
@@ -587,8 +607,22 @@ function KC.Record()
 	local all = guid and ns.DbTable("keybindsByChar")
 	if not all then return end
 	local map = KC.Current()
-	local b = {}
-	for command, keys in pairs(map) do b[command] = Packed(keys) end
+	-- (every action this character has, "" for one with no key: an action it lacks, an addon not loaded there, is
+	-- left alone when copying; review 1.13.11)
+	local b, bound = {}, 0
+	for command, keys in pairs(map) do
+		b[command] = Packed(keys) or ""
+		if #keys > 0 then bound = bound + 1 end
+	end
+	if bound == 0 then return end -- (read before the bindings loaded: nothing kept)
+	-- (the same as kept: not written again; override bindings fire UPDATE_BINDINGS on every fight)
+	local old = all[guid]
+	if type(old) == "table" and type(old.b) == "table" then
+		local same = true
+		for c, v in pairs(b) do if old.b[c] ~= v then same = false break end end
+		if same then for c in pairs(old.b) do if b[c] == nil then same = false break end end end
+		if same then return end
+	end
 	all[guid] = { name = ns.CharacterName(), at = ns.Now(), set = ns.Num(ns.Safe(GetCurrentBindingSet)), b = b }
 end
 
@@ -597,6 +631,7 @@ local recorder = CreateFrame("Frame")
 pcall(recorder.RegisterEvent, recorder, "PLAYER_LOGIN")
 pcall(recorder.RegisterEvent, recorder, "UPDATE_BINDINGS")
 recorder:SetScript("OnEvent", function(_, event)
+	if event == "UPDATE_BINDINGS" then KC.ForgetCurrent() end
 	-- (Terminal's own Enter, bound a moment for a press, isn't a change of yours)
 	local at = ns.Secure and ns.Secure.boundAt
 	if event == "UPDATE_BINDINGS" and at and GetTime() - at < 0.5 then return end
@@ -611,7 +646,7 @@ function KC.Others()
 	local me = ns.PlayerGUID()
 	local out = {}
 	for guid, r in pairs(ns.DbTable("keybindsByChar") or {}) do
-		if guid ~= me and type(r) == "table" and type(r.b) == "table" and type(r.name) == "string" then out[#out + 1] = { guid, r.name, r } end
+		if guid ~= me and type(r) == "table" and type(r.b) == "table" and type(r.name) == "string" and next(r.b) then out[#out + 1] = { guid, r.name, r } end
 	end
 	table.sort(out, function(a, b) return a[2] < b[2] end)
 	return out
@@ -645,36 +680,66 @@ function KC.Diffs(record)
 	local theirs = record.b or {}
 	local out, missing = {}, 0
 	for _, command in ipairs(order) do
-		local t, m = Unpacked(theirs[command]), mine[command] or {}
-		if not Same(t, m) then out[#out + 1] = { command = command, theirs = t, mine = m } end
+		-- (an action they don't have, an addon not loaded there: left as yours)
+		if theirs[command] ~= nil then
+			local t, m = Unpacked(theirs[command]), mine[command] or {}
+			if not Same(t, m) then out[#out + 1] = { command = command, theirs = t, mine = m } end
+		end
 	end
 	for command in pairs(theirs) do if mine[command] == nil then missing = missing + 1 end end
 	return out, missing
 end
 
---- Gives one action the keys it has on the other character (your keys for it let go first). True when the game took it.
-local function Apply(command, keys, mine)
-	for _, k in ipairs(mine or {}) do ns.Safe(SetBinding, k) end
-	local ok = true
-	for _, k in ipairs(keys) do if not ns.Safe(SetBinding, k, command) then ok = false end end
-	return ok
+--- The action a key does now, or nil.
+local function ActionOf(k)
+	local a = Str(ns.Safe(GetBindingAction, k))
+	return a ~= "" and a or nil
 end
-local function Save() ns.Safe(SaveBindings, ns.Num(ns.Safe(GetCurrentBindingSet)) or 1) end
+--- Lets go of an action's keys, only those still on it (an earlier change may have given one to another action:
+--- review 1.13.11, a copy lost keys so).
+local function Release(command)
+	for _, k in ipairs({ ns.Safe(GetBindingKey, command) }) do
+		k = Str(k)
+		if k and ActionOf(k) == command then ns.Safe(SetBinding, k) end
+	end
+end
+--- Gives an action these keys; how many the game refused, and the actions keys were taken from.
+local function Bind(command, keys, taken)
+	local refused = 0
+	for _, k in ipairs(keys) do
+		local was = ActionOf(k)
+		if was and was ~= command and taken then taken[#taken + 1] = was end
+		if not ns.Safe(SetBinding, k, command) then refused = refused + 1 end
+	end
+	return refused
+end
+--- Several actions at once: every old key let go first, then the new ones given (one after another lost keys an
+--- earlier one had just been given). How many keys the game refused.
+local function ApplyAll(list)
+	for _, d in ipairs(list) do Release(d.command) end
+	local refused = 0
+	for _, d in ipairs(list) do refused = refused + Bind(d.command, d.theirs) end
+	return refused
+end
+local function Save() ns.Safe(SaveBindings, ns.Num(ns.Safe(GetCurrentBindingSet)) or 1) KC.ForgetCurrent() end
 
 --- Keeps your keybinds before a copy (what "undo keybind copy" puts back).
+-- (a backup is this session's: one from an earlier session would undo every change made by hand since; review 1.13.11)
+KC.SESSION = (_G.time and _G.time()) or 0
 function KC.Backup()
 	local guid = ns.PlayerGUID()
 	local all = guid and ns.DbTable("keybindsBackup")
 	if not all then return end
 	local map = KC.Current()
 	local b = {}
-	for command, keys in pairs(map) do b[command] = Packed(keys) end
-	all[guid] = { at = ns.Now(), b = b }
+	for command, keys in pairs(map) do b[command] = Packed(keys) or "" end
+	all[guid] = { at = ns.Now(), session = KC.SESSION, b = b }
 end
 function KC.BackupOf()
 	local guid = ns.PlayerGUID()
 	local all = guid and ns.DbTable("keybindsBackup")
 	local r = all and all[guid]
+	if type(r) == "table" and r.session ~= KC.SESSION then all[guid] = nil return nil end
 	return type(r) == "table" and type(r.b) == "table" and r or nil
 end
 
@@ -687,10 +752,11 @@ function KC.CopyAll(record)
 	-- (yours from before the first change kept: a row copied one, then all; undo goes back past both)
 	if not KC.BackupOf() then KC.Backup() end
 	local diffs = KC.Diffs(record)
-	for _, d in ipairs(diffs) do Apply(d.command, d.theirs, d.mine) end
+	local refused = ApplyAll(diffs)
 	Save()
 	KC.Record()
 	Said(L["Copied %d keybinds from %s (\"undo keybind copy\" puts yours back)."]:format(#diffs, tostring(record.name)))
+	if refused > 0 then Said(L["The game refused %d of the keys."]:format(refused)) end
 	return #diffs
 end
 
@@ -700,10 +766,14 @@ function KC.Undo()
 	if not r then Said(L["No keybind copy to undo."]) return false end
 	if InCombat() then Said(L["Keybinds can't be changed in combat."]) return false end
 	local mine, order = KC.Current()
+	local list = {}
 	for _, command in ipairs(order) do
-		local keys = Unpacked(r.b[command])
-		if not Same(keys, mine[command] or {}) then Apply(command, keys, mine[command]) end
+		if r.b[command] ~= nil then
+			local keys = Unpacked(r.b[command])
+			if not Same(keys, mine[command] or {}) then list[#list + 1] = { command = command, theirs = keys } end
+		end
 	end
+	ApplyAll(list)
 	Save()
 	local all = ns.DbTable("keybindsBackup")
 	if all then all[ns.PlayerGUID()] = nil end
@@ -728,10 +798,19 @@ end
 local function CopyOne(e)
 	if InCombat() then Said(L["Keybinds can't be changed in combat."]) return end
 	if not KC.BackupOf() then KC.Backup() end -- (the first change of a copy keeps yours: undo puts them back)
-	Apply(e.copyCommand, e.copyKeys, e.copyMine)
+	-- (the keys it has now, not those the list was made with: rows copied one after another; review 1.13.11)
+	Release(e.copyCommand)
+	local taken = {}
+	Bind(e.copyCommand, e.copyKeys, taken)
 	Save()
 	KC.Record()
-	Said(L["%s: %s, as %s has it."]:format(tostring(e.name), KeysOf(e.copyKeys), tostring(e.copyFrom)))
+	local msg = L["%s: %s, as %s has it."]:format(tostring(e.name), KeysOf(e.copyKeys), tostring(e.copyFrom))
+	if #taken > 0 then
+		local names = {}
+		for i, c in ipairs(taken) do names[i] = NameOf(c) end
+		msg = msg .. " " .. L["(taken from %s)"]:format(table.concat(names, ", "))
+	end
+	Said(msg)
 end
 local function CopyEvery(e) KC.CopyAll(e.copyRecord) end
 local function UndoRow() KC.Undo() end
@@ -741,9 +820,8 @@ local function WriteName(e)
 	if UI and UI.WalkTo then UI:WalkTo(line) elseif UI and UI.SetQuery then UI:SetQuery(line, #line) end
 end
 
-local LABEL = "|cffffb2bf" .. L["Keybind"] .. "|r"
 local function Row(t)
-	t.kind, t.kindLabel, t.raw, t.icon = "keybinds", LABEL, true, ICON
+	t.kind, t.kindLabel, t.raw, t.icon = "keybinds", ns:KindLabel(ns.providers.keybinds), true, ICON
 	t.noCombat = true
 	return t
 end
@@ -778,9 +856,15 @@ function KC.Question(text)
 					or b == "the" or b == "same" or b == "get") then return nil end
 			end
 			local rest = {}
-			for j = i + 1, #words do rest[#rest + 1] = words[j] end
+			for j = i + 1, #words do if not (words[j] == "my" and j == i + 1) then rest[#rest + 1] = words[j] end end
 			if #rest == 0 or #rest > 3 then return nil end
-			return { name = table.concat(rest, " ") }
+			local name = table.concat(rest, " ")
+			-- (a copy said, or a character of yours named: "the key of karazhan", "keybinds with shift" aren't; review
+			-- 1.13.11)
+			local verb = false
+			for _, b in ipairs(before) do if b == "copy" or b == "compare" or b == "import" then verb = true end end
+			if not verb and #KC.Named(name) == 0 then return nil end
+			return { name = name }
 		end
 	end
 	return nil

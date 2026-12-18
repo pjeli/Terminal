@@ -3954,4 +3954,8 @@ L["your characters' keybinds (to copy between them)"] = "назначения к
 L["yours are account-wide: a copy changes them for every character using them"] = "ваши общие для учётной записи: копирование изменит их для всех персонажей, что ими пользуются"
 L["yours kept first: \"undo keybind copy\" puts them back"] = "ваши сохраняются заранее: \"undo keybind copy\" вернёт их"
 L["yours: %s"] = "ваши: %s"
+L["Actions with no key"] = "Действия без клавиши"
+L["Every action like that has a key"] = "У каждого такого действия есть клавиша"
+L["The game refused %d of the keys."] = "Игра отклонила клавиш: %d."
+L["(taken from %s)"] = "(взята у %s)"
 --@end-do-not-package@
