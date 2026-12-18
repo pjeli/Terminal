@@ -89,6 +89,9 @@ Scan.ANSWERS = {
 	-- "quest items i no longer need", "useless quest items", "my quest items": your bags' and bank's quest items judged by
 	-- every quest Questie ties them to (Search/Questions/QuestItems.lua, 1.10.4)
 	Asks("QuestItems", { examples = { "quest items i no longer need", "useless quest items", "my quest items" } }),
+	-- "how many times have i died", "how much gold have i looted", "my statistics": @statistic, the Statistics tab's
+	-- counts (Providers/Statistics.lua, 1.13.3)
+	Asks("Statistics", { examples = { "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics" } }),
 	-- "lockboxes i can open", "lockpicking skill ups", "my lockboxes": @lockbox (Providers/Lockboxes.lua, 1.10.1)
 	Asks("Lockboxes", { examples = { "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking" } }),
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)

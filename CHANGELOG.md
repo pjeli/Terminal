@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.13.3 (in testing)
+
+**Your statistics** (`@statistic`, also `@stat`; the player's pick from the December addon survey: nothing in
+Terminal read them)
+- One row per statistic the Character window's Statistics tab lists (Total deaths, Creatures killed, Gold looted,
+  Largest hit dealt, each boss's kills...), with its count and its category; never counted ones greyed. The list is
+  the game's own (`GetStatisticsCategoryList`, `GetStatistic`), read as Forever's tab reads it; the counts are read
+  when shown and read again when the game says one moved.
+- Questions: "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics".
+  `sort:count` puts the biggest first (money counted in copper), `count:>100` keeps the big ones.
+- Enter opens the character window and points at the Statistics tab (no key or call opens that tab from an addon),
+  or at the statistic once the tab shows; Shift+Enter puts "Total deaths: 42" in the chat box. Simple mode:
+  Character.
+- New file Providers/Statistics.lua: needs a game restart.
+
 ## 1.13.2 (in testing)
 
 **Minimap buttons hidden at every login** (the player: "a `.minimap hide always` command ... so that on start-up of

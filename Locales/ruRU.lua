@@ -3887,4 +3887,10 @@ L["Hide minimap buttons at login"] = "Скрывать кнопки миника
 L["No longer hidden after every login."] = "Больше не скрываются после каждого входа."
 L["They're hidden after every login too (.minimap show stops that)."] = "Они также скрываются после каждого входа (.minimap show это отменяет)."
 L["hide them now and after every login"] = "скрыть сейчас и после каждого входа"
+L["%s: %s (the Statistics tab of your character window)."] = "%s: %s (вкладка «Статистика» в окне персонажа)."
+L["No statistic like that"] = "Такой статистики нет"
+L["Statistic"] = "Статистика"
+L["This client has no statistics."] = "В этом клиенте нет статистики."
+L["Your statistics, as the Statistics tab of your character window counts them"] = "Ваша статистика, как её считает вкладка «Статистика» в окне персонажа"
+L["none yet"] = "пока нет"
 --@end-do-not-package@

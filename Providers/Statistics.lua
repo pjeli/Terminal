@@ -1,0 +1,299 @@
+local ns = select(2, ...)
+local L = ns.L
+
+-- @stat: your character's statistics, as the Character window's Statistics tab counts them (Total deaths, Creatures
+-- killed, Gold looted, Largest hit dealt, a boss's kills...), each a row with its value (1.13.3, the player's pick from
+-- the 2026-12-01 addon survey's gaps). The list is the game's own: GetStatisticsCategoryList, GetCategoryNumAchievements
+-- and GetStatistic(category, index), read as Forever's own tab reads them (Blizzard_Statistics/Camelot/
+-- StatisticsFrame.lua, 1.60.1). The values are read when a row is drawn or judged, kept until the game says a count
+-- moved (CRITERIA_UPDATE fires on every kill: the list isn't made again for it, only the values forgotten).
+-- Enter opens the Character window and points at the Statistics tab (no key or call opens that tab: the game's own
+-- press opens the window, the tab is pointed at), or at the statistic's row once the tab shows; Shift+Enter puts
+-- "Total deaths: 42" in the chat box.
+--   "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics"   (ST.Question)
+
+local Safe, Str, Num, Lower = ns.Safe, ns.Str, ns.Num, ns.Lower
+local SEP = ns.DETAIL_SEP
+
+local ST = {}
+ns.Statistics = ST
+
+----------------------------------------------------------------------
+-- The values
+----------------------------------------------------------------------
+
+local where = {} -- statistic id -> { category, index, category's name, its parent's } (GetStatistic's two-argument form, the tab's)
+local values = {} -- statistic id -> its value as the game writes it (false: none yet), until a count moves
+
+--- A value as plain text: the game writes money with coin icons ("12 |T...GoldIcon...|t"), letters instead; other
+--- icons and colours dropped.
+function ST.Plain(s)
+	if type(s) ~= "string" then return nil end
+	s = s:gsub("|T[^|]-GoldIcon[^|]-|t", "g"):gsub("|T[^|]-SilverIcon[^|]-|t", "s"):gsub("|T[^|]-CopperIcon[^|]-|t", "c")
+	s = s:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	s = s:gsub("(%d)%s+([gsc])%f[%A]", "%1%2"):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	return s ~= "" and s or nil
+end
+
+--- A statistic's value as the game writes it, or nil when it has none yet (the tab's "--": never counted, or 0).
+function ST.Value(id)
+	local kept = values[id]
+	if kept ~= nil then return kept or nil end
+	local at = where[id]
+	local q, skip, got
+	if at then q, skip, got = Safe(_G.GetStatistic, at[1], at[2]) end
+	if not at or (got ~= nil and got ~= id) then q = Safe(_G.GetStatistic, id) end -- (moved in the list: by its id)
+	q = (not skip) and Str(q) or nil
+	if q and (q == "--" or tonumber(q) == 0) then q = nil end
+	values[id] = q or false
+	return q
+end
+
+--- The number a value starts with (money in copper), for sorting and is:counted; 0 when none yet.
+function ST.Number(id)
+	local q = ST.Value(id)
+	if not q then return 0 end
+	local plain = ST.Plain(q) or ""
+	local g, s, c = plain:match("^(%d+)g"), plain:match("(%d+)s"), plain:match("(%d+)c")
+	-- (the value is text: tonumber, never ns.Num, which takes numbers only)
+	if g or s or c then return (tonumber(g) or 0) * 10000 + (tonumber(s) or 0) * 100 + (tonumber(c) or 0) end
+	return tonumber((plain:gsub(",", ""):match("^%-?%d+%.?%d*"))) or 0
+end
+
+local watch = CreateFrame("Frame")
+pcall(watch.RegisterEvent, watch, "CRITERIA_UPDATE")
+watch:SetScript("OnEvent", function() if next(values) then values = {} end end)
+ST.watch = watch -- (tests)
+
+----------------------------------------------------------------------
+-- Opening the tab
+----------------------------------------------------------------------
+
+local TAB = "StatisticsFrame"
+
+--- The Character window's Statistics tab (this client's ModeTabs, each with its page's frameName), or nil.
+function ST.Tab()
+	local cf = _G.CharacterFrame
+	local mt = cf and rawget(cf, "ModeTabs")
+	local tabs = type(mt) == "table" and rawget(mt, "Tabs")
+	for _, t in ipairs(type(tabs) == "table" and tabs or {}) do
+		if type(t) == "table" and rawget(t, "frameName") == TAB then return t end
+	end
+	return nil
+end
+
+local function TabShown()
+	local f = _G[TAB]
+	return f ~= nil and f.IsVisible ~= nil and f:IsVisible() == true
+end
+
+-- the game's press: the character key's binding (its micro button), the tab's /click where the tab is a button
+local function TabClick() return ns.Secure.CharTabMacro(TAB, { Str(_G.STATISTICS) or "Statistics", "Statistics" }) end
+ST.SECURE = { binding = "TOGGLECHARACTER0", buttons = { "CharacterMicroButton" }, click = TabClick, opensWindow = true }
+
+--- After the press: the statistic's row when the tab shows, else the tab to open (pointed at).
+function ST.PointAt(e)
+	ns.Highlight:Find(function()
+		if TabShown() then return ns.FindByText(_G[TAB], e.name) end
+		local cf = _G.CharacterFrame
+		if not (cf and cf.IsVisible and cf:IsVisible()) then return nil end
+		local t = ST.Tab()
+		return t and t.IsVisible and t:IsVisible() and t or nil
+	end)
+end
+
+-- no press (a fight): said, nothing opened from Terminal's own code (the character window would hold what it wrote)
+local function OpenYourself(e)
+	ns:Print(L["%s: %s (the Statistics tab of your character window)."]:format(tostring(e.name), ST.Value(e.key) and ST.Plain(ST.Value(e.key)) or L["none yet"]))
+end
+
+--- "Total deaths: 42", for the chat box.
+function ST.ChatText(e)
+	local v = ST.Value(e.key)
+	return tostring(e.name) .. ": " .. (v and ST.Plain(v) or "0")
+end
+local CHATBOX, ToChatBox = ns.ChatBoxPair(ST.ChatText)
+
+----------------------------------------------------------------------
+-- The rows
+----------------------------------------------------------------------
+
+local ICON = "Interface\\Icons\\INV_Misc_Book_09"
+local statMeta
+
+--- The game's statistic categories in the tab's order, each { id, name, parent name }.
+function ST.Categories()
+	local raw = Safe(_G.GetStatisticsCategoryList)
+	if type(raw) ~= "table" then return {} end
+	local order = {}
+	for k, id in pairs(raw) do if type(k) == "number" and Num(id) then order[#order + 1] = { k, id } end end
+	table.sort(order, function(a, b) return a[1] < b[1] end)
+	local names, out = {}, {}
+	for _, o in ipairs(order) do
+		local name, parent = Safe(_G.GetCategoryInfo, o[2])
+		names[o[2]] = Str(name)
+		out[#out + 1] = { id = o[2], name = Str(name), parentID = Num(parent) }
+	end
+	for _, c in ipairs(out) do c.parent = c.parentID and names[c.parentID] or nil end
+	return out
+end
+
+--- A statistic's category and the one it's in ("Deaths", "Combat"), from where it was read.
+function ST.CategoryOf(id)
+	local at = where[id]
+	if not at then return nil end
+	return at[3], at[4]
+end
+
+local function Detail(t)
+	local v = ST.Value(rawget(t, "key"))
+	return ns.Detail(v or L["none yet"], (ST.CategoryOf(rawget(t, "key"))))
+end
+local function Color(t) return not ST.Value(rawget(t, "key")) and "|cff8a8a8a" or nil end
+local function Tip(t)
+	local d = Str((select(8, Safe(_G.GetAchievementInfo, rawget(t, "key")))))
+	local cat, parent = ST.CategoryOf(rawget(t, "key"))
+	local path = parent and cat and (parent .. " > " .. cat) or cat
+	return ns.Join("\n", d ~= rawget(t, "name") and d or nil, path)
+end
+
+function ST.Collect()
+	local out = {}
+	if not (_G.GetStatisticsCategoryList and _G.GetCategoryNumAchievements and _G.GetStatistic) then return out end
+	where, values = {}, {}
+	for _, c in ipairs(ST.Categories()) do
+		for i = 1, Num(Safe(_G.GetCategoryNumAchievements, c.id)) or 0 do
+			local _, skip, id = Safe(_G.GetStatistic, c.id, i)
+			id = Num(id)
+			local name = id and not skip and Str((select(2, Safe(_G.GetAchievementInfo, id))))
+			if name and not where[id] then
+				where[id] = { c.id, i, c.name, c.parent }
+				-- (four raw fields, six once the search has made _lname and _ltext)
+				out[#out + 1] = setmetatable({
+					_compact = true, key = id, name = name,
+					text = Lower("statistic statistics stat stats " .. (c.parent or "") .. " " .. (c.name or "")),
+				}, statMeta)
+			end
+		end
+	end
+	return out
+end
+
+ns:RegisterProvider("statistics", {
+	label = L["Statistic"],
+	color = "ff9fd4ff",
+	aliases = { "statistic", "statistics", "stat", "stats" },
+	namesOnly = true, -- (a search that doesn't name the list: by the statistics' names only)
+	lazy = true,
+	noCombat = true, -- (Enter opens the character window)
+	-- (a new statistic shows when a category does: the list made again; a count moving only forgets the values)
+	events = { "ACHIEVEMENT_EARNED" }, guard = 2,
+	collect = function() return ST.Collect() end,
+})
+
+statMeta = ns:CompactMeta(ns.providers.statistics, {
+	icon = ICON,
+	secure = ST.SECURE, isOpen = TabShown, after = ST.PointAt, activate = OpenYourself,
+	secondary = ToChatBox, secondarySecure = CHATBOX, secondaryIsOpen = ns.ChatBoxNeverOpen,
+	noPlace = true,
+}, { detail = Detail, color = Color, tip = Tip, count = function(t) return ST.Number(rawget(t, "key")) end })
+
+----------------------------------------------------------------------
+-- "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics"
+----------------------------------------------------------------------
+
+-- the question's words as the statistics' names say them ("died" -> death, "killed" -> kill)
+local SAME = { died = "death", die = "death", dead = "death", dying = "death", deaths = "death", killed = "kill",
+	kills = "kill", killing = "kill", slain = "kill", slew = "kill", won = "victor", win = "victor", wins = "victor",
+	victories = "victor", victory = "victor", lost = "lost", looted = "loot", loots = "loot", hearthstoned = "hearth",
+	hearths = "hearth", hearthed = "hearth", caught = "caught", fished = "fish", hugged = "hug", hugs = "hug",
+	ate = "food", eaten = "food", eat = "food", drank = "beverage", drunk = "beverage", drink = "beverage",
+	flown = "flight", flew = "flight", fly = "flight", flights = "flight", quest = "quest", abandoned = "abandon",
+	earned = "gold", made = "gold", spent = "spent", spend = "spent", posted = "post", bought = "purchase",
+	duel = "duel", duels = "duel", dueled = "duel", respecced = "respec", respecs = "respec", camped = "camp",
+	summoned = "summon", summons = "summon", resurrected = "resurrect", rezzed = "resurrect", res = "resurrect",
+	disenchanted = "disenchant", healed = "heal", heals = "heal", healing = "heal", hit = "hit", hits = "hit",
+	damage = "damage", times = false, time = false }
+local ASK = { how = true, many = true, much = true, have = true, has = true, i = true, ive = true, did = true, ["do"] = true,
+	my = true, me = true, what = true, whats = true, is = true, are = true, the = true, a = true, an = true, of = true,
+	["in"] = true, ["for"] = true, show = true, list = true, all = true, so = true, far = true, ever = true, total = true,
+	statistic = true, statistics = true, stat = true, stats = true, count = true, counts = true, number = true,
+	been = true, got = true, gotten = true, get = true, to = true, by = true, at = true, on = true, with = true }
+local STAT_WORD = { statistic = true, statistics = true, stat = true, stats = true }
+
+--- A word as compared: its own meaning (SAME), else without a plural's or past tense's ending.
+function ST.Stem(w)
+	local s = SAME[w]
+	if s ~= nil then return s end
+	if #w > 4 and w:sub(-3) == "ies" then return w:sub(1, -4) .. "y" end
+	if #w > 4 and w:sub(-2) == "ed" then return w:sub(1, -3) end
+	if #w > 3 and w:sub(-1) == "s" and w:sub(-2) ~= "ss" then return w:sub(1, -2) end
+	return w
+end
+
+--- Does a statistic's name say every one of `stems` (a name's word starting with it)?
+local function NameSays(e, stems)
+	local words = {}
+	for w in ns.QuestionName(tostring(e.name)):gmatch("%S+") do words[#words + 1] = ST.Stem(w) end
+	for _, s in ipairs(stems) do
+		local found = false
+		for _, w in ipairs(words) do
+			if w == s or (#s >= 3 and w:sub(1, #s) == s) then found = true break end
+		end
+		if not found then return false end
+	end
+	return true
+end
+
+--- The question: { words = the stems to find in a name }, or nil when the line isn't about statistics. It takes a line
+--- that says "statistics" (or "stats" with "my": "my stats" is the character sheet's too, so not alone), or asks "how
+--- many / how much" of something a statistic's name says ("how many times have i died": Total deaths and the rest).
+function ST.Question(text)
+	local p = ns.providers.statistics
+	if not p then return nil end
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	local words = {}
+	for w in t:gmatch("%S+") do words[#words + 1] = w end
+	local said, howMany = false, false
+	for i, w in ipairs(words) do
+		if w == "statistic" or w == "statistics" then said = true end
+		if STAT_WORD[w] and (words[i - 1] == "my" or words[i + 1] == "statistics") then said = true end
+		if w == "how" and (words[i + 1] == "many" or words[i + 1] == "much") then howMany = true end
+	end
+	if not (said or howMany) then return nil end
+	local stems = {}
+	for _, w in ipairs(words) do
+		if not ASK[w] then
+			local s = ST.Stem(w)
+			if s then stems[#stems + 1] = s end
+		end
+	end
+	if not said and #stems == 0 then return nil end
+	if #stems > 0 then
+		-- (other words: only those a statistic's name says, else not this question: "how many linen do i have")
+		local any = false
+		for _, e in ipairs(ns:GetEntries(p)) do
+			if NameSays(e, stems) then any = true break end
+		end
+		if not any and not said then return nil end
+	end
+	return { words = stems }
+end
+
+--- The question as Advanced syntax: its answer and its Alt+` (a search question).
+function ST.Line(q)
+	local parts = { "@statistic" }
+	for _, w in ipairs(q and q.words or {}) do parts[#parts + 1] = w end
+	return table.concat(parts, " ") .. " "
+end
+ST.ToAdvanced = ST.Line
+
+function ST.Footer(q, rows)
+	return L["Your statistics, as the Statistics tab of your character window counts them"]
+end
+
+function ST.None(q)
+	if not _G.GetStatisticsCategoryList then return { ns.NoteRow(L["This client has no statistics."]) } end
+	return { ns.NoteRow(L["No statistic like that"]) }
+end

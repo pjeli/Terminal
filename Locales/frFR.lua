@@ -3887,4 +3887,10 @@ L["Hide minimap buttons at login"] = "Masquer les boutons de minicarte à la con
 L["No longer hidden after every login."] = "Ne sont plus masqués après chaque connexion."
 L["They're hidden after every login too (.minimap show stops that)."] = "Ils sont aussi masqués après chaque connexion (.minimap show arrête cela)."
 L["hide them now and after every login"] = "les masquer maintenant et après chaque connexion"
+L["%s: %s (the Statistics tab of your character window)."] = "%s : %s (l'onglet Statistiques de votre fenêtre de personnage)."
+L["No statistic like that"] = "Aucune statistique de ce genre"
+L["Statistic"] = "Statistique"
+L["This client has no statistics."] = "Ce client n'a pas de statistiques."
+L["Your statistics, as the Statistics tab of your character window counts them"] = "Vos statistiques, telles que l'onglet Statistiques de votre fenêtre de personnage les compte"
+L["none yet"] = "aucune encore"
 --@end-do-not-package@
