@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.13.8", when = "in testing",
+		v = "1.13.9", when = "in testing",
 		items = {
+			"Copy keybinds from another character: \"copy keybinds from <name>\" lists what differs, Enter copies one, the top row all of them; \"undo keybind copy\" puts yours back. Each character's keybinds are kept from its next login.",
 			"Broken macros: \"broken macros\", \"macros that don't work\" (@macro is:broken) list the macros that cast or use something you don't know or don't have, each row saying which line (\"line 2: Pyroblast isn't a spell you know or an item you have\").",
 			"\"Will my quests level me?\": your quest log, the most experience first, and what they give together against your next level (\"Ready to turn in: 2 give 1,650 xp, 1,350 short of level 31 · Your quests: 3 give 5,100 xp, enough for level 31\").",
 			"Your statistics since you logged in: \"today's stats\", \"stats this session\", \"what have i done today\" list what moved, the most first (\"Creatures killed: +212 since login\"); every statistic's row says it too.",

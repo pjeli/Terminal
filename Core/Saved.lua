@@ -37,6 +37,7 @@ SV.GROUPS = {
 	{ name = "vendors", keys = { "vendorItems", "repairVendor", "buyback" }, label = L["vendors and buyback"],
 		lists = { "buyback", "durability" } },
 	{ name = "books", keys = { "lore" }, label = L["books read"] },
+	{ name = "keybinds", keys = { "keybindsByChar", "keybindsBackup" }, label = L["your characters' keybinds (to copy between them)"] },
 	{ name = "statistics", keys = { "statsAtLogin" }, label = L["your statistics at login (\"since login\" counts from them)"] },
 	-- (bonus: reads every item's tooltip once; kept for the client build, read again on a new one: Bonus.lua)
 	{ name = "bonuses", keys = { "bonusIndex" }, label = L["items' bonuses read from their tooltips"], rebuilt = true,

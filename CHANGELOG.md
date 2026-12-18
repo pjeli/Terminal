@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.9 (in testing)
+
+**Copy keybinds between characters** (the player's pick)
+- Each character's keybinds are kept (saved data, its own group: "your characters' keybinds") when you log in and a
+  moment after they change; Terminal's own Enter, bound for a press, isn't counted.
+- "copy keybinds from <name>", "compare keybinds with <name>" (a first name, a surname or the start of one): one row
+  per action that differs, saying theirs and yours; Enter copies that one. On top, "Copy all N from <name>". Actions
+  of addons this character doesn't have are left out (the footer counts them). Several characters matching: pick one.
+- Before the first change, yours are kept: "undo keybind copy" (or the row at the bottom) puts them back. Keybinds
+  saved to the binding set you use; with account-wide keybinds the footer says a copy changes them for every
+  character using them. Nothing changes in combat.
+- No new files: a /reload is enough (another character's keybinds are kept from its next login).
+
 ## 1.13.8 (in testing)
 
 **Broken macros** (the player's pick)

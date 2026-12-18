@@ -92,6 +92,9 @@ Scan.ANSWERS = {
 	-- "how many times have i died", "how much gold have i looted", "my statistics": @statistic, the Statistics tab's
 	-- counts (Providers/Statistics.lua, 1.13.3)
 	Asks("Statistics", { examples = { "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics", "todays stats", "stats this session", "what have i done today" } }),
+	-- "copy keybinds from <name>", "undo keybind copy": what differs from another character's (Keybinds.lua, 1.13.9)
+	Asks("KeybindCopy", { over = { "Keybinds" }, examples = { "copy keybinds from plamen", "compare keybinds with plamen", "undo keybind copy" },
+		custom = "two characters' keybinds compared: rows that change your bindings, no list holds them" }),
 	-- "broken macros", "macros that don't work": @macro is:broken (Providers/Macros.lua, 1.13.8)
 	Asks("Macros", { examples = { "broken macros", "macros that dont work", "which macros are broken" } }),
 	-- "free keys", "what's on f", "spells on my bars without a key": the keybinding helper (Providers/Keybinds.lua, 1.13.4)

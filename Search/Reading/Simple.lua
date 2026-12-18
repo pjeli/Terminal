@@ -338,6 +338,7 @@ E.VERBS = {
 	currency = { L["show"] }, panels = { L["open"] },
 	gameoptions = { L["show in options"] }, keybinds = function(e) -- (a free key: Enter starts Quick Keybind Mode, Keybinds.lua)
 		if e.free then return L["quick keybind mode"] end
+		if e.actionVerb then return e.actionVerb end -- (copying another character's: "copy it", "copy all", "undo")
 		return L["show in keybindings"], L["quick keybind mode"]
 	end,
 	terminal = TerminalVerbs,

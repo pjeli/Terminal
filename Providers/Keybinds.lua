@@ -17,6 +17,9 @@ local L = ns.L
 -- nothing is bound to as rows (is:free; Enter starts Quick Keybind Mode); bind:ctrl-f, what a key does (bind:f: with
 -- any modifier); is:unbound, actions with no key; @spell is:nokey, spells on your bars with no key.
 --   "free keys", "free ctrl keys", "what's on f", "what does ctrl-2 do", "spells on my bars without a key"  (K.Question)
+-- Copying keybinds between characters (1.13.9, the player's pick): each character's keybinds are kept (saved data,
+-- group "keybinds") when you log in and whenever they change; "copy keybinds from <name>" lists what differs, each row
+-- copying that one, a row on top copying them all (yours kept first: "undo keybind copy" puts them back).
 
 local K = {}
 ns.Keybinds = K
@@ -543,4 +546,295 @@ function K.None(q)
 	if q.nokey then return { ns.NoteRow(L["Every spell on your bars has a key"]) } end
 	if q.on then return { ns.NoteRow(L["Nothing is bound to %s"]:format(K.KeyText(q.on))) } end
 	return { ns.NoteRow(L["Every key like that is bound"]) }
+end
+
+----------------------------------------------------------------------
+-- Copying keybinds between characters: "copy keybinds from <name>", "undo keybind copy" (1.13.9)
+----------------------------------------------------------------------
+
+local KC = {}
+ns.KeybindCopy = KC
+local SEP = ns.DETAIL_SEP
+KC.RECORD_DELAY = 1 -- (s after the bindings change before they're kept: several changes at once kept once)
+
+--- Your keybinds now, as the game lists them: { [command] = { key, ... } } and the commands in the list's order.
+function KC.Current()
+	local map, order = {}, {}
+	if not (GetNumBindings and GetBinding) then return map, order end
+	for i = 1, ns.Num(ns.Safe(GetNumBindings)) or 0 do
+		local got = { pcall(GetBinding, i) }
+		local command = got[1] and Str(got[2])
+		if command and not command:find("^HEADER_") then
+			order[#order + 1] = command
+			local keys = {}
+			for j = 4, #got do local k = Str(got[j]) if k then keys[#keys + 1] = k end end
+			map[command] = keys
+		end
+	end
+	return map, order
+end
+
+local function Packed(keys) return #keys > 0 and table.concat(keys, "\t") or nil end
+local function Unpacked(s)
+	local out = {}
+	for k in tostring(s or ""):gmatch("[^\t]+") do out[#out + 1] = k end
+	return out
+end
+
+--- Keeps this character's keybinds (those bound), with its name and when.
+function KC.Record()
+	local guid = ns.PlayerGUID()
+	local all = guid and ns.DbTable("keybindsByChar")
+	if not all then return end
+	local map = KC.Current()
+	local b = {}
+	for command, keys in pairs(map) do b[command] = Packed(keys) end
+	all[guid] = { name = ns.CharacterName(), at = ns.Now(), set = ns.Num(ns.Safe(GetCurrentBindingSet)), b = b }
+end
+
+local recordSoon = false
+local recorder = CreateFrame("Frame")
+pcall(recorder.RegisterEvent, recorder, "PLAYER_LOGIN")
+pcall(recorder.RegisterEvent, recorder, "UPDATE_BINDINGS")
+recorder:SetScript("OnEvent", function(_, event)
+	-- (Terminal's own Enter, bound a moment for a press, isn't a change of yours)
+	local at = ns.Secure and ns.Secure.boundAt
+	if event == "UPDATE_BINDINGS" and at and GetTime() - at < 0.5 then return end
+	if recordSoon then return end
+	recordSoon = true
+	C_Timer.After(KC.RECORD_DELAY, function() recordSoon = false KC.Record() end)
+end)
+KC.recorder = recorder -- (tests)
+
+--- Your other characters with keybinds kept: { { guid, name, record } }, by name.
+function KC.Others()
+	local me = ns.PlayerGUID()
+	local out = {}
+	for guid, r in pairs(ns.DbTable("keybindsByChar") or {}) do
+		if guid ~= me and type(r) == "table" and type(r.b) == "table" and type(r.name) == "string" then out[#out + 1] = { guid, r.name, r } end
+	end
+	table.sort(out, function(a, b) return a[2] < b[2] end)
+	return out
+end
+
+--- The characters a typed name means: the one named so, else those whose name starts with it or has it as a word.
+function KC.Named(typed)
+	local exact, near = {}, {}
+	for _, o in ipairs(KC.Others()) do
+		local n = ns.QuestionName(o[2])
+		if n == typed then exact[#exact + 1] = o
+		elseif n:sub(1, #typed) == typed or (" " .. n .. " "):find(" " .. typed .. " ", 1, true) then near[#near + 1] = o end
+	end
+	return #exact > 0 and exact or near
+end
+
+local function Same(a, b)
+	if #a ~= #b then return false end
+	local x, y = {}, {}
+	for i, k in ipairs(a) do x[i] = k end
+	for i, k in ipairs(b) do y[i] = k end
+	table.sort(x) table.sort(y)
+	for i = 1, #x do if x[i] ~= y[i] then return false end end
+	return true
+end
+
+--- What differs between a character's kept keybinds and yours: { { command, theirs = keys, mine = keys } } in the
+--- game's order, and how many of theirs are for actions this character doesn't have (an addon not here).
+function KC.Diffs(record)
+	local mine, order = KC.Current()
+	local theirs = record.b or {}
+	local out, missing = {}, 0
+	for _, command in ipairs(order) do
+		local t, m = Unpacked(theirs[command]), mine[command] or {}
+		if not Same(t, m) then out[#out + 1] = { command = command, theirs = t, mine = m } end
+	end
+	for command in pairs(theirs) do if mine[command] == nil then missing = missing + 1 end end
+	return out, missing
+end
+
+--- Gives one action the keys it has on the other character (your keys for it let go first). True when the game took it.
+local function Apply(command, keys, mine)
+	for _, k in ipairs(mine or {}) do ns.Safe(SetBinding, k) end
+	local ok = true
+	for _, k in ipairs(keys) do if not ns.Safe(SetBinding, k, command) then ok = false end end
+	return ok
+end
+local function Save() ns.Safe(SaveBindings, ns.Num(ns.Safe(GetCurrentBindingSet)) or 1) end
+
+--- Keeps your keybinds before a copy (what "undo keybind copy" puts back).
+function KC.Backup()
+	local guid = ns.PlayerGUID()
+	local all = guid and ns.DbTable("keybindsBackup")
+	if not all then return end
+	local map = KC.Current()
+	local b = {}
+	for command, keys in pairs(map) do b[command] = Packed(keys) end
+	all[guid] = { at = ns.Now(), b = b }
+end
+function KC.BackupOf()
+	local guid = ns.PlayerGUID()
+	local all = guid and ns.DbTable("keybindsBackup")
+	local r = all and all[guid]
+	return type(r) == "table" and type(r.b) == "table" and r or nil
+end
+
+local function InCombat() return InCombatLockdown and InCombatLockdown() end
+local function Said(msg) ns:Print(msg) end
+
+--- Copies every difference (yours kept first). Returns how many.
+function KC.CopyAll(record)
+	if InCombat() then Said(L["Keybinds can't be changed in combat."]) return 0 end
+	-- (yours from before the first change kept: a row copied one, then all; undo goes back past both)
+	if not KC.BackupOf() then KC.Backup() end
+	local diffs = KC.Diffs(record)
+	for _, d in ipairs(diffs) do Apply(d.command, d.theirs, d.mine) end
+	Save()
+	KC.Record()
+	Said(L["Copied %d keybinds from %s (\"undo keybind copy\" puts yours back)."]:format(#diffs, tostring(record.name)))
+	return #diffs
+end
+
+--- Puts back the keybinds kept before the last copy.
+function KC.Undo()
+	local r = KC.BackupOf()
+	if not r then Said(L["No keybind copy to undo."]) return false end
+	if InCombat() then Said(L["Keybinds can't be changed in combat."]) return false end
+	local mine, order = KC.Current()
+	for _, command in ipairs(order) do
+		local keys = Unpacked(r.b[command])
+		if not Same(keys, mine[command] or {}) then Apply(command, keys, mine[command]) end
+	end
+	Save()
+	local all = ns.DbTable("keybindsBackup")
+	if all then all[ns.PlayerGUID()] = nil end
+	KC.Record()
+	Said(L["Your keybinds are as they were before the copy."])
+	return true
+end
+
+local function KeysOf(keys)
+	if #keys == 0 then return L["not bound"] end
+	local t = {}
+	for _, k in ipairs(keys) do t[#t + 1] = KeysText(k) or k end
+	return table.concat(t, ", ")
+end
+local function NameOf(command)
+	local n = Str(_G["BINDING_NAME_" .. command])
+	if not n and GetBindingName then local ok, x = pcall(GetBindingName, command) n = ok and Str(x) or nil end
+	return n or command
+end
+
+-- the rows' Enter
+local function CopyOne(e)
+	if InCombat() then Said(L["Keybinds can't be changed in combat."]) return end
+	if not KC.BackupOf() then KC.Backup() end -- (the first change of a copy keeps yours: undo puts them back)
+	Apply(e.copyCommand, e.copyKeys, e.copyMine)
+	Save()
+	KC.Record()
+	Said(L["%s: %s, as %s has it."]:format(tostring(e.name), KeysOf(e.copyKeys), tostring(e.copyFrom)))
+end
+local function CopyEvery(e) KC.CopyAll(e.copyRecord) end
+local function UndoRow() KC.Undo() end
+local function WriteName(e)
+	local UI = ns.UI
+	local line = "copy keybinds from " .. e.pickName
+	if UI and UI.WalkTo then UI:WalkTo(line) elseif UI and UI.SetQuery then UI:SetQuery(line, #line) end
+end
+
+local LABEL = "|cffffb2bf" .. L["Keybind"] .. "|r"
+local function Row(t)
+	t.kind, t.kindLabel, t.raw, t.icon = "keybinds", LABEL, true, ICON
+	t.noCombat = true
+	return t
+end
+
+--- "copy keybinds from <name>", "compare keybinds with <name>", "keybinds from <name>": { name = typed };
+--- "undo keybind copy": { undo = true }; nil otherwise.
+function KC.Question(text)
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	local words = {}
+	for w in t:gmatch("%S+") do words[#words + 1] = w end
+	local key, undo = false, false
+	for _, w in ipairs(words) do
+		if KEY_WORD[w] then key = true end
+		if w == "undo" or w == "revert" or w == "restore" then undo = true end
+	end
+	if not key then return nil end
+	if undo then
+		for _, w in ipairs(words) do
+			if not (KEY_WORD[w] or w == "undo" or w == "revert" or w == "restore" or w == "copy" or w == "the" or w == "my"
+				or w == "last" or w == "copied") then return nil end
+		end
+		return { undo = true }
+	end
+	-- the name: what follows "from" / "with" / "of" / "like"
+	for i, w in ipairs(words) do
+		if w == "from" or w == "with" or w == "of" or w == "like" then
+			local before = {}
+			for j = 1, i - 1 do before[#before + 1] = words[j] end
+			for _, b in ipairs(before) do
+				if not (KEY_WORD[b] or b == "copy" or b == "compare" or b == "import" or b == "take" or b == "use" or b == "my"
+					or b == "the" or b == "same" or b == "get") then return nil end
+			end
+			local rest = {}
+			for j = i + 1, #words do rest[#rest + 1] = words[j] end
+			if #rest == 0 or #rest > 3 then return nil end
+			return { name = table.concat(rest, " ") }
+		end
+	end
+	return nil
+end
+
+--- Its rows: what differs from that character, a row copying all of it on top; the footer.
+function KC.Answer(q)
+	q = q or {}
+	local rows = {}
+	local backup = KC.BackupOf()
+	if q.undo then
+		if not backup then return { ns.NoteRow(L["No keybind copy to undo."]) }, L["Keybinds"] end
+		rows[1] = Row({ key = "keycopy:undo", name = L["Put back your keybinds from before the copy"], detail = ns.Ago(ns.Now() - (backup.at or ns.Now())),
+			activate = UndoRow, actionVerb = L["undo"], _score = 100 })
+		return rows, L["Keybinds"]
+	end
+	local found = KC.Named(q.name or "")
+	if #found == 0 then
+		local names = {}
+		for _, o in ipairs(KC.Others()) do names[#names + 1] = o[2] end
+		local say = #names > 0 and L["Keybinds kept for: %s (each when it last logged in)"]:format(table.concat(names, ", "))
+			or L["No other character's keybinds kept yet: log in on it once."]
+		return { ns.NoteRow(L["No keybinds kept for %s"]:format(q.name or "?"), say) }, L["Keybinds"]
+	end
+	if #found > 1 then
+		for i, o in ipairs(found) do
+			rows[i] = Row({ key = "keycopy:pick:" .. o[1], name = o[2], detail = L["Enter: compare with this one"], pickName = ns.QuestionName(o[2]),
+				activate = WriteName, staysOpen = true, actionVerb = L["compare"], _score = 100 - i })
+		end
+		return rows, L["Which character?"]
+	end
+	local o = found[1]
+	local r = o[3]
+	local diffs, missing = KC.Diffs(r)
+	if #diffs == 0 then
+		rows[1] = ns.NoteRow(L["Your keybinds are the same as %s's"]:format(o[2]))
+	else
+		rows[1] = Row({ key = "keycopy:all", name = L["Copy all %d from %s"]:format(#diffs, o[2]),
+			detail = L["yours kept first: \"undo keybind copy\" puts them back"], copyRecord = r, copyAll = true,
+			activate = CopyEvery, actionVerb = L["copy all"], _score = 1000 })
+		for i, d in ipairs(diffs) do
+			local name = NameOf(d.command)
+			rows[#rows + 1] = Row({ key = "keycopy:" .. d.command, name = name,
+				detail = ns.Detail(L["%s: %s"]:format(o[2], KeysOf(d.theirs)), L["yours: %s"]:format(KeysOf(d.mine))),
+				copyCommand = d.command, copyKeys = d.theirs, copyMine = d.mine, copyFrom = o[2], copyOne = true,
+				activate = CopyOne, actionVerb = L["copy it"], _score = 999 - i })
+		end
+	end
+	if backup then
+		rows[#rows + 1] = Row({ key = "keycopy:undo", name = L["Put back your keybinds from before the copy"], detail = ns.Ago(ns.Now() - (backup.at or ns.Now())),
+			activate = UndoRow, actionVerb = L["undo"], _score = 1 })
+	end
+	local note = L["%s's keybinds, kept %s"]:format(o[2], ns.Ago(ns.Now() - (r.at or ns.Now())))
+	if missing > 0 then note = note .. SEP .. L["%d for addons not here, left out"]:format(missing) end
+	if (ns.Num(ns.Safe(GetCurrentBindingSet)) or 2) == 1 then note = note .. SEP .. L["yours are account-wide: a copy changes them for every character using them"] end
+	return rows, note
 end
