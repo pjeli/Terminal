@@ -677,6 +677,8 @@ function Scan.Finalize(self, q, out)
 	if q.sortField and ns.Bar then ns.Bar.SortRows(out, q.sortField, limit or Score.MAX_RESULTS, overBudget) end
 	local res = SortAndTrim(out, limit, overBudget)
 	if kinds and kinds.quests and kinds.questie then res = Scan.OneQuest(res) end
+	-- (sort:xp, sort:money: each row kept says its value; Bar.lua)
+	if q.sortField and ns.Bar and ns.Bar.NoteRows then ns.Bar.NoteRows(res, q.sortField) end
 	if act and act.map and #res == 0 then return PseudoEntries({ EASY_NONE }) end -- ("use xyzzy": say so)
 	-- an action word: each row's Enter does it ("use": the item's Shift+Enter action)
 	if act and act.map then

@@ -522,7 +522,8 @@ F.SORTS = { distance = "distance", dist = "distance", nearest = "distance", near
 	standing = "standing", rep = "standing", reputation = "standing",
 	list = "list", listed = "list", order = "list", -- (the lists' own order, never your picks first)
 	grey = "grey", gray = "grey", -- (grey quests first, then by level)
-	cantake = "cantake", need = "need", easiest = "need" }
+	cantake = "cantake", need = "need", easiest = "need",
+	xp = "xp", exp = "xp", experience = "xp", money = "pays", pays = "pays" }
 -- the sorts that don't turn round: the plan's, the biggest upgrades (a field's do: sort:-level; distance too)
 local NO_REVERSE = { plan = true, best = true }
 --- A sort's field and whether it's turned round: "-level" -> "level", true; "level" -> "level", false.

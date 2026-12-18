@@ -103,6 +103,9 @@ Scan.ANSWERS = {
 	Asks("RepQuests", { custom = "ranked by the reputation the faction asked for gives",
 		examples = { "quests for stormwind rep", "stormwind rep quests" } }),
 	-- "tailoring quests", "daily quests", "quests that need honored with stormwind": Rewards.lua's ns.QuestNeeds
+	-- "best xp quests", "my best xp quests", "quests that pay the most": sort:xp, sort:money (Providers/Quests.lua, 1.13.5)
+	-- (over the zones' "where should i level": a line saying "quests" is about quests, not where to go)
+	Asks("QuestXP", { over = { "Zones" }, examples = { "best xp quests", "quests worth the most xp", "my best xp quests", "quests that pay the most" } }),
 	Asks("QuestNeeds", { examples = { "tailoring quests", "daily quests" }, custom = "a standing needed: no filter says it" }),
 	Asks("QuestsHere", { over = { "Zones" }, custom = "your level or zone not known: says so", examples = { "quests here", "zone quests" } }),
 	Asks("CanCraft", { examples = { "what can i craft", "what can i cook" } }),

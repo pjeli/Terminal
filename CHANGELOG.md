@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.13.5 (in testing)
+
+**Quests by experience and money** (the player's pick)
+- `xp:>2000` and `sort:xp` (the most first) for your quest log (`@quest`) and Questie's quests (`@questie`): the
+  experience each gives you now, as its tooltip already said it (the game's number, else QuestieDB's scaled to your
+  level). Sorted so, each row says it: "+3,450 xp".
+- `pays:>1g` and `sort:money` (also `sort:pays`): the money a quest pays, where the game knows it (your log's
+  quests, and those whose data it has loaded). `reward:` stays the quests' reward items.
+- Questions: "best xp quests" (`@questie is:cantake sort:xp`: the quests you can take now), "quests worth the most
+  xp", "best xp quests in duskwood", "my best xp quests" (your log), "quests that pay the most". At the level cap the
+  footer says quests give no experience and points at `sort:money`.
+- The numbers are kept per quest while your level stays the same; a level up, new quest data or a change to your
+  log has them read again. The bar's Sort offers Experience and Quest money where quests are listed.
+- No new files: a /reload is enough.
+
 ## 1.13.4 (in testing)
 
 **A keybinding helper** (the player's pick: "free keys", "spells on my bars without a key", "what's on F")

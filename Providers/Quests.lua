@@ -570,6 +570,112 @@ function QT.Money(id)
 	return m and m > 0 and m or nil
 end
 
+-- xp: and sort:xp, pays: and sort:money (1.13.5, the player's pick): a quest row's experience and money, as its
+-- tooltip says them. Kept per quest for your level (a sort over Questie's thousands asks once each), forgotten when you
+-- level, when a quest's data comes in, or your log changes.
+local xpKept, moneyKept, keptLevel = {}, {}, nil
+local function Fresh()
+	local me = _G.UnitLevel and Num(Call(_G.UnitLevel, "player"))
+	if me ~= keptLevel then xpKept, moneyKept, keptLevel = {}, {}, me end
+end
+local forget = CreateFrame("Frame")
+for _, ev in ipairs({ "PLAYER_LEVEL_UP", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE" }) do pcall(forget.RegisterEvent, forget, ev) end
+forget:SetScript("OnEvent", function() if next(xpKept) or next(moneyKept) then xpKept, moneyKept = {}, {} end end)
+QT.xpForget = forget -- (tests)
+
+--- The quest a row is (a quest in your log, Questie's), or nil.
+function QT.RowQuest(e)
+	if e.kind ~= "quests" and e.kind ~= "questie" then return nil end
+	local q = rawget(e, "qid") or e.qid or rawget(e, "questID") or e.questID
+	return type(q) == "number" and q or nil
+end
+
+--- The experience a quest row gives you now (0 at the level cap), or nil when nobody says.
+function QT.RowXP(e)
+	local id = QT.RowQuest(e)
+	if not id then return nil end
+	Fresh()
+	local x = xpKept[id]
+	if x == nil then x = QT.Experience(id) or false; xpKept[id] = x end
+	return x or nil
+end
+
+--- The money a quest row pays (copper), or nil when the game doesn't say (a quest whose data it hasn't loaded).
+function QT.RowMoney(e)
+	local id = QT.RowQuest(e)
+	if not id then return nil end
+	Fresh()
+	local m = moneyKept[id]
+	if m == nil then m = QT.Money(id) or false; moneyKept[id] = m end
+	return m or nil
+end
+
+--- At the level cap (quests give no experience)?
+function QT.AtCap()
+	local me = _G.UnitLevel and Num(Call(_G.UnitLevel, "player"))
+	local cap = MaxLevel()
+	return me ~= nil and cap ~= nil and me >= cap
+end
+
+-- "best xp quests", "quests worth the most xp", "my best xp quests", "quests that pay the most" (a search question:
+-- @questie is:cantake sort:xp, the quests you can take now; "my": your log's; money: your log's, the quests the game
+-- knows the reward of)
+local QX = {}
+ns.QuestXP = QX
+local XP_WORD = { xp = true, exp = true, experience = true }
+local MONEY_WORD = { money = true, gold = true, pay = true, pays = true, paying = true, coin = true, coins = true }
+local MOST = { best = true, most = true, top = true, highest = true, biggest = true, ["for"] = true, worth = true,
+	give = true, gives = true, giving = true, reward = true, rewards = true }
+local QUEST = { quest = true, quests = true }
+local LITTLE = { the = true, a = true, that = true, which = true, what = true, are = true, is = true, me = true, show = true,
+	list = true, of = true, to = true, i = true, can = true, take = true, available = true, now = true, with = true,
+	["do"] = true, should = true, get = true, ["in"] = true, log = true, quest = true, quests = true }
+
+--- The question: { money = bool, mine = bool, words = { ... } }, or nil.
+function QX.Question(text)
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	local xp, money, quest, most, mine = false, false, false, false, false
+	local words = {}
+	for w in t:gmatch("%S+") do
+		if XP_WORD[w] then xp = true
+		elseif MONEY_WORD[w] then money = true
+		elseif QUEST[w] then quest = true
+		elseif MOST[w] then most = true
+		elseif w == "my" or w == "mine" then mine = true
+		elseif not LITTLE[w] then words[#words + 1] = w end
+	end
+	if not (quest and (xp or money) and (most or money)) or (xp and money) then return nil end
+	-- (other words: a zone or a quest's name; "best xp quests in duskwood")
+	if #words > 3 then return nil end
+	return { money = money, mine = mine or money, words = words }
+end
+
+--- The question as Advanced syntax: its answer and its Alt+` (a search question).
+function QX.Line(q)
+	q = q or {}
+	local parts = { q.mine and "@quest" or "@questie" }
+	if not q.mine then parts[#parts + 1] = "is:cantake" end
+	for _, w in ipairs(q.words or {}) do parts[#parts + 1] = w end
+	parts[#parts + 1] = q.money and "sort:money" or "sort:xp"
+	return table.concat(parts, " ") .. " "
+end
+QX.ToAdvanced = QX.Line
+
+function QX.Footer(q, rows)
+	q = q or {}
+	if q.money then return L["The money each quest in your log pays, the most first"] end
+	if QT.AtCap() then return L["You're at the level cap: quests give no experience (sort:money: the money they pay)"] end
+	if q.mine then return L["The experience each quest in your log gives you now, the most first"] end
+	return L["Quests you can take now, the most experience for you first (the game's number, else QuestieDB's)"]
+end
+
+function QX.None(q)
+	q = q or {}
+	if q.mine or q.money then return { ns.NoteRow(L["No quest in your log like that"]) } end
+	return { ns.NoteRow(L["No quest you can take now like that"]) }
+end
+
 -- the items: { { name, texture, count, quality } } given, and those to choose one of
 local function Items(id)
 	local given, choose = {}, {}

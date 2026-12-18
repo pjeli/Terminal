@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.13.4", when = "in testing",
+		v = "1.13.5", when = "in testing",
 		items = {
+			"Quests by the experience they give you: \"best xp quests\" (the ones you can take now, the most first, each saying \"+3,450 xp\"), \"my best xp quests\", \"quests that pay the most\"; xp:>2000, sort:xp, pays:>1g, sort:money.",
 			"A keybinding helper: \"free keys\" (\"free ctrl keys\") lists the keys nothing is bound to, Enter starts Quick Keybind Mode; \"what's on f\" says what F, Ctrl-F, Shift-F and Alt-F do; \"spells on my bars without a key\". Action buttons' keybinds say what the button holds (\"Action Button 3: Fireball\"), so @keybind fireball finds its key.",
 			"Your statistics, as the Statistics tab of your character window counts them (@stat): \"how many times have i died\", \"how much gold have i looted\", \"my statistics\"; each with its count, Enter points at the tab, Shift+Enter puts \"Total deaths: 42\" in the chat box.",
 			"Hide the minimap buttons after every login too: \".minimap hide always\" (or the setting \"Hide minimap buttons at login\"); \".minimap show\" turns it off. Buttons their addon can't keep hidden (ItemSwap's, GlowingBars') no longer come back at each login.",

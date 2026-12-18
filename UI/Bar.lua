@@ -95,6 +95,17 @@ B.SORTS = {
 	{ id = "grey", label = L["Grey first"], field = "grey", asc = true, tie = "level" },
 	-- (recipes to learn: the least skill first, then by profession and name, "recipes i can learn")
 	{ id = "need", label = L["Skill needed"], field = "need", asc = true, tie = "prof" },
+	-- (quests: the most experience for you first, the most money; each row saying it: B.NoteRows, 1.13.5)
+	{ id = "xp", label = L["Experience"], field = "xp", note = function(e)
+		local QT = ns.QuestTip
+		local x = QT and QT.RowXP(e)
+		return x and x > 0 and L["+%s xp"]:format(ns.Thousands(x)) or nil
+	end },
+	{ id = "pays", label = L["Quest money"], field = "pays", note = function(e)
+		local QT = ns.QuestTip
+		local m = QT and QT.RowMoney(e)
+		return m and ns.Money(m) or nil
+	end },
 }
 B.DISTANCE_FIELD = { id = "distance", field = "distance", asc = true } -- (a later part of a sort: SortSpec)
 -- what Group offers: Aggregate's fields that name something
@@ -490,6 +501,18 @@ local function SortSpec(id)
 	return s, Ascending(s, rev), more
 end
 B.SortSpec = SortSpec
+
+--- The rows kept after a sort whose value isn't on them otherwise (sort:xp: "+3,450 xp"): each a view with the value
+--- before its own detail (one copy, as a distance's view: Distances.lua's I.NearView). `rows` is changed in place.
+function B.NoteRows(rows, id)
+	local s = SortSpec(id)
+	if not (s and s.note) then return rows end
+	for i, e in ipairs(rows) do
+		local ok, n = pcall(s.note, e)
+		if ok and n then rows[i] = setmetatable({ detail = ns.Detail(n, e.detail) }, { __index = e }) end
+	end
+	return rows
+end
 
 function B.SortRows(rows, id, keep, overBudget)
 	local s, asc, more = SortSpec(id)

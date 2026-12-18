@@ -55,6 +55,24 @@ local function Levels(e)
 	end
 end
 
+-- xp:>2000, pays:>1g: a quest's experience for you now and the money it pays (Quests.lua, as its tooltip says them;
+-- 1.13.5; reward: is the quests' reward items, Rewards.lua)
+KEYS.xp = function(v)
+	local r = Range(v)
+	return r and function(e)
+		local QT = ns.QuestTip
+		return QT ~= nil and r(QT.RowXP(e)) or false
+	end
+end
+KEYS.exp, KEYS.experience = KEYS.xp, KEYS.xp
+KEYS.pays = function(v)
+	local r = F.MoneyRange(v)
+	return r and function(e)
+		local QT = ns.QuestTip
+		return QT ~= nil and r(QT.RowMoney(e)) or false
+	end
+end
+
 local function Count(e)
 	local n = e.total or e.count
 	return type(n) == "number" and n or nil
@@ -753,7 +771,7 @@ F.VALUES = {
 	-- (no "warband": WoW Forever has no warband bank)
 	["in"] = { "bags", "bank", "mail", "guild", "equipped" },
 	faction = { "horde", "alliance", "neutral", "friendly" },
-	sort = { "distance", "plan", "best", "name", "level", "ilvl", "quality", "value", "count", "damage", "line", "owner", "standing", "progress", "list", "grey", "cantake", "need" },
+	sort = { "distance", "plan", "best", "name", "level", "ilvl", "quality", "value", "count", "damage", "line", "owner", "standing", "progress", "list", "grey", "cantake", "need", "xp", "money" },
 	fish = { "mine", "75", "150", "225", "300" },
 	cast = { "instant", "channeled", "<2", ">=3" }, cost = { "0", "mana", "rage", "energy", "<100" },
 	range = { "melee", "self", "30", ">=30" }, cd = { "0", "<10", ">60" },
@@ -830,7 +848,7 @@ F.APPLIES = {
 		name = { "items", "spells", "classspells", "talents", "quests", "recipes" }, level = { "quests", "classspells", "recipes" },
 		damage = { "combatlog" }, line = { "attune" }, owner = { "shared" }, standing = { "reputation" }, progress = { "achievements", "quests" },
 		grey = { "quests" },
-		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" },
+		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" }, xp = { "questie", "quests" }, money = { "questie", "quests" },
 		-- (sort:list: the lists that keep an order of their own)
 		list = { "quests", "spells", "history", "buyback", "lootlog", "combatlog", "lockouts", "auctions", "calendar", "groupquests",
 			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox", "leyline", "crate", "bis" } },
@@ -945,6 +963,7 @@ F.HELP = {
 	{ "is:openable", L["lockboxes (@lockbox): openable (your Lockpicking opens it now), carried (you carry one); skillup, orange yellow green grey red: their colour at your skill; sort:need: the least skill first"] },
 	{ "is:todo", L["quests: done todo complete (ready = complete) grey leftbehind drop; achievements: done todo; items: usable equippable quest soulbound boe enchanted unenchanted; recipes: craftable skillup (orange or yellow) orange yellow green grey; mounts, pets, toys: favorite; items, loot: favorite (starred in DungeonJournal)"] },
 	{ "is:ready", L["spells: ready (off cooldown) passive unplaced (not on any bar or key); currencies: capped; NPCs: vendor trainer classtrainer proftrainer flightmaster innkeeper banker repair..."] },
+	{ "xp:>2000", L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:money: the money it pays, when the game knows it"] },
 	{ "is:free", L["@keybind: free (the keys nothing is bound to: Enter starts Quick Keybind Mode), unbound (actions with no key); bind:ctrl-f: what that key does (bind:f: with any modifier); @spell is:nokey: spells on your bars that no key presses"] },
 	{ "is:known", L["@spell: only your spellbook (without it, the spells you don't know yet are listed too, any class's)"] },
 	{ "is:unknown", L["@recipe: the recipes of your professions you don't know yet, with how each is learned (is:learnable: those your skill allows now)"] },

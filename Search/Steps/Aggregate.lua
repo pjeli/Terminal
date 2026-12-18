@@ -198,6 +198,9 @@ A.FIELDS = {
 			local n = f.num(e)
 			return n and (ns.StandingName(n) or tostring(n)) or nil -- (Util.lua)
 		end, order = true },
+	-- (a quest's experience for you, and the money it pays: sort:xp, sort:money; Quests.lua's QT.RowXP/RowMoney, 1.13.5)
+	xp = { label = L["experience"], num = function(e) local QT = ns.QuestTip return QT and QT.RowXP(e) or nil end },
+	pays = { label = L["quest money"], money = true, num = function(e) local QT = ns.QuestTip return QT and QT.RowMoney(e) or nil end },
 	-- (the combat log's hits: sort:damage)
 	damage = { label = L["damage"], num = function(e) return e.kind == "combatlog" and Num(e.amount) or nil end },
 	price = { label = L["price"], money = true, num = function(e) local i = Info(e); return i and Num(i.sell) end },
