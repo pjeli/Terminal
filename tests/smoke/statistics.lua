@@ -4,7 +4,7 @@
 -- times have i died", "how much gold have i looted", "my statistics".
 local T = ...
 local ns, check = T.ns, T.check
-local ST, L = ns.Statistics, ns.L
+local ST, L, F = ns.Statistics, ns.L, ns.Filters
 
 io.write("[statistics: the Statistics tab's counts]\n")
 
@@ -16,7 +16,10 @@ local NAMES = { [60] = "Total deaths", [107] = "Deaths from drowning", [112] = "
 local VALUES = { [60] = "42", [107] = "--", [112] = "3", [328] = GOLD }
 local asked = 0
 local was = { list = rawget(_G, "GetStatisticsCategoryList"), info = _G.GetCategoryInfo, num = _G.GetCategoryNumAchievements,
-	stat = rawget(_G, "GetStatistic"), ach = _G.GetAchievementInfo, print = ns.Print }
+	stat = rawget(_G, "GetStatistic"), ach = _G.GetAchievementInfo, print = ns.Print, start = ns.db.statsAtLogin,
+	guid = rawget(_G, "UnitGUID") }
+ns.db.statsAtLogin = nil
+_G.UnitGUID = function() return "Player-1-0000STAT" end
 _G.GetStatisticsCategoryList = function() return { 130, 122 } end
 _G.GetCategoryInfo = function(c) local x = CATS[c] if x then return x[1], x[2] end end
 _G.GetCategoryNumAchievements = function(c) return LISTED[c] and #LISTED[c] or 0 end
@@ -104,8 +107,54 @@ local ok, err = pcall(function()
 		check(#rows == 3 and rows[1].name == "Total deaths" and rows[2].name == "Deaths from falling",
 			"@statistic death sort:count: the most first: " .. table.concat(names, ", "))
 	end
+
+	do -- since login (1.13.6): the numbers at login kept per character; what moved since, on its row
+		local r = Rows()
+		check(ST.Start() == nil and ST.Change(60) == nil and r[60].detail == ns.Detail("42", "Deaths"), "no start taken: nothing said")
+		-- nothing counted yet at login: waits for the game's numbers
+		local saved = { VALUES[60], VALUES[112], VALUES[328] }
+		VALUES[60], VALUES[112], VALUES[328] = "--", "--", "--"
+		T.Fire("PLAYER_ENTERING_WORLD", true, false)
+		T.FlushAll()
+		check(ST.Start() == nil, "nothing counted yet: not taken")
+		VALUES[60], VALUES[112], VALUES[328] = saved[1], saved[2], saved[3]
+		T.Fire("CRITERIA_UPDATE")
+		local s = ST.Start()
+		check(s and s.v[60] == 42 and s.v[328] == 123405 and s.v[107] == 0, "taken once the game counts: " .. tostring(s and s.v[60]))
+		VALUES[60] = "45"
+		VALUES[328] = GOLD:gsub("^12", "13")
+		T.Fire("CRITERIA_UPDATE")
+		r = Rows()
+		check(ST.Change(60) == 3 and r[60].detail == ns.Detail("45", L["%s since login"]:format("+3"), "Deaths"),
+			"what moved, on its row: " .. tostring(r[60].detail))
+		check(r[328].detail:find(L["%s since login"]:format("+" .. ns.Money(10000, true)), 1, true), "money as money: " .. tostring(r[328].detail))
+		check(r[112].detail == ns.Detail("3", "Deaths"), "not moved: nothing said")
+		local function Pass(word, e) local f = F.Parse(word) return f ~= nil and F.Pass(e, { f }) end
+		check(Pass("is:changed", r[60]) and not Pass("is:changed", r[112]), "is:changed")
+		check(Pass("since:login", r[60]) and not Pass("since:login", r[112]), "since:login")
+		check(not Pass("older:login", r[60]), "older:login: not one that moved")
+		local rows = T.UI:Search("@statistic is:changed sort:change")
+		check(#rows == 2 and rows[1].key == 328 and rows[2].key == 60, "sort:change: the most first: " .. tostring(rows[1] and rows[1].name))
+		local at = s.at
+		T.Fire("PLAYER_ENTERING_WORLD", false, true)
+		T.FlushAll()
+		check(ST.Start().at == at and ST.Start().v[60] == 42, "a /reload keeps the session's start")
+		T.Fire("PLAYER_ENTERING_WORLD", true, false)
+		T.FlushAll()
+		check(ST.Start().v[60] == 45 and ST.Change(60) == 0, "a login starts again")
+		local function Line(text) local q = ST.Question(text) return q and ST.Line(q) end
+		check(Line("todays stats") == "@statistic is:changed sort:change " and Line("stats this session") == "@statistic is:changed sort:change "
+			and Line("what have i done today") == "@statistic is:changed sort:change " and Line("my stats since login") == "@statistic is:changed sort:change ",
+			"since login, asked: " .. tostring(Line("todays stats")))
+		check(ST.Question("what have i done") == nil and ST.Question("quests done today") == nil, "not its own: no session said; quests")
+		check(ST.Footer({ session = true }) == L["What moved since you logged in (%s), the most first"]:format(L["just now"]), "its footer")
+		check(ST.None({ session = true })[1].name == L["Nothing counted since you logged in"], "none moved")
+		VALUES[60], VALUES[328] = "42", GOLD
+	end
 end)
 
+ns.db.statsAtLogin = was.start
+_G.UnitGUID = was.guid
 _G.GetStatisticsCategoryList, _G.GetCategoryInfo, _G.GetCategoryNumAchievements = was.list, was.info, was.num
 _G.GetStatistic, _G.GetAchievementInfo, ns.Print = was.stat, was.ach, was.print
 ns:Changed("statistics")

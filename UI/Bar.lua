@@ -95,6 +95,8 @@ B.SORTS = {
 	{ id = "grey", label = L["Grey first"], field = "grey", asc = true, tie = "level" },
 	-- (recipes to learn: the least skill first, then by profession and name, "recipes i can learn")
 	{ id = "need", label = L["Skill needed"], field = "need", asc = true, tie = "prof" },
+	-- (statistics: the most moved since login first)
+	{ id = "change", label = L["Since login"], field = "change" },
 	-- (quests: the most experience for you first, the most money; each row saying it: B.NoteRows, 1.13.5)
 	{ id = "xp", label = L["Experience"], field = "xp", note = function(e)
 		local QT = ns.QuestTip

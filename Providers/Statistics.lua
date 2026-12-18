@@ -11,6 +11,9 @@ local L = ns.L
 -- press opens the window, the tab is pointed at), or at the statistic's row once the tab shows; Shift+Enter puts
 -- "Total deaths: 42" in the chat box.
 --   "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics"   (ST.Question)
+-- Since login (1.13.6, the player's pick): at each login (not a /reload) every statistic's number is kept for the
+-- character (statsAtLogin, its own saved group); a statistic that moved since says so on its row ("+212 since login"),
+-- is:changed and since:login keep those, sort:change puts the biggest first. "today's stats", "stats this session".
 
 local Safe, Str, Num, Lower = ns.Safe, ns.Str, ns.Num, ns.Lower
 local SEP = ns.DETAIL_SEP
@@ -60,9 +63,73 @@ function ST.Number(id)
 	return tonumber((plain:gsub(",", ""):match("^%-?%d+%.?%d*"))) or 0
 end
 
+----------------------------------------------------------------------
+-- Since login: each statistic's number when you logged in, kept for the character
+----------------------------------------------------------------------
+
+ST.START_DELAY = 5 -- (s after login before the numbers are taken: the game sends them a moment after)
+local waitingStart = false -- (taken when nothing was counted yet: tried again on the next CRITERIA_UPDATE)
+
+--- This character's numbers at login: { at = time, v = { [id] = number } }, or nil when not taken yet.
+function ST.Start()
+	local guid = ns.PlayerGUID()
+	local all = guid and ns.DbTable("statsAtLogin")
+	local s = all and all[guid]
+	return type(s) == "table" and type(s.v) == "table" and s or nil
+end
+
+--- Takes every statistic's number now, as this session's start. Waits (false) while the game has counted nothing yet.
+function ST.TakeStart()
+	local p = ns.providers.statistics
+	local guid = ns.PlayerGUID()
+	if not (p and guid) then return false end
+	values = {}
+	local v, any = {}, false
+	for _, e in ipairs(ns:GetEntries(p)) do
+		local id = rawget(e, "key")
+		local n = ST.Number(id)
+		v[id] = n
+		if n ~= 0 then any = true end
+	end
+	if not any then waitingStart = true return false end
+	waitingStart = false
+	local all = ns.DbTable("statsAtLogin")
+	if all then all[guid] = { at = ns.Now(), v = v } end
+	ns:Trace(("statistics: %d numbers kept as this session's start"):format(#ns:GetEntries(p)))
+	return true
+end
+
+--- How much a statistic moved since login (0 when it didn't), or nil when the start wasn't taken.
+function ST.Change(id)
+	local s = ST.Start()
+	if not s then return nil end
+	return ST.Number(id) - (tonumber(s.v[id]) or 0)
+end
+
+--- Is a statistic's value money ("12g 34s 5c")?
+function ST.IsMoney(id)
+	local plain = ST.Plain(ST.Value(id))
+	return plain ~= nil and plain:match("%d[gsc]$") ~= nil
+end
+
+--- "+212", "+4g 10s": a change as its statistic says its value.
+function ST.ChangeText(id, d)
+	if ST.IsMoney(id) then return "+" .. ns.Money(d, true) end
+	return "+" .. ns.Thousands(d)
+end
+
 local watch = CreateFrame("Frame")
 pcall(watch.RegisterEvent, watch, "CRITERIA_UPDATE")
-watch:SetScript("OnEvent", function() if next(values) then values = {} end end)
+pcall(watch.RegisterEvent, watch, "PLAYER_ENTERING_WORLD")
+watch:SetScript("OnEvent", function(_, event, isLogin)
+	if event == "PLAYER_ENTERING_WORLD" then
+		-- (a login starts a new session; a /reload keeps the one it was in, unless none was taken yet)
+		if isLogin == true or not ST.Start() then C_Timer.After(ST.START_DELAY, function() ST.TakeStart() end) end
+		return
+	end
+	if next(values) then values = {} end
+	if waitingStart then ST.TakeStart() end
+end)
 ST.watch = watch -- (tests)
 
 ----------------------------------------------------------------------
@@ -146,8 +213,11 @@ function ST.CategoryOf(id)
 end
 
 local function Detail(t)
-	local v = ST.Value(rawget(t, "key"))
-	return ns.Detail(v or L["none yet"], (ST.CategoryOf(rawget(t, "key"))))
+	local id = rawget(t, "key")
+	local v = ST.Value(id)
+	local d = ST.Change(id)
+	local moved = d and d > 0 and L["%s since login"]:format(ST.ChangeText(id, d)) or nil
+	return ns.Detail(v or L["none yet"], moved, (ST.CategoryOf(id)))
 end
 local function Color(t) return not ST.Value(rawget(t, "key")) and "|cff8a8a8a" or nil end
 local function Tip(t)
@@ -196,7 +266,9 @@ statMeta = ns:CompactMeta(ns.providers.statistics, {
 	secure = ST.SECURE, isOpen = TabShown, after = ST.PointAt, activate = OpenYourself,
 	secondary = ToChatBox, secondarySecure = CHATBOX, secondaryIsOpen = ns.ChatBoxNeverOpen,
 	noPlace = true,
-}, { detail = Detail, color = Color, tip = Tip, count = function(t) return ST.Number(rawget(t, "key")) end })
+}, { detail = Detail, color = Color, tip = Tip, count = function(t) return ST.Number(rawget(t, "key")) end,
+	-- (since:login: a statistic that moved since counts as now: Others.lua's F.RowTime)
+	change = function(t) return ST.Change(rawget(t, "key")) end })
 
 ----------------------------------------------------------------------
 -- "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics"
@@ -220,6 +292,10 @@ local ASK = { how = true, many = true, much = true, have = true, has = true, i =
 	statistic = true, statistics = true, stat = true, stats = true, count = true, counts = true, number = true,
 	been = true, got = true, gotten = true, get = true, to = true, by = true, at = true, on = true, with = true }
 local STAT_WORD = { statistic = true, statistics = true, stat = true, stats = true }
+-- "today's stats", "stats this session", "what have i done today": since login (ST.Question's `session`)
+local SESSION = { today = true, todays = true, session = true, login = true, tonight = true }
+local SESSION_ASK = { this = true, since = true, ["done"] = true, did = true, ["do"] = true, so = true, far = true,
+	logged = true, ["in"] = true, have = true, i = true, what = true, whats = true, my = true }
 
 --- A word as compared: its own meaning (SAME), else without a plural's or past tense's ending.
 function ST.Stem(w)
@@ -255,6 +331,17 @@ function ST.Question(text)
 	if not t then return nil end
 	local words = {}
 	for w in t:gmatch("%S+") do words[#words + 1] = w end
+	-- since login: "today's stats", "stats this session", "what have i done today", "what did i do this session"
+	local session, statSaid, done, others = false, false, false, false
+	for _, w in ipairs(words) do
+		if SESSION[w] then session = true
+		elseif STAT_WORD[w] then statSaid = true
+		elseif w == "done" or w == "did" then done = true
+		elseif not SESSION_ASK[w] then others = true end
+	end
+	if session and not others and (statSaid or (done and (words[1] == "what" or words[1] == "whats"))) then
+		return { session = true, words = {} }
+	end
 	local said, howMany = false, false
 	for i, w in ipairs(words) do
 		if w == "statistic" or w == "statistics" then said = true end
@@ -283,6 +370,7 @@ end
 
 --- The question as Advanced syntax: its answer and its Alt+` (a search question).
 function ST.Line(q)
+	if q and q.session then return "@statistic is:changed sort:change " end
 	local parts = { "@statistic" }
 	for _, w in ipairs(q and q.words or {}) do parts[#parts + 1] = w end
 	return table.concat(parts, " ") .. " "
@@ -290,10 +378,18 @@ end
 ST.ToAdvanced = ST.Line
 
 function ST.Footer(q, rows)
+	local s = ST.Start()
+	if q and q.session and s then
+		return L["What moved since you logged in (%s), the most first"]:format(ns.Ago(ns.Now() - (tonumber(s.at) or ns.Now())))
+	end
 	return L["Your statistics, as the Statistics tab of your character window counts them"]
 end
 
 function ST.None(q)
+	if q and q.session then
+		if not ST.Start() then return { ns.NoteRow(L["Terminal takes your statistics a moment after you log in: not yet."]) } end
+		return { ns.NoteRow(L["Nothing counted since you logged in"]) }
+	end
 	if not _G.GetStatisticsCategoryList then return { ns.NoteRow(L["This client has no statistics."]) } end
 	return { ns.NoteRow(L["No statistic like that"]) }
 end

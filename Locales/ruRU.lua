@@ -3913,4 +3913,12 @@ L["You're at the level cap: quests give no experience (sort:money: the money the
 L["experience"] = "опыт"
 L["quest money"] = "деньги за задание"
 L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:money: the money it pays, when the game knows it"] = "задания (ваши и из Questie): опыт, который каждое даёт вам сейчас (число игры, иначе QuestieDB для вашего уровня); sort:xp сначала больше, каждая строка его показывает; pays:>1g и sort:money: деньги, которые оно платит, если игра это знает"
+L["%s since login"] = "%s с момента входа"
+L["@statistic: changed (moved since you logged in; since:login says the same), each row saying how much; sort:change: the most first"] = "@statistic: changed (изменились с момента входа; since:login означает то же), каждая строка говорит, насколько; sort:change: сначала самые большие изменения"
+L["Nothing counted since you logged in"] = "С момента входа ничего не засчитано"
+L["Since login"] = "С момента входа"
+L["Terminal takes your statistics a moment after you log in: not yet."] = "Terminal запоминает статистику через мгновение после входа: ещё нет."
+L["What moved since you logged in (%s), the most first"] = "Что изменилось с момента входа (%s), сначала больше"
+L["since login"] = "с момента входа"
+L["your statistics at login (\"since login\" counts from them)"] = "ваша статистика при входе (от неё считается \"с момента входа\")"
 --@end-do-not-package@

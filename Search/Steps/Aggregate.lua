@@ -201,6 +201,8 @@ A.FIELDS = {
 	-- (a quest's experience for you, and the money it pays: sort:xp, sort:money; Quests.lua's QT.RowXP/RowMoney, 1.13.5)
 	xp = { label = L["experience"], num = function(e) local QT = ns.QuestTip return QT and QT.RowXP(e) or nil end },
 	pays = { label = L["quest money"], money = true, num = function(e) local QT = ns.QuestTip return QT and QT.RowMoney(e) or nil end },
+	-- (a statistic's move since login: sort:change; Statistics.lua, 1.13.6)
+	change = { label = L["since login"], num = function(e) local d = e.kind == "statistics" and e.change return type(d) == "number" and d or nil end },
 	-- (the combat log's hits: sort:damage)
 	damage = { label = L["damage"], num = function(e) return e.kind == "combatlog" and Num(e.amount) or nil end },
 	price = { label = L["price"], money = true, num = function(e) local i = Info(e); return i and Num(i.sell) end },

@@ -3913,4 +3913,12 @@ L["You're at the level cap: quests give no experience (sort:money: the money the
 L["experience"] = "经验"
 L["quest money"] = "任务金钱"
 L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:money: the money it pays, when the game knows it"] = "任务（你的和 Questie 的）：每个现在给你的经验（游戏的数值，否则用 QuestieDB 按你等级的）；sort:xp 最多的在前，每行都显示；pays:>1g 和 sort:money：它给的金钱（游戏知道时）"
+L["%s since login"] = "登录以来 %s"
+L["@statistic: changed (moved since you logged in; since:login says the same), each row saying how much; sort:change: the most first"] = "@statistic：changed（登录以来有变化的；since:login 同义），每行显示变化多少；sort:change：变化最大的在前"
+L["Nothing counted since you logged in"] = "登录以来没有任何计数"
+L["Since login"] = "登录以来"
+L["Terminal takes your statistics a moment after you log in: not yet."] = "Terminal 在你登录片刻后记录你的统计：尚未记录。"
+L["What moved since you logged in (%s), the most first"] = "登录以来的变化（%s），最多的在前"
+L["since login"] = "登录以来"
+L["your statistics at login (\"since login\" counts from them)"] = "登录时的统计（\"登录以来\"从它们算起）"
 --@end-do-not-package@

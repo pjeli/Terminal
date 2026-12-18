@@ -472,6 +472,8 @@ IS.passive = function(e) return e.kind == "spells" and e.passive == true end
 IS.unplaced = function(e) return e.kind == "spells" and ns.Spells ~= nil and ns.Spells.Unplaced(e) end
 -- the keybinding helper (Providers/Keybinds.lua, 1.13.4): spells on your bars no key presses; the keys nothing is bound
 -- to; actions with no key; bind:ctrl-f, what a key does (bind:f: with any modifier)
+-- a statistic that moved since login (Providers/Statistics.lua, 1.13.6)
+IS.changed = function(e) local d = e.kind == "statistics" and e.change return type(d) == "number" and d > 0 end
 IS.nokey = function(e) return e.kind == "spells" and ns.Keybinds ~= nil and ns.Keybinds.NoKey(e) end
 IS.free = function(e) return e.kind == "keybinds" and e.free == true end
 IS.unbound = function(e) return e.kind == "keybinds" and e.unbound == true end
@@ -708,6 +710,9 @@ function F.RowTime(e)
 	if type(at) == "number" then return at end
 	local k = e.kind
 	if k == "buyback" then return type(e.t) == "number" and e.t or nil end
+	-- (a statistic: when it moved since login, later than any start, so since:login keeps it and older: never does;
+	-- Statistics.lua)
+	if k == "statistics" then local d = e.change return type(d) == "number" and d > 0 and math.huge or nil end
 	if k == "lootlog" then local d = rawget(e, "entry") return type(d) == "table" and type(d.t) == "number" and d.t or nil end
 	if k == "mail" then
 		local m = rawget(e, "mail")
@@ -759,7 +764,7 @@ F.VALUES = {
 		"cod", "expiring", "unread", "returned", "auction", "money", "sent", "incoming", "dead", "tank", "healer", "dps", "far", "inrange", "unbuffed",
 		"shareable", "together", "raid", "dungeon", "key", "class", "broken", "damaged", "holiday", "invite", "today", "guild",
 		"sold", "listed", "mine", "death", "taken", "dealt", "ability", "reward", "canbuy", "tameable", "elite", "rare", "rareelite", "boss",
-		"daily", "repeatable", "openable", "carried", "fillable", "unneeded", "needed", "bis", "nokey", "free", "unbound" },
+		"daily", "repeatable", "openable", "carried", "fillable", "unneeded", "needed", "bis", "nokey", "free", "unbound", "changed" },
 	-- (and the consumables Group.lua's missing: takes: 0.49.2, review)
 	missing = { "fortitude", "intellect", "wild", "spirit", "shadow", "blessing", "consumables", "food", "elixir" },
 	when = { "today", "tomorrow", "week", "weekend", "nextweek", "month", "nextmonth" },
@@ -771,7 +776,7 @@ F.VALUES = {
 	-- (no "warband": WoW Forever has no warband bank)
 	["in"] = { "bags", "bank", "mail", "guild", "equipped" },
 	faction = { "horde", "alliance", "neutral", "friendly" },
-	sort = { "distance", "plan", "best", "name", "level", "ilvl", "quality", "value", "count", "damage", "line", "owner", "standing", "progress", "list", "grey", "cantake", "need", "xp", "money" },
+	sort = { "distance", "plan", "best", "name", "level", "ilvl", "quality", "value", "count", "damage", "line", "owner", "standing", "progress", "list", "grey", "cantake", "need", "xp", "money", "change" },
 	fish = { "mine", "75", "150", "225", "300" },
 	cast = { "instant", "channeled", "<2", ">=3" }, cost = { "0", "mana", "rage", "energy", "<100" },
 	range = { "melee", "self", "30", ">=30" }, cd = { "0", "<10", ">60" },
@@ -817,7 +822,7 @@ F.APPLIES = {
 		daily = { "questie", "quests" }, repeatable = { "questie", "quests" },
 		foryou = { "questie", "quests" }, cantake = { "questie", "quests" }, itemstart = { "questie" }, started = { "achievements", "quests" },
 		grey = { "recipes", "professions", "quests", "lockbox" }, leftbehind = { "quests" }, drop = { "quests" },
-		passive = { "spells" }, unplaced = { "spells" }, nokey = { "spells" }, free = { "keybinds" }, unbound = { "keybinds" }, known = { "spells", "classspells" }, ability = { "spells" }, tameable = { "npc" }, tamable = { "npc" }, reward = { "reputation" }, rewards = { "reputation" },
+		passive = { "spells" }, unplaced = { "spells" }, nokey = { "spells" }, changed = { "statistics" }, free = { "keybinds" }, unbound = { "keybinds" }, known = { "spells", "classspells" }, ability = { "spells" }, tameable = { "npc" }, tamable = { "npc" }, reward = { "reputation" }, rewards = { "reputation" },
 		canbuy = { "reputation" }, buyable = { "reputation" }, capped = { "currency" },
 		vendor = NPC, trainer = NPC, classtrainer = NPC, proftrainer = NPC, innkeeper = NPC, banker = NPC, repair = NPC,
 		auctioneer = NPC, questgiver = NPC, stablemaster = NPC, spirithealer = NPC, battlemaster = NPC, weaponmaster = NPC,
@@ -848,7 +853,7 @@ F.APPLIES = {
 		name = { "items", "spells", "classspells", "talents", "quests", "recipes" }, level = { "quests", "classspells", "recipes" },
 		damage = { "combatlog" }, line = { "attune" }, owner = { "shared" }, standing = { "reputation" }, progress = { "achievements", "quests" },
 		grey = { "quests" },
-		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" }, xp = { "questie", "quests" }, money = { "questie", "quests" },
+		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" }, xp = { "questie", "quests" }, money = { "questie", "quests" }, change = { "statistics" },
 		-- (sort:list: the lists that keep an order of their own)
 		list = { "quests", "spells", "history", "buyback", "lootlog", "combatlog", "lockouts", "auctions", "calendar", "groupquests",
 			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox", "leyline", "crate", "bis" } },
@@ -963,6 +968,7 @@ F.HELP = {
 	{ "is:openable", L["lockboxes (@lockbox): openable (your Lockpicking opens it now), carried (you carry one); skillup, orange yellow green grey red: their colour at your skill; sort:need: the least skill first"] },
 	{ "is:todo", L["quests: done todo complete (ready = complete) grey leftbehind drop; achievements: done todo; items: usable equippable quest soulbound boe enchanted unenchanted; recipes: craftable skillup (orange or yellow) orange yellow green grey; mounts, pets, toys: favorite; items, loot: favorite (starred in DungeonJournal)"] },
 	{ "is:ready", L["spells: ready (off cooldown) passive unplaced (not on any bar or key); currencies: capped; NPCs: vendor trainer classtrainer proftrainer flightmaster innkeeper banker repair..."] },
+	{ "is:changed", L["@statistic: changed (moved since you logged in; since:login says the same), each row saying how much; sort:change: the most first"] },
 	{ "xp:>2000", L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:money: the money it pays, when the game knows it"] },
 	{ "is:free", L["@keybind: free (the keys nothing is bound to: Enter starts Quick Keybind Mode), unbound (actions with no key); bind:ctrl-f: what that key does (bind:f: with any modifier); @spell is:nokey: spells on your bars that no key presses"] },
 	{ "is:known", L["@spell: only your spellbook (without it, the spells you don't know yet are listed too, any class's)"] },

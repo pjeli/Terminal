@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.13.6 (in testing)
+
+**Statistics since login** (the player's pick)
+- A moment after each login (not a /reload, which keeps the session it was in) Terminal keeps every statistic's
+  number for the character (saved data, its own group: "your statistics at login"). If the game has counted nothing
+  yet, it waits for the first count.
+- A statistic that moved since says so on its row: "45 · +3 since login · Deaths"; money as money ("+1g").
+  `is:changed` (and `since:login`) keep those; `sort:change` puts the biggest move first; the bar's Sort offers
+  "Since login".
+- Questions: "today's stats", "stats this session", "my stats since login", "what have i done today"
+  (`@statistic is:changed sort:change`), the footer saying how long ago you logged in.
+- Tests: the questions' check that each question lists what its Alt+` lists was split in two files (part 3), as it
+  had reached its instruction budget.
+- No new files: a /reload is enough (the numbers are first taken at your next login).
+
 ## 1.13.5 (in testing)
 
 **Quests by experience and money** (the player's pick)
