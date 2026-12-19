@@ -14,19 +14,15 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.13.14", when = "in testing",
+		v = "1.14.0", when = "released December 2026",
 		items = {
-			"Copy keybinds from another character: \"copy keybinds from <name>\" lists what differs, Enter copies one, the top row all of them; \"undo keybind copy\" puts yours back. Each character's keybinds are kept from its next login.",
-			"Broken macros: \"broken macros\", \"macros that don't work\" (@macro is:broken) list the macros that cast or use something you don't know or don't have, each row saying which line (\"line 2: Pyroblast isn't a spell you know or an item you have\").",
-			"\"Will my quests level me?\": your quest log, the most experience first, and what they give together against your next level (\"Ready to turn in: 2 give 1,650 xp, 1,350 short of level 31 · Your quests: 3 give 5,100 xp, enough for level 31\").",
-			"Your statistics since you logged in: \"today's stats\", \"stats this session\", \"what have i done today\" list what moved, the most first (\"Creatures killed: +212 since login\"); every statistic's row says it too.",
-			"Quests by the experience they give you: \"best xp quests\" (the ones you can take now, the most first, each saying \"+3,450 xp\"), \"my best xp quests\", \"quests that pay the most\"; xp:>2000, sort:xp, pays:>1g, sort:pays.",
-			"The empty prompt's \"try:\" hints know the new features: today's stats, best xp quests, will my quests level me, spells without a key, broken macros, copying keybinds; each only when it's of use to you.",
-			"A keybinding helper: \"free keys\" (\"free ctrl keys\") lists the keys nothing is bound to, Enter starts Quick Keybind Mode; \"what's on f\" says what F, Ctrl-F, Shift-F and Alt-F do; \"spells on my bars without a key\". Action buttons' keybinds say what the button holds (\"Action Button 3: Fireball\"), so @keybind fireball finds its key.",
-			"Your statistics, as the Statistics tab of your character window counts them (@stat): \"how many times have i died\", \"how much gold have i looted\", \"my statistics\"; each with its count, Enter points at the tab, Shift+Enter puts \"Total deaths: 42\" in the chat box.",
-			"Hide the minimap buttons after every login too: \".minimap hide always\" (or the setting \"Hide minimap buttons at login\"); \".minimap show\" turns it off. Buttons their addon can't keep hidden (ItemSwap's, GlowingBars') no longer come back at each login.",
-			"Questie's data is asked of QuestieDB the way its author asks addons to (by name, for the version Terminal is written for), ready for when QuestieDB stops sharing it the old way.",
-			"Fixed (a review of everything since 1.13.0): statistics: Enter no longer closes the character window open on its first tab, finds a statistic further down the tab, numbers with thousands marks; \"since login\" counts from this login at once; \"how much gold do i have\" is your gold again, not a statistic; copying keybinds no longer loses keys moved between actions, leaves alone actions the other character doesn't have, and undo only goes back to this session's copy; \"open keybinds\" opens them again; \"best xp quests for my level\" lists quests you can take, not your log; sorting by experience is faster; broken macros: conditions with commas, an item name with a comma, your pet's spells, toys by id; the minimap setting hides them when turned on, never in a fight.",
+			"Your statistics, as the Statistics tab of your character window counts them (@stat): \"how many times have i died\", \"how much gold have i looted\"; Enter points at the tab. And what moved since you logged in: \"today's stats\", \"what have i done today\" (\"Creatures killed: +212 since login\").",
+			"A keybinding helper: \"free keys\" lists the keys nothing is bound to, Enter starts Quick Keybind Mode; \"what's on f\" says what F, Ctrl-F, Shift-F and Alt-F do; \"spells on my bars without a key\"; @keybind fireball finds the key Fireball's button is on.",
+			"Copy keybinds from another character: \"copy keybinds from <name>\" lists what differs, Enter copies one, the top row all of them; \"undo keybind copy\" puts yours back.",
+			"Broken macros: \"broken macros\" (@macro is:broken) lists the macros that cast or use something you don't know or don't have, each saying which line.",
+			"Quests by the experience they give you: \"best xp quests\", \"my best xp quests\", \"quests that pay the most\" (sort:xp, sort:pays); \"will my quests level me\" adds up what your quest log gives against your next level.",
+			"\".minimap hide always\" (or the setting \"Hide minimap buttons at login\") hides every minimap button after every login too; Questie's data is asked of QuestieDB by name, as its author asks.",
+			"Fixed: the fixes of a review of everything new: statistics, copying keybinds without losing keys, \"best xp quests for my level\", broken macros with commas or pet spells, the minimap setting; the empty prompt's \"try:\" hints know the new features.",
 		},
 	},
 	{

@@ -1,203 +1,89 @@
 # Changelog
 
-## 1.13.14 (in testing)
+## 1.14.0
 
-**"try:" hints for the 1.13.x features** (the review's consistency pass: the 1.10.x features each had them)
-- Each made only where it's of use to this character, from lists already made: "today's stats" (a statistic moved
-  since login), "best xp quests" (below the level cap, with Questie), "will my quests level me" (quests ready to turn
-  in; urgent when they'd level you), "spells on my bars without a key", "broken macros" (only when judging them
-  needs no mount or toy list made), "copy keybinds from <name>" (another character's keybinds kept; Simple mode).
-  Advanced mode's as `@statistic is:changed sort:change`, `@questie is:cantake sort:xp`, `@quest sort:xp`, `@spell
-  is:nokey sort:list`, `@macro is:broken sort:list`.
+Terminal 1.14: your statistics (`@statistic`) and what moved since you logged in; a keybinding helper (free keys,
+what a key does, spells on your bars with no key) and copying keybinds between your characters; broken macros; quests
+by the experience and money they give, and "will my quests level me". With minimap buttons hidden at every login,
+QuestieDB asked for by name, and the fixes of a bug, quality, consistency and speed pass over all of it.
 
-## 1.13.13 (in testing)
-
-**Review fixes: broken macros, minimap buttons at login, QuestieDB**
-- Broken macros:
-  - A condition with a comma in a list's command no longer reads as a name ("/castrandom [flyable,nomounted] Swift
-    Gryphon, Brown Horse" said "[flyable" was broken).
-  - An item's name with a comma is one name ("/use Thunderfury, Blessed Blade of the Windseeker"), here and in
-    "spells not on my bars" and `is:nokey`: one reading of macros for all three now (`SP.MacroCasts`).
-  - Your pet's spells count while it's out (a hunter's Claw, a warlock's Spell Lock); `item:<id>` counts a worn item
-    and a toy; companion pets' names no longer count (/cast doesn't summon them).
-  - "macros that work" isn't "broken macros".
-  - Speed: the spell names are read again only when the spell list is; mounts and toys are read only for a name
-    that's nothing else (building those lists costs).
-- Minimap buttons: turning "Hide minimap buttons at login" on from the options or `.set` hides them then, as `.minimap
-  hide always` does; turned on after login, LibDBIcon's later buttons are hidden too; nothing is hidden from here in a
-  fight (after it instead); the options' checkbox follows `.minimap hide always`.
-- `.integrations` says when QuestieDB refused Terminal's contract, and why.
-
-## 1.13.12 (in testing)
-
-**Review fixes: quests by experience and money**
-- `sort:money` is vendor value again, as "| sum money" says it (on items it sorted nothing); a quest's money is
-  `sort:pays` (and `pays:>1g`). "quests that pay the most" uses it.
-- The question: "best xp quests for my level" lists quests you can take (the "my" of "my level" made it your log);
-  "best xp quests for level 30" and "quests that give 1000 xp" become `lvl:30` and `xp:>=1000`; a level compared
-  ("... above my level"), another list ("zones with the best xp quests") or a place ("quests in gold coast quarry")
-  isn't its own. Your log at the level cap sorts by money.
-- The level-cap footer has no Advanced syntax in Simple mode. "will my quests level me" counts only quests worth
-  something, ready to turn in as the rest of the quest code says it.
-- `sort:xp` typed after a question ("quests for stormwind rep sort:xp") says each row's amount too.
-- Speed: the experience kept per quest is forgotten on a level up, or for one quest when its data comes in or it
-  joins or leaves your log (every quest log update wiped it); no level read per row; the rows' "+3,450 xp" made only
-  when drawn.
-
-## 1.13.11 (in testing)
-
-**Review fixes: keybinding helper and copying keybinds**
-- Copying lost keys moved between actions (yours: map on X; theirs: moving forward on X, map on Y: X ended on
-  nothing), in "copy all", in undo, and copying rows one after another: every old key is now let go first (only
-  while it's still that action's), then the new ones given. Copying a row says whose key it took ("(taken from Move
-  Forward)"); "copy all" says how many keys the game refused, if any.
-- Each character's record now has every action it has, unbound ones too: an action the other character lacks (an
-  addon not loaded there) is left as yours instead of let go. A record read before the bindings loaded isn't kept or
-  offered; a record the same as the last isn't written again (override bindings fire on every fight).
-- "undo keybind copy" goes back only to this session's copy (one from days ago would have undone every change made by
-  hand since).
-- The copy question needs "copy", "compare" or "import", or a character of yours named: "the key of karazhan",
-  "keybinds with shift" aren't it. "copy keybinds from my lilo" drops the "my".
-- "open keybinds" opens them again (it listed free keys); "unbound keybinds", "unbound actions" are the actions with
-  no key (`is:unbound`); "unbound keys" the free keys.
-- Speed: `is:nokey` reads the bars once a search, not once a spell row; the keybinds list isn't made again on a page or
-  stance switch; the copy answer's bindings kept until they change.
-
-## 1.13.10 (in testing)
-
-**Review fixes: statistics** (a performance, bugs, quality and consistency pass over everything since 1.13.0)
-- Enter on a statistic no longer closes the character window when it's open on its Character tab (the character key
-  toggles that page): the window open on any tab counts as open, and the Statistics tab is pointed at.
-- A statistic further down the Statistics tab is scrolled to (by its id) before it's pointed at.
-- "since login": a login forgets the last session's start at once (rows counted from it for the first seconds, and a
-  /reload then kept it all session); while nothing is counted yet it's tried again once a moment after a count
-  moves, not on every kill; only counted statistics are kept. `since:` other than login/session no longer keeps every
-  moved statistic (their moves aren't dated); Tab offers `since:login` on `@statistic`.
-- Values: thousands marks either way ("1,234", "1.234"), a number returned instead of text, the fallback by id no
-  longer reading another statistic's "skip"; money in the chat box as money.
-- Questions: "how much gold do i have", "how many quests have i got" are the gold's and items' questions again (what
-  you have now isn't a statistic unless "statistics" is said); "how many times have i died today" lists what moved
-  since login.
-- Speed: each statistic's number kept with its value, your GUID read once, the names' stems made once, not on every
-  keystroke.
-
-## 1.13.9 (in testing)
-
-**Copy keybinds between characters** (the player's pick)
-- Each character's keybinds are kept (saved data, its own group: "your characters' keybinds") when you log in and a
-  moment after they change; Terminal's own Enter, bound for a press, isn't counted.
-- "copy keybinds from <name>", "compare keybinds with <name>" (a first name, a surname or the start of one): one row
-  per action that differs, saying theirs and yours; Enter copies that one. On top, "Copy all N from <name>". Actions
-  of addons this character doesn't have are left out (the footer counts them). Several characters matching: pick one.
-- Before the first change, yours are kept: "undo keybind copy" (or the row at the bottom) puts them back. Keybinds
-  saved to the binding set you use; with account-wide keybinds the footer says a copy changes them for every
-  character using them. Nothing changes in combat.
-- No new files: a /reload is enough (another character's keybinds are kept from its next login).
-
-## 1.13.8 (in testing)
-
-**Broken macros** (the player's pick)
-- `@macro is:broken`: macros with a `/cast` or `/use` line (`/castsequence`, `/castrandom`, `/userandom` too, the
-  game's own words in other languages) naming something you neither know nor have: not a spell in your spellbook (or
-  your pet's, as the game answers by name), not an item you carry or wear (by name or `item:<id>`), not a mount, pet
-  or toy of yours. Conditions, `!`, a rank and `reset=` are dropped; slot numbers ("13", "0 3") aren't names.
-- A broken macro's row says the first line that won't work, in red ("line 2: Pyroblast isn't a spell you know or an
-  item you have"); its tooltip lists every one. Judged again when you learn a spell, your bags or gear change, or a
-  macro is edited.
-- Questions: "broken macros", "macros that don't work", "which macros are broken".
-- No new files: a /reload is enough.
-
-## 1.13.7 (in testing)
-
-**Will my quests level me?** (the player's pick)
-- "will my quests level me", "can i level from my quests", "how much xp are my quests worth": your quest log by
-  experience (`@quest sort:xp`), the footer adding up what they give against the experience to your next level: the
-  ones ready to turn in, then all of them ("Ready to turn in: 2 give 1,650 xp, 1,350 short of level 31 · Your
-  quests: 3 give 5,100 xp, enough for level 31"). "my best xp quests" says the same now.
-- Words narrowing it ("will my quests in duskwood level me") add up only those listed.
-- No new files: a /reload is enough.
-
-## 1.13.6 (in testing)
-
-**Statistics since login** (the player's pick)
-- A moment after each login (not a /reload, which keeps the session it was in) Terminal keeps every statistic's
-  number for the character (saved data, its own group: "your statistics at login"). If the game has counted nothing
-  yet, it waits for the first count.
-- A statistic that moved since says so on its row: "45 · +3 since login · Deaths"; money as money ("+1g").
-  `is:changed` (and `since:login`) keep those; `sort:change` puts the biggest move first; the bar's Sort offers
-  "Since login".
-- Questions: "today's stats", "stats this session", "my stats since login", "what have i done today"
-  (`@statistic is:changed sort:change`), the footer saying how long ago you logged in.
-- Tests: the questions' check that each question lists what its Alt+` lists was split in two files (part 3), as it
-  had reached its instruction budget.
-- No new files: a /reload is enough (the numbers are first taken at your next login).
-
-## 1.13.5 (in testing)
-
-**Quests by experience and money** (the player's pick)
-- `xp:>2000` and `sort:xp` (the most first) for your quest log (`@quest`) and Questie's quests (`@questie`): the
-  experience each gives you now, as its tooltip already said it (the game's number, else QuestieDB's scaled to your
-  level). Sorted so, each row says it: "+3,450 xp".
-- `pays:>1g` and `sort:money` (also `sort:pays`): the money a quest pays, where the game knows it (your log's
-  quests, and those whose data it has loaded). `reward:` stays the quests' reward items.
-- Questions: "best xp quests" (`@questie is:cantake sort:xp`: the quests you can take now), "quests worth the most
-  xp", "best xp quests in duskwood", "my best xp quests" (your log), "quests that pay the most". At the level cap the
-  footer says quests give no experience and points at `sort:money`.
-- The numbers are kept per quest while your level stays the same; a level up, new quest data or a change to your
-  log has them read again. The bar's Sort offers Experience and Quest money where quests are listed.
-- No new files: a /reload is enough.
-
-## 1.13.4 (in testing)
+**Your statistics** (`@statistic`, also `@stat`; the player's pick from the December addon survey)
+- One row per statistic the Character window's Statistics tab lists (Total deaths, Creatures killed, Gold looted,
+  Largest hit dealt, each boss's kills...), with its count and its category; never counted ones greyed. The list and
+  counts are the game's own (`GetStatisticsCategoryList`, `GetStatistic`), read again when the game says one moved.
+- Questions: "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics".
+  `sort:count` puts the biggest first (money counted in copper), `count:>100` keeps the big ones.
+- Enter opens the character window and points at the Statistics tab, or at the statistic (scrolled to) once the tab
+  shows; Shift+Enter puts "Total deaths: 42" in the chat box (money as money). Simple mode: Character.
+- Since login: a moment after each login (not a /reload) Terminal keeps every counted statistic's number for the
+  character (saved data, its own group: "your statistics at login"). A statistic that moved since says so on its row
+  ("45 · +3 since login · Deaths"); `is:changed` and `since:login` keep those, `sort:change` puts the biggest move
+  first, the bar's Sort offers "Since login". "today's stats", "stats this session", "what have i done today", "how
+  many times have i died today".
 
 **A keybinding helper** (the player's pick: "free keys", "spells on my bars without a key", "what's on F")
 - The keys nothing is bound to are `@keybind` rows of their own (`is:free`): letters, digits, F1-F12 and the
-  punctuation keys, alone and with Shift, Ctrl or Alt, as the game says (`GetBindingAction`). Enter starts Quick
-  Keybind Mode. Plain searches leave them out. "free keys", "free ctrl keys", "which keys are free".
-- What a key does: `bind:ctrl-f` (exactly), `bind:f` (with any modifier, and which of them are still free). "what's on
-  f", "what does shift 2 do", "what is bound to alt f5".
-- An action button's binding row says what the button holds now (a spell, an item, a macro's name), read off
-  Blizzard's own buttons (their slot and binding), so "`@keybind` fireball" finds the key Fireball is on.
-  `is:unbound`: actions with no key.
-- `@spell is:nokey`: spells on your bars (bars switched on) that no key presses, a macro counting for every spell it
-  casts; a spell bound itself has a key. "spells on my bars without a key", "spells with no keybind".
-- No new files: a /reload is enough.
+  punctuation keys, alone and with Shift, Ctrl or Alt. Enter starts Quick Keybind Mode. "free keys", "free ctrl keys".
+- What a key does: `bind:ctrl-f` (exactly), `bind:f` (with any modifier). "what's on f", "what does shift 2 do".
+- An action button's binding row says what the button holds now (a spell, an item, a macro's name), so "`@keybind`
+  fireball" finds the key Fireball is on. `is:unbound`: actions with no key ("unbound keybinds").
+- `@spell is:nokey`: spells on your bars that no key presses, a macro counting for every spell it casts. "spells on my
+  bars without a key".
 
-## 1.13.3 (in testing)
+**Copy keybinds between characters** (the player's pick)
+- Each character's keybinds are kept (saved data, its own group: "your characters' keybinds") at login and a moment
+  after they change.
+- "copy keybinds from <name>", "compare keybinds with <name>": one row per action that differs, saying theirs and
+  yours; Enter copies that one, the top row all of them. Actions of addons this character doesn't have are left as
+  yours. Keys moved between actions are let go first, so none is lost; the row says whose key it took.
+- "undo keybind copy" puts back yours as they were before this session's first copy. Nothing changes in combat; with
+  account-wide keybinds the footer says a copy changes them for every character using them.
 
-**Your statistics** (`@statistic`, also `@stat`; the player's pick from the December addon survey: nothing in
-Terminal read them)
-- One row per statistic the Character window's Statistics tab lists (Total deaths, Creatures killed, Gold looted,
-  Largest hit dealt, each boss's kills...), with its count and its category; never counted ones greyed. The list is
-  the game's own (`GetStatisticsCategoryList`, `GetStatistic`), read as Forever's tab reads it; the counts are read
-  when shown and read again when the game says one moved.
-- Questions: "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics".
-  `sort:count` puts the biggest first (money counted in copper), `count:>100` keeps the big ones.
-- Enter opens the character window and points at the Statistics tab (no key or call opens that tab from an addon),
-  or at the statistic once the tab shows; Shift+Enter puts "Total deaths: 42" in the chat box. Simple mode:
-  Character.
-- New file Providers/Statistics.lua: needs a game restart.
+**Broken macros** (the player's pick)
+- `@macro is:broken`: macros with a `/cast` or `/use` line (`/castsequence`, `/castrandom`, `/userandom` too) naming
+  something you neither know nor have: not a spell of yours or your pet's, not an item you carry or wear (by name or
+  `item:<id>`), not a mount or toy of yours. Conditions, `!`, a rank and `reset=` are dropped; slot numbers aren't
+  names; one reading of macros for this, "spells not on my bars" and `is:nokey`.
+- The row says the first line that won't work, in red ("line 2: Pyroblast isn't a spell you know or an item you
+  have"); its tooltip lists every one. "broken macros", "macros that don't work".
 
-## 1.13.2 (in testing)
+**Quests by experience and money** (the player's pick)
+- `xp:>2000` and `sort:xp` for your quest log (`@quest`) and Questie's quests (`@questie`): the experience each gives
+  you now, as its tooltip says it; sorted so, each row says "+3,450 xp". `pays:>1g` and `sort:pays`: the money a quest
+  pays, where the game knows it. `sort:money` stays vendor value; `reward:` the quests' reward items.
+- Questions: "best xp quests" (the quests you can take now), "best xp quests for level 30", "quests that give 1000
+  xp", "best xp quests in duskwood", "my best xp quests", "quests that pay the most". At the level cap the footer says
+  quests give no experience and your log sorts by money.
+- "will my quests level me", "can i level from my quests": your log by experience, the footer adding up what they
+  give against your next level ("Ready to turn in: 2 give 1,650 xp, 1,350 short of level 31 · Your quests: 3 give
+  5,100 xp, enough for level 31").
 
-**Minimap buttons hidden at every login** (the player: "a `.minimap hide always` command ... so that on start-up of
-Terminal it will always auto-hide the minimap buttons", with ItemSwap's and GlowingBars' buttons coming back)
-- `.minimap hide always` hides every addon's minimap button now and after every login; `.minimap show` shows them and
-  turns it off. Also a setting: "Hide minimap buttons at login" (`.set minimapHide on`, the settings rows).
-- After login a few quiet passes hide what addons made (some make their buttons seconds later), and a button
-  LibDBIcon makes later in the session is hidden when LibDBIcon says so.
-- Buttons whose addon has no setting Terminal can reach (ItemSwap's, GlowingBars') no longer come back at each login;
-  LibDBIcon's and OneForAll's stay hidden by their own settings as before.
-- No new files: a /reload is enough.
+**Minimap buttons hidden at every login** (the player: "a `.minimap hide always` command")
+- `.minimap hide always` hides every addon's minimap button now and after every login; `.minimap show` turns it off.
+  Also a setting: "Hide minimap buttons at login" (`.set minimapHide on`, the options), which hides them as soon as
+  it's turned on. Buttons whose addon has no setting Terminal can reach (ItemSwap's, GlowingBars') no longer come
+  back at each login; nothing is hidden in a fight (after it instead).
 
-## 1.13.1 (in testing)
+**QuestieDB asked for by name** (Terminal's issue #1, from QuestieDB's author)
+- With QuestieDB 1.1.12 or later, Terminal asks it for its library with `GetLibQuestieDB(6, "Terminal")` (contract
+  6) instead of reading its `LibQuestieDB` global, which is going away. If it refuses, `.integrations` says why and
+  Terminal reads nothing from it. An older QuestieDB is read through its global. `## OptionalDeps: QuestieDB`.
 
-**QuestieDB asked for by name** (QuestieDB's author, Terminal's issue #1: "Move to GetLibQuestieDB (QuestieDB contract 6)")
-- With QuestieDB 1.1.12 or later, Terminal asks it once for its library, `GetLibQuestieDB(6, "Terminal")`, instead of
-  reading its `LibQuestieDB` global, which is going away (a later QuestieDB names in chat each addon still reading it).
-  QuestieDB then knows which contract Terminal is written against and can tell players when Terminal needs an update.
-  If it refuses, QuestieDB says why and Terminal reads nothing from it. An older QuestieDB is read through its global.
-- `## OptionalDeps: QuestieDB` in the TOC, so QuestieDB loads before Terminal.
-- No new files: a /reload is enough.
+**Fixed** (a performance, bugs, quality and consistency pass over everything since 1.13.0)
+- Statistics: Enter no longer closes the character window open on its Character tab; thousands marks either way;
+  "since login" counts from this login at once (not the last session's start); "how much gold do i have", "how many
+  quests have i got" are the gold's and items' questions again.
+- Keybinds: "open keybinds" opens them again; the copy question needs "copy", "compare" or "import" or a character of
+  yours ("the key of karazhan" isn't it); a record read before the bindings loaded isn't kept.
+- Quests: "best xp quests for my level" lists quests you can take, not your log; a level compared ("... above my
+  level") or a place isn't the experience question; `sort:xp` after a question says each row's amount.
+- Broken macros: a condition with a comma or an item name with a comma no longer reads as broken; companion pets'
+  names don't count.
+- Speed: `is:nokey` reads the bars once a search; a quest's experience is forgotten only on a level up or for that
+  quest; spell names for macros are read again only when the spell list is; statistics' numbers and name stems kept.
+- The empty prompt's "try:" hints know the new features, each only where it's of use to this character.
+- Translations: German, French, Spanish, Russian and Chinese for every new text.
+- A new file (Statistics.lua) since 1.13.0: restart the game after updating (a /reload isn't enough).
 
 ## 1.13.0
 
