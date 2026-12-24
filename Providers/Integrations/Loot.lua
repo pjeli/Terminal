@@ -3,13 +3,14 @@ local L = ns.L
 local H = ns.Highlight
 local I = ns.Integrations
 local Safe = ns.Safe -- (Util.lua)
-local AddOnVersion = I._.AddOnVersion
+local AddOnVersion, RunSliced = I._.AddOnVersion, I.RunSliced
 
 ----------------------------------------------------------------------
 -- AtlasLoot
 ----------------------------------------------------------------------
 
 local loot = { rows = {}, byKey = {}, pending = {}, unnamed = {}, failed = {}, modules = 0, loaded = 0, on = false,
+	groups = {}, missing = {}, -- (the index as it's saved, one entry a boss table; the modules it lacks: ReadModule)
 	places = {} } -- (places[addon][content]: what kind of place it is, the level to enter it; I.LootPlace)
 I.loot = loot
 
@@ -54,10 +55,11 @@ end
 -- The index is kept between sessions (db.lootCache), so a /reload doesn't load every loot module
 -- again: rows come from the cache at once and a module is loaded only to open its window. It is
 -- rebuilt when AtlasLoot, a module, the game version or this format changes (CacheKey).
-local CACHE_FORMAT = 6 -- (2: indexed for the window's game version, I.WindowVersion; 3: each place's kind and level;
+local CACHE_FORMAT = 7 -- (2: indexed for the window's game version, I.WindowVersion; 3: each place's kind and level;
 -- 4: Enchanting's spells that make no item, the enchants, kept beside the groups: @enchant, OneForAll/Enchants.lua;
 -- 5: where each item set is listed, kept beside them: Enter on @itemset opens it there, OneForAll/Armory.lua;
--- 6: every set page's rows with their positions: the class columns, OneForAll/Armory.lua's A.ClassGrid)
+-- 6: every set page's rows with their positions: the class columns, OneForAll/Armory.lua's A.ClassGrid; 7: each boss's
+-- NPC and its items' drop rates, for their tooltips: I.LootTipMore)
 
 --- One loot row (compact: shared fields come from loot.meta); its name is filled in once the
 --- server has sent it. page: the page the item is on (AtlasLoot shows 100 positions per page).
@@ -246,9 +248,11 @@ end
 --- Rows for one loaded loot module: one per item and instance (the first boss and
 --- difficulty it drops on), kept apart from names, which arrive from the server over time.
 --- groups: the cache being built, one entry per boss table ({ addon, content, boss, inst,
---- boss name, "id.diff.page ..." }).
+--- boss name, "id.diff.page ...", the place's kind, its level, the boss's NPC, "20,,1.5": its items' drop rates in the
+--- same order, empty for one AtlasLoot has none of }).
 local function IndexModule(addon, storage, groups)
 	local A = AL()
+	local DR = type(A.Data) == "table" and A.Data.Droprate
 	local added = 0
 	local diffs = Safe(storage.GetDifficultys, storage) or {}
 	local ndiff = math.max(#diffs, 1)
@@ -269,7 +273,8 @@ local function IndexModule(addon, storage, groups)
 				if type(bossName) ~= "string" then bossName = "?" end
 				-- the same for every item of this boss
 				local detail, ltext = GroupText(inst, bossName)
-				local packed = {}
+				local packed, rates, rated = {}, {}, false
+				local npc = I.LootNpc({ addon = addon, content = content, boss = boss })
 				for d = 1, ndiff do
 					local list, typ = Safe(A.ItemDB.GetItemTable, A.ItemDB, addon, content, boss, d)
 					local tableKind = type(typ) == "table" and typ[1] or "Item" -- (not the place's kind, below)
@@ -289,13 +294,17 @@ local function IndexModule(addon, storage, groups)
 								if AddRow(addon, content, boss, diff, page, id, detail, ltext) then
 									added = added + 1
 									packed[#packed + 1] = id .. "." .. diff .. "." .. page
+									local pct = npc and type(DR) == "table" and ns.Num(Safe(DR.GetData, DR, npc, id))
+									rates[#packed] = pct and I._.RateText(pct) or ""
+									if pct then rated = true end
 								end
 							end
 						end
 					end
 				end
 				if groups and #packed > 0 then
-					groups[#groups + 1] = { addon, content, boss, inst, bossName, table.concat(packed, " "), kind, enter }
+					groups[#groups + 1] = { addon, content, boss, inst, bossName, table.concat(packed, " "), kind, enter, npc,
+						rated and table.concat(rates, ",") or nil }
 				end
 			end
 		end
@@ -390,15 +399,18 @@ function I._.ForgetSets()
 	for i = #loot.setRows, 1, -1 do loot.setRows[i] = nil end
 end -- (tests)
 
---- Rows from the saved index, without loading any module. False when there's none to use.
-local function FromCache(key)
+--- Rows from the saved index, without loading any module, a few milliseconds a frame (12,600 rows are 33 ms), then
+--- `done(the saved index)`. False when there's none to use.
+local function FromCache(key, done)
 	local c = ns.db and ns.db.lootCache
 	if type(c) ~= "table" or c.key ~= key or type(c.groups) ~= "table" then return false end
 	if type(c.enchants) == "string" then
 		for id in c.enchants:gmatch("%d+") do loot.enchants[tonumber(id)] = true end
 	end
 	I._.ReadSetPlaces(c.sets)
-	for _, g in ipairs(c.groups) do
+	local groups = c.groups
+	RunSliced("loot: the saved index", #groups, function(i)
+		local g = groups[i]
 		local addon, content, boss, inst, bossName, packed = g[1], g[2], g[3], g[4], g[5], g[6]
 		if type(addon) == "string" and type(packed) == "string" then
 			I.NotePlace(addon, content, g[7], g[8])
@@ -407,8 +419,36 @@ local function FromCache(key)
 				AddRow(addon, content, boss, tonumber(diff), tonumber(page), tonumber(id), detail, ltext)
 			end
 		end
-	end
+	end, function() done(c) end)
 	return true
+end
+
+--- A drop rate as the saved index keeps it: as many places as it's shown with (W.ChanceText).
+function I._.RateText(pct)
+	local s = (pct >= 10 and ("%d"):format(math.floor(pct + 0.5))) or (pct >= 1 and ("%.1f"):format(pct)) or ("%.2f"):format(pct)
+	return (s:gsub("%.0$", ""))
+end
+--- The index's entry for a loot row's boss table, or nil.
+local function BossGroup(e)
+	for _, g in ipairs(loot.groups) do
+		if g[3] == e.boss and g[2] == e.content and g[1] == e.addon then return g end
+	end
+end
+--- An item's drop rate there (g[10], in the order of g[6]), or nil.
+local function SavedRate(g, id)
+	if not g or type(g[10]) ~= "string" then return nil end
+	local n = 0
+	for item in g[6]:gmatch("(%d+)%.%d+%.%d+") do
+		n = n + 1
+		if tonumber(item) == id then
+			local k = 0
+			for rate in (g[10] .. ","):gmatch("([^,]*),") do
+				k = k + 1
+				if k == n then return tonumber(rate) end
+			end
+			return nil
+		end
+	end
 end
 
 local function Dirty() ns:Changed("loot") end
@@ -552,6 +592,70 @@ function I.LootModules(list)
 	return mods
 end
 
+--- Loads one loot module and indexes it into `groups`. nil when it was read; else why not, as loot.missing keeps it
+--- (saved with the index): true, it didn't load (asked again at the next login), or Terminal's version, whose reading
+--- of it failed (asked again by another version; another version of the module builds the whole index again anyway).
+local function ReadModule(addon, groups)
+	local A = AL()
+	Safe(A.Loader.LoadModule, A.Loader, addon)
+	local ok, storage = pcall(function() return A.ItemDB.Storage[addon] end)
+	if ok and not storage then
+		ns:Trace("loot: " .. tostring(addon) .. " didn't load: left out of the index")
+		return true
+	end
+	-- (a module in a shape not expected: said, and the others still read; an error here once left the index
+	-- "Indexing..." all session, the modules after it never read and nothing saved)
+	local err = storage
+	if ok then ok, err = pcall(IndexModule, addon, storage, groups) end
+	if ok then
+		loot.loaded = loot.loaded + 1
+		return nil
+	end
+	I.Failed("AtlasLoot", L["%s is unavailable."]:format("@loot: " .. tostring(addon)), err)
+	return tostring(ns.version)
+end
+--- The modules the index lacks, by name, for .integrations ("" when it has them all).
+function I.LootMissing()
+	local out = {}
+	for addon in pairs(loot.missing) do out[#out + 1] = tostring(addon) end
+	table.sort(out)
+	return table.concat(out, ", ")
+end
+--- The seconds until loading modules may begin: it's heavy, so not in the first ones after login.
+local function LoadWait() return math.max(0, (loot.startedAt or 0) + 8 - GetTime()) end
+--- What the saved index `c` lacks, asked for again: only those modules, out of combat, one at a time.
+local function RetryMissing(c)
+	local todo, i = {}, 0
+	for addon, why in pairs(loot.missing) do
+		if why == true or why ~= tostring(ns.version) then todo[#todo + 1] = addon end
+	end
+	if #todo == 0 then return end
+	table.sort(todo)
+	local function nextModule()
+		if InCombatLockdown() then return C_Timer.After(5, nextModule) end
+		i = i + 1
+		local addon = todo[i]
+		if not addon then return end
+		-- (one that failed half-way: its rows already there aren't added twice)
+		loot.byKey = {}
+		for _, r in ipairs(loot.rows) do if r.addon == addon then loot.byKey[r.key] = r end end
+		local before = #loot.rows
+		loot.missing[addon] = ReadModule(addon, c.groups)
+		loot.byKey = {}
+		c.missing = next(loot.missing) and loot.missing or nil
+		if #loot.rows > before then
+			ns:Trace(("loot: %s read now, %d rows"):format(tostring(addon), #loot.rows - before))
+			c.enchants, c.sets = I.EnchantsText(), I.SetPlacesText()
+			I.ForgetLootSources()
+			Dirty()
+			ns:Changed("enchant")
+			PumpNames()
+		end
+		C_Timer.After(1.5, nextModule)
+	end
+	C_Timer.After(LoadWait(), nextModule)
+end
+
 --- Loads AtlasLoot's loot modules one at a time (they are load-on-demand) so there is no
 --- single long pause, indexing each as it arrives.
 local LoadLootModules
@@ -573,17 +677,23 @@ LoadLootModules = function()
 	end
 	loot.modules = #mods
 	local key = CacheKey(mods)
-	if FromCache(key) then
+	if FromCache(key, function(c)
+		loot.groups, loot.missing = c.groups, {}
 		loot.loaded, loot.done, loot.cached = #mods, true, true
+		for addon, why in pairs(type(c.missing) == "table" and c.missing or {}) do
+			loot.missing[addon], loot.loaded = why, loot.loaded - 1
+		end
 		loot.byKey = {}
 		ns:Changed("enchant")
 		ns:Trace(("loot: %d rows from the saved index (%s)"):format(#loot.rows, key))
 		Dirty()
-		return PumpNames()
-	end
+		PumpNames()
+		RetryMissing(c)
+	end) then return end
 	ns:Trace("loot: building the index (" .. key .. ")")
 	loot.building = true
 	local groups = {}
+	loot.groups, loot.missing = groups, {}
 	local i = 0
 	local function nextModule()
 		if InCombatLockdown() then return C_Timer.After(5, nextModule) end
@@ -596,28 +706,18 @@ LoadLootModules = function()
 				-- (modules loaded, no item read from them: its item tables changed; said, and no empty index kept)
 				I.Failed("AtlasLoot", L["@loot (its loot tables) is unavailable."], "ItemDB.GetItemTable gave no items")
 			elseif ns.db then
-				ns.db.lootCache = { key = key, groups = groups, enchants = I.EnchantsText(), sets = I.SetPlacesText() } -- kept for the next session
+				ns.db.lootCache = { key = key, groups = groups, enchants = I.EnchantsText(), sets = I.SetPlacesText(), -- kept for the next session
+					missing = next(loot.missing) and loot.missing or nil }
 			end
 			Dirty()
 			ns:Changed("enchant") -- (AtlasLoot's enchants are in: @enchant made again from them)
 			return PumpNames()
 		end
-		Safe(A.Loader.LoadModule, A.Loader, addon)
-		local ok, storage = pcall(function() return A.ItemDB.Storage[addon] end)
-		if ok and storage then
-			loot.loaded = loot.loaded + 1
-			-- (a module in a shape not expected: said, and the others still read; an error here once left the index
-			-- "Indexing..." all session, the modules after it never read and nothing saved)
-			local okIndex, err = pcall(IndexModule, addon, storage, groups)
-			if not okIndex then I.Failed("AtlasLoot", L["%s is unavailable."]:format("@loot: " .. tostring(addon)), err) end
-			Dirty()
-		elseif not ok then
-			I.Failed("AtlasLoot", L["%s is unavailable."]:format("@loot: " .. tostring(addon)), storage)
-		end
+		loot.missing[addon] = ReadModule(addon, groups)
+		Dirty()
 		C_Timer.After(1.5, nextModule)
 	end
-	-- (loading every module is heavy: not in the first seconds after login)
-	local wait = (loot.startedAt or 0) + 8 - GetTime()
+	local wait = LoadWait()
 	if wait > 0 then C_Timer.After(wait, nextModule) else nextModule() end
 end
 I.LoadLootModules = function() return LoadLootModules() end -- (tests: a new session)
@@ -718,8 +818,8 @@ function I.LootSplit(d)
 	return nil, d
 end
 
---- The NPC a loot row's boss table is (AtlasLoot's npcID; a table of them: the first), or nil: its module not loaded
---- this session (rows from the saved index) or a table that isn't a boss.
+--- The NPC a loot row's boss table is (AtlasLoot's npcID; a table of them: the first), or nil: a table that isn't a
+--- boss. Its module not loaded this session (rows from the saved index): as the index kept it.
 function I.LootNpc(e)
 	local A = AL()
 	local st = type(A) == "table" and type(A.ItemDB) == "table" and type(A.ItemDB.Storage) == "table" and A.ItemDB.Storage[e.addon]
@@ -727,13 +827,16 @@ function I.LootNpc(e)
 	local b = type(c) == "table" and type(c.items) == "table" and c.items[e.boss]
 	local npc = type(b) == "table" and b.npcID
 	if type(npc) == "table" then npc = npc[1] end
-	return ns.Num(npc)
+	npc = ns.Num(npc)
+	if npc or c then return npc end
+	local g = BossGroup(e)
+	return g and ns.Num(g[9]) or nil
 end
 
 --- A loot row's tooltip lines after the item's (UI/Tooltip.lua's tipMore): its boss's level, creature type and whether
 --- it's summoned (OneForAll's, Bosses.lua), and AtlasLoot's drop rate when OneForAll gave the row none (its detail says
---- that one). Nothing when neither knows; the drop rate only while the boss's module is loaded (AtlasLoot keeps its
---- rates in the module).
+--- that one). Nothing when neither knows. (AtlasLoot keeps its rates in the module, loaded only once its window is
+--- opened there: until then the rate is the saved index's.)
 function I.LootTipMore(e, t)
 	local d = rawget(e, "detail")
 	local boss, inst = I.LootSplit(d)
@@ -745,7 +848,7 @@ function I.LootTipMore(e, t)
 	if npc and not (type(d) == "string" and d:find(ns.DETAIL_SEP, 1, true)) then
 		local A = AL()
 		local DR = type(A) == "table" and type(A.Data) == "table" and A.Data.Droprate
-		pct = type(DR) == "table" and ns.Num(Safe(DR.GetData, DR, npc, e.itemID)) or nil
+		pct = type(DR) == "table" and ns.Num(Safe(DR.GetData, DR, npc, e.itemID)) or SavedRate(BossGroup(e), e.itemID)
 	end
 	if not (said or pct) then return end
 	t:AddLine(" ")

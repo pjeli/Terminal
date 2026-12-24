@@ -245,32 +245,57 @@ end
 
 --- The NPC called `name` in English (as Terminal's own data names someone: the Legacy rewards' innkeeper): its id,
 --- or nil. An English client's names text says. On another, QuestieDB translates names, so its untranslated ones are
---- read (GetRaw) rather than not finding him: every NPC once, the first time one is asked for, into a map of English
---- name -> id kept for the session (before, each name asked for read them all again until found). (Read at once: its
---- askers, Legacy's innkeeper and a recipe's vendor, answer in the same call.)
+--- read (GetRaw) rather than not finding him: every NPC once, into one text ("\nname\tid") kept for the session (before,
+--- each name asked for read them all again until found). That's 120 ms, and its askers, Legacy's innkeeper and a
+--- recipe's vendor, answer in the same call: so the idle warm-up reads them ahead, a slice a frame, once Questie's quests
+--- are in; asked for before that's done, what's left is read at once.
 I.NAMES_ENGLISH = ENGLISH_CLIENT -- (tests: another client's)
-local englishFrom, englishIds = nil, nil
+local englishFrom, english = nil, nil -- the database read; { ids, out, at (the next NPC) } while reading, then { names }
+local function EnglishStart()
+	local DB = QDB()
+	if not (DB and DB.RawNPCSingle and DB.NpcIds) then return nil end
+	if englishFrom ~= DB then englishFrom, english = DB, nil end
+	if not english then
+		local ids = DB.NpcIds() or {}
+		if #ids == 0 then return nil end -- (not in yet: asked again)
+		english = { ids = ids, raw = DB.RawNPCSingle, out = {}, at = 1 }
+	end
+	return english
+end
+local function EnglishOne(e)
+	local id = e.ids[e.at]
+	local n = Safe(e.raw, id, "name")
+	if type(n) == "string" then e.out[#e.out + 1] = "\n" .. n .. "\t" .. id end
+	e.at = e.at + 1
+end
+local function EnglishDone(e)
+	e.names = table.concat(e.out) .. "\n"
+	ns:Trace(("questie: %d NPCs read for their English names"):format(#e.ids))
+	e.ids, e.out, e.raw = nil, nil, nil
+end
+function I.WarmEnglishNames()
+	if I.NAMES_ENGLISH then return end
+	local e = EnglishStart()
+	if not e or e.names or e.at > 1 then return end
+	RunSliced("questie: English names", #e.ids, function(i)
+		if not e.names and i >= e.at then EnglishOne(e) end
+	end, function()
+		if not e.names then EnglishDone(e) end
+	end)
+end
+ns:AfterWarm("questie", I.WarmEnglishNames)
 function I.NpcIdNamedEnglish(name)
 	if type(name) ~= "string" or name == "" then return nil end
 	local id = I.NpcIdNamed(ns.Lower(name))
 	if id or I.NAMES_ENGLISH then return id end
-	local DB = QDB()
-	if not (DB and DB.RawNPCSingle and DB.NpcIds) then return nil end
-	if englishFrom ~= DB then englishFrom, englishIds = DB, nil end
-	if not englishIds then
-		local ids = DB.NpcIds() or {}
-		if #ids == 0 then return nil end -- (not in yet: asked again)
-		local started = _G.debugprofilestop and _G.debugprofilestop()
-		local map, raw = {}, DB.RawNPCSingle
-		for i = 1, #ids do
-			local n = Safe(raw, ids[i], "name")
-			if type(n) == "string" and map[n] == nil then map[n] = ids[i] end -- (the first of a name, as the walk found it)
-		end
-		englishIds = map
-		ns:Trace(("questie: %d NPCs read for their English names%s"):format(#ids,
-			started and (" (%.0f ms)"):format(_G.debugprofilestop() - started) or ""))
+	local e = EnglishStart()
+	if not e then return nil end
+	if not e.names then
+		while e.at <= #e.ids do EnglishOne(e) end
+		EnglishDone(e)
 	end
-	return englishIds[name]
+	local _, stop = e.names:find("\n" .. name .. "\t", 1, true) -- (the first of a name)
+	return stop and tonumber(e.names:match("^%d+", stop + 1)) or nil
 end
 
 --- Are these words, in this order, whole words of an NPC's or a quest's name (not a title)? "dalaran mage", "stockade

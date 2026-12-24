@@ -1317,6 +1317,35 @@ do
 		QD.ForgetLibrary(); QD.ResetForTests()
 		check(QD.Lib() == global, "no GetLibQuestieDB: the LibQuestieDB global")
 	end)
+	-- (1.14.1) its zone tables not where Terminal reads them: said once (places and distances were just gone, with no word
+	-- why); while Questie is still starting, asked again instead
+	local I, L = ns.Integrations, ns.L
+	local was = { failed = I.failed, print = ns.Print, questie = rawget(_G, "Questie"), loader = rawget(_G, "QuestieLoader") }
+	local ok2, err2 = pcall(function()
+		local said, private = 0, nil
+		ns.Print = function() said = said + 1 end
+		I.failed = {}
+		_G.GetLibQuestieDB, _G.Questie, _G.QuestieLoader = nil, nil, nil
+		_G.LibQuestieDB = Lib()
+		_G.LibQuestieDB.Support = { Get = function(name) return name == "ZoneDB" and { private = private } or nil end }
+		local function Fresh() QD.ForgetLibrary(); QD.ResetForTests() end
+		Fresh()
+		check(QD.Zones() == nil and QD.UiMapOfArea(12) == nil and said == 1, "no zone tables: said, once: " .. said)
+		local text = L["Places by name, and some distances and map pins, are unavailable."]
+		check(I.FailedText("Questie"):find(text, 1, true), ".integrations says so too: " .. I.FailedText("Questie"))
+		private = { areaIdToUiMapId = 5 }
+		I.failed, said = {}, 0
+		Fresh()
+		check(QD.Zones() == nil and QD.Zones() == nil and said == 1, "the area table in another shape: said, once: " .. said)
+		-- Questie there and still starting: not said, and read once it's ready
+		_G.Questie, I.failed, said, private = { API = { isReady = false } }, {}, 0, nil
+		Fresh()
+		check(QD.Zones() == nil and said == 0, "Questie still starting: nothing said yet")
+		private = { areaIdToUiMapId = "return { [12] = 1429 }" }
+		check(QD.Zones() and QD.Zones().map[12] == 1429 and said == 0, "its tables come in: read then")
+	end)
+	I.failed, ns.Print, _G.Questie, _G.QuestieLoader = was.failed, was.print, was.questie, was.loader
+	if not ok2 then check(false, "zone tables: " .. tostring(err2)) end
 	_G.GetLibQuestieDB, _G.LibQuestieDB = save.get, save.lib
 	QD.ForgetLibrary(); QD.ResetForTests()
 	if not ok then check(false, "GetLibQuestieDB: " .. tostring(err)) end

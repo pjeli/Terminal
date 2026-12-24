@@ -35,8 +35,9 @@ I._ = {}
 
 --- A reader of an addon's data tables, each read once: Part(key, field, lost, make, optional) -> the part `make(raw,
 --- lib)` makes of `lib[field]`, or nil (said once through I.Failed: `lost` is what's unavailable without it; `optional`:
---- a table some versions don't have, left out quietly). Lib(): the table holding them, nil while the addon isn't there;
---- label: how a failure names the table ("OneForAll." .. field). Also gives Forget, for tests.
+--- a table some versions don't have: nothing in chat, but .integrations says it, I.absent, for a table a new version
+--- calls something else looks the same). Lib(): the table holding them, nil while the addon isn't there; label: how a
+--- failure names the table ("OneForAll." .. field). Also gives Forget, for tests.
 function I._.Parts(name, Lib, label)
 	local parts = {}
 	local function Part(key, field, lost, make, optional)
@@ -48,7 +49,14 @@ function I._.Parts(name, Lib, label)
 		local res, why
 		if type(raw) ~= "table" then
 			why = label .. field .. " is " .. (raw == nil and "missing" or ("a " .. type(raw)))
-			if raw == nil and optional then parts[key] = false return nil end
+			if raw == nil and optional then
+				parts[key] = false
+				local list = I.absent[name] or {}
+				I.absent[name] = list
+				list[#list + 1] = lost
+				ns:Trace("integrations: " .. name .. ": " .. why)
+				return nil
+			end
 		else
 			local ok, a, b = pcall(make, raw, lib)
 			if ok then res, why = a, b else why = tostring(a) end
@@ -61,7 +69,10 @@ function I._.Parts(name, Lib, label)
 		parts[key] = res
 		return res
 	end
-	return Part, function() for k in pairs(parts) do parts[k] = nil end end
+	return Part, function()
+		for k in pairs(parts) do parts[k] = nil end
+		I.absent[name] = nil
+	end
 end
 
 local Safe = ns.Safe -- (Util.lua)
@@ -72,6 +83,7 @@ local L = ns.L
 -- what Terminal expects (a new version?): @npc and @questie are unavailable."); .integrations lists it. Each part of an
 -- addon is said on its own.
 I.failed = {} -- addon name -> { { what, why }, ... }
+I.absent = {} -- addon name -> { what's unavailable, ... }: the tables its version here doesn't have (I._.Parts)
 --- `name`: the addon as players know it; `what`: what goes missing, a sentence ("@npc and @questie are unavailable.");
 --- `why`: for the .debug trace (what was found instead).
 function I.Failed(name, what, why)
@@ -82,13 +94,16 @@ function I.Failed(name, what, why)
 	ns:Trace("integrations: " .. tostring(name) .. ": " .. tostring(what) .. " (" .. tostring(why) .. ")")
 	ns:Print(L["%s: its data isn't what Terminal expects (a new version?). %s"]:format(tostring(name), tostring(what)))
 end
---- What .integrations says of an addon's failures ("" when none).
+--- What .integrations says of an addon's failures and of what its version doesn't have ("" when none).
 function I.FailedText(name)
-	local list = I.failed[name]
-	if not list or #list == 0 then return "" end
-	local parts = {}
-	for _, f in ipairs(list) do parts[#parts + 1] = f.what end
-	return " |cffff6060" .. L["Not as expected:"] .. " " .. table.concat(parts, " ") .. "|r"
+	local list, absent, said = I.failed[name], I.absent[name], ""
+	if list and #list > 0 then
+		local parts = {}
+		for _, f in ipairs(list) do parts[#parts + 1] = f.what end
+		said = " |cffff6060" .. L["Not as expected:"] .. " " .. table.concat(parts, " ") .. "|r"
+	end
+	if absent and #absent > 0 then said = said .. " " .. L["Not in the version you have:"] .. " " .. table.concat(absent, " ") end
+	return said
 end
 
 --- An addon's TOC Version, as text ("?" when unknown).

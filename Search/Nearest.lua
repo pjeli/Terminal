@@ -77,7 +77,12 @@ function Scan.NearestStart(tokens, filters, softWords, strictWords, far, trainer
 		end
 		if rows then return PseudoEntries({ Scan.NoneThere() or EASY_NONE }) end
 	end
-	if not ns.providers.npc then return PseudoEntries({ EASY_NO_NPCS }) end
+	if not ns.providers.npc then
+		-- ("nearest boat", "nearest leyline": another addon's, not Questie's NPCs)
+		local line = I and I.MissingFor and UI.edit and UI.edit:GetText()
+		local a = line and I.MissingFor(line)
+		return PseudoEntries({ a and a.name ~= "Questie" and ns.Plain(I.MissingHint(line)) or EASY_NO_NPCS })
+	end
 	local here = ns.Integrations and ns.Integrations.Here()
 	if not here then return PseudoEntries({ EASY_NOWHERE }) end
 	return nil, here, Scan.RoleFriendly(softWords, strictWords, trainerAsked)

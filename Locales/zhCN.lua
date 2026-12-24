@@ -3976,4 +3976,10 @@ L["a group repeated without end, (...)+ (...)* or (...){2,}, isn't supported her
 L["can't read the repeat in '%s'"] = "无法读取 '%s' 中的重复次数"
 L["it took too long"] = "耗时过长"
 L["too many ways to match '%s'"] = "'%s' 的匹配方式过多"
+L["not read: %s"] = "未读取：%s"
+L["Terminal can't use your %s for this: install %s."] = "Terminal 无法为此使用你的 %s：请安装 %s。"
+L["Terminal can't use your %s for this: .integrations says why."] = "Terminal 无法为此使用你的 %s：.integrations 会说明原因。"
+L["Places by name, and some distances and map pins, are unavailable."] = "按名称查找地点以及部分距离和地图标记不可用。"
+L["Some of what it gives is unavailable."] = "它提供的部分内容不可用。"
+L["Not in the version you have:"] = "你的版本中没有："
 --@end-do-not-package@

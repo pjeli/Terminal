@@ -8,7 +8,8 @@ local I = ns.Integrations
 io.write("[addon hint: Questie, AtlasLoot, Attune not installed]\n")
 do
 	local save = { questie = ns.providers.questie, npc = ns.providers.npc, loot = ns.providers.loot, attune = ns.providers.attune,
-		mailbox = ns.providers.mailbox, easy = ns.db.easyMode }
+		mailbox = ns.providers.mailbox, easy = ns.db.easyMode, failed = I.failed.Attune }
+	I.failed.Attune = nil -- (not installed: nothing failed)
 	ns.providers.questie, ns.providers.npc, ns.providers.loot, ns.providers.attune, ns.providers.mailbox = nil, nil, nil, nil, nil
 	ns:AliasesChanged()
 	ns.db.easyMode = false
@@ -78,6 +79,76 @@ do
 		"found nothing: the extra line points to .report: " .. tostring(UI.footExtra:GetText()))
 	UI:Hide(); FlushAll()
 
+	-- (1.14.1) every addon that would do is named, and one that's installed all the same is said to be unusable, not to be
+	-- installed again
+	do
+		local QD, OA = ns.QuestieData, ns.OneForAll
+		local was = { refused = QD.Refused, questie = QD.HasQuestie, lib = QD.Lib, loaded = OA.Loaded, core = _G.C_AddOns }
+		local Lists = T.KeepLists()
+		for _, k in ipairs({ "crate", "leyline", "bis", "enchant", "transport", "book", "itemset" }) do
+			ns.providers[k] = nil
+			for i = #ns.providerOrder, 1, -1 do if ns.providerOrder[i] == k then table.remove(ns.providerOrder, i) end end
+		end
+		ns:AliasesChanged()
+		local pending = ns.LibraryBooks.Pending
+		ns.LibraryBooks.Pending = function() return false end
+		local core -- (AtlasLoot's addon loaded)
+		_G.C_AddOns = setmetatable({ IsAddOnLoaded = function(n) return n == core end }, { __index = was.core })
+		QD.Refused, QD.HasQuestie, QD.Lib = function() return nil end, function() return false end, function() return nil end
+		OA.Loaded = function() return false end
+		local function Hint(s)
+			I.ForgetHint()
+			return (tostring(I.MissingHint(s)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+		end
+		local function Is(s, want) local got = Hint(s) check(got == want, s .. ": " .. want .. " (" .. got .. ")") end
+		Is("@npc hogger", "Install QuestieDB or Questie for this.")
+		Is("@book", "Install OneForAll, QuestieDB or Questie for this.")
+		Is("@crate", "Install OneForAll for this.")
+		Is("@leyline", "Install OneForAll for this.")
+		Is("@bis", "Install OneForAll or AtlasLoot for this.")
+		Is("@enchant agility", "Install AtlasLoot or OneForAll for this.")
+		Is("crates i can fill", "nil") -- (Advanced mode's words are a search)
+		ns.db.easyMode = true
+		for _, s in ipairs({ "waylaid crates", "crates i can fill", "cheapest crate for favor", "plan for 1000 favor", "nearest leyline",
+			"leylines in ashenvale", "ley lines", "where are the convergences", "nearest boat", "zeppelin to orgrimmar", "boats",
+			"when does the next boat to auberdine leave" }) do Is(s, "Install OneForAll for this.") end
+		Is("best in slot trinkets", "Install OneForAll or AtlasLoot for this.")
+		Is("my bis", "Install OneForAll or AtlasLoot for this.")
+		Is("what enchants are there for bracers", "Install AtlasLoot or OneForAll for this.")
+		Is("enchant for my weapon", "Install AtlasLoot or OneForAll for this.")
+		for _, s in ipairs({ "supply crate", "toy boat", "disenchant", "enchanted thorium", "best axe", "favor recipes" }) do Is(s, "nil") end
+		Is("nearest zeppelin master", "Install QuestieDB or Questie for this.") -- (an NPC)
+		-- "nearest boat" with no NPCs to look in: the row names OneForAll, not Questie
+		_G.C_AddOns = was.core
+		UI:Open("nearest boat"); FlushAll()
+		local row = UI.Results()[1]
+		check(row and row.name == "Install OneForAll for this.", "\"nearest boat\": its row names OneForAll: " .. tostring(row and row.name))
+		UI:Hide(); FlushAll()
+		UI:Open("nearest innkeeper"); FlushAll()
+		row = UI.Results()[1]
+		check(row and row.name:find("QuestieDB", 1, true), "\"nearest innkeeper\": still Questie's: " .. tostring(row and row.name))
+		UI:Hide(); FlushAll()
+		_G.C_AddOns = setmetatable({ IsAddOnLoaded = function(n) return n == core end }, { __index = was.core })
+		-- installed, and unusable
+		QD.Refused = function() return "contract 7" end
+		Is("@npc hogger", "Terminal can't use your QuestieDB for this: .integrations says why.")
+		Is("@book", "Terminal can't use your QuestieDB for this: install OneForAll.")
+		OA.Loaded = function() return true end
+		Is("@crate", "Terminal can't use your OneForAll for this: .integrations says why.")
+		Is("@bis", "Terminal can't use your OneForAll for this: install AtlasLoot.")
+		core = "AtlasLootClassic"
+		Is("@bis", "Terminal can't use your OneForAll for this: .integrations says why.")
+		OA.Loaded = function() return false end
+		I.failed.Attune = { { what = "x" } }
+		Is("@attune", "Terminal can't use your Attune for this: install OneForAll.")
+		I.failed.Attune = nil
+		QD.Refused, QD.HasQuestie, QD.Lib, OA.Loaded, _G.C_AddOns = was.refused, was.questie, was.lib, was.loaded, was.core
+		ns.LibraryBooks.Pending = pending
+		Lists()
+		ns.db.easyMode = false
+		I.ForgetHint()
+	end
+
 	-- your alts' things (0.50.6, the player): Syndicator or BagBrother, said only with neither
 	do
 		local St, B = ns.Stored, ns.Bags
@@ -116,5 +187,6 @@ do
 	ns.providers.questie, ns.providers.npc, ns.providers.loot, ns.providers.attune, ns.providers.mailbox = save.questie, save.npc, save.loot, save.attune, save.mailbox
 	ns:AliasesChanged()
 	ns.db.easyMode = save.easy
+	I.failed.Attune = save.failed
 	I.ForgetHint()
 end

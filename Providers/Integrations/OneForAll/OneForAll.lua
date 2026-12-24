@@ -239,7 +239,7 @@ local function SetupOneForAll()
 	-- (each part on its own: one failing leaves the others)
 	for _, fn in ipairs(OA.SETUPS) do
 		local ok, err = pcall(fn)
-		if not ok then ns:Trace("oneforall: a part failed to start: " .. tostring(err)) end
+		if not ok then I.Failed(OA.NAME, L["Some of what it gives is unavailable."], "a part failed to start: " .. tostring(err)) end
 	end
 end
 I._.SetupOneForAll = SetupOneForAll

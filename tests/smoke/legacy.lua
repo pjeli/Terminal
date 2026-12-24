@@ -219,6 +219,27 @@ do
 	-- (each name asked read them all again until found: ~11.7k reads a name)
 	check(I.NpcIdNamedEnglish("Innkeeper Other") == 6790 and I.NpcIdNamedEnglish("Nobody At All") == nil and raws == 4,
 		"another name, someone QuestieDB doesn't have: from the names read once: " .. raws)
+	-- the idle warm-up reads them ahead, a slice a frame; asked meanwhile, only what's left is read
+	do
+		local clock, bg, ids, ms, most = _G.debugprofilestop, ns.background, {}, 0, 0
+		for i = 1, 40 do ids[i] = i end
+		local big = { NpcIds = function() return ids end, RawNPCSingle = function(id) raws = raws + 1 return "Npc " .. id end }
+		_G.debugprofilestop = function() ms = ms + 3 return ms end
+		QD.DB, raws = function() return big end, 0
+		for _, fn in ipairs(ns.afterWarm.questie or {}) do if fn == I.WarmEnglishNames then most = 1 end end
+		I.WarmEnglishNames()
+		local first = raws
+		T.Flush()
+		check(most == 1 and first > 0 and first < 10 and raws > first and raws < 40, "the English names read ahead, a slice a frame: " .. first .. " / " .. raws)
+		check(I.NpcIdNamedEnglish("Npc 40") == 40 and raws == 40, "asked meanwhile: what's left read at once, none twice: " .. raws)
+		T.FlushAll()
+		check(I.NpcIdNamedEnglish("Npc 4") == 4 and I.NpcIdNamedEnglish("Npc") == nil and raws == 40, "and kept: " .. raws)
+		I.NAMES_ENGLISH = true
+		QD.DB = function() return { NpcIds = function() error("read") end, RawNPCSingle = function() end } end
+		check(pcall(I.WarmEnglishNames), "an English client reads none")
+		I.NAMES_ENGLISH = false
+		QD.DB, _G.debugprofilestop, ns.background = function() return db end, clock, bg
+	end
 	db.RawNPCSingle = nil
 	check(I.NpcIdNamedEnglish("Somebody Else") == nil, "a QuestieDB that can't give untranslated names: nil, no error")
 	QD.DB, I.NAMES_ENGLISH, I.NpcRow = wasDB, wasEnglish, wasRow

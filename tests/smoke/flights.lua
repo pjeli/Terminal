@@ -322,6 +322,43 @@ local function Body()
 	by = Rows()
 	check(by["Ratchet"][1].learned == nil and by["Orgrimmar"][1].learned == true, "a name it doesn't know: nothing taken as not known")
 
+	-- the same maps on a client in another language: its names are told apart by the world map's data (where each node is)
+	do
+		local DE = { ["Orgrimmar, Durotar"] = "Orgrimmar, Durotar (de)", ["Crossroads, The Barrens"] = "Wegkreuz, Brachland",
+			["Ratchet, The Barrens"] = "Ratschet, Brachland", ["Undercity, Tirisfal"] = "Unterstadt, Tirisfal",
+			["Booty Bay, Stranglethorn"] = "Beutebucht, Schlingendorntal" }
+		_G.C_TaxiMap = { GetTaxiNodesForMap = function(ui)
+			local t = {}
+			for _, p in ipairs(FL.POINTS) do
+				if p[3] == ui and p[6] ~= "A" then
+					t[#t + 1] = { name = DE[p.full] or (p.full .. " (de)"), position = { x = p[4] / 100, y = p[5] / 100 },
+						faction = p[6] == "H" and 1 or 0, isUndiscovered = false }
+				end
+			end
+			return t
+		end }
+		guid = "Player-1-FLYDE"
+		Taxi({ { DE["Orgrimmar, Durotar"], "CURRENT" }, { DE["Crossroads, The Barrens"], "REACHABLE" },
+			{ DE["Ratchet, The Barrens"], "DISTANT" }, { DE["Booty Bay, Stranglethorn"], "DISTANT" }, { DE["Undercity, Tirisfal"], "UNREACHABLE" } })
+		where.map = nil
+		MapOpened()
+		where.map = 1413
+		by = Rows()
+		check(by["Ratchet"][1].learned == false and by["Crossroads"][1].learned == true and by["Orgrimmar"][1].learned == true
+			and by["Booty Bay"][1].learned == nil and by["Undercity"][1].learned == true and FL.Checked(1),
+			"a client in another language: what you lack is not learned there too: " .. tostring(by["Ratchet"][1].detail) .. " / "
+				.. tostring(by["Booty Bay"][1].detail))
+		check(ns.db.flights[guid].nodes["ratchet, the barrens"] == false, "kept by the point's own name, as an English client's")
+		-- only the known ones listed there
+		guid = "Player-1-FLYDE2"
+		Taxi({ { DE["Orgrimmar, Durotar"], "CURRENT" }, { DE["Crossroads, The Barrens"], "REACHABLE" } })
+		MapOpened()
+		by = Rows()
+		check(by["Ratchet"][1].learned == false and by["Camp Taurajo"][1].learned == false and by["Undercity"][1].learned == nil,
+			"another language, only the known ones listed: this continent's others not known: " .. tostring(by["Ratchet"][1].detail))
+		_G.C_TaxiMap = nil
+	end
+
 	-- (the player's second screenshot) the newer map at Orgrimmar lists both continents' nodes: Bloodvenom Post and
 	-- Brackenwall Village DISTANT (hidden: not learned), Booty Bay the other continent's (says nothing there), Undercity
 	-- known but out of reach. Every one of them had come out "learned".

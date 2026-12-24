@@ -266,7 +266,7 @@ do
 		lines = table.concat(ns.commands.integrations.run(""), "\n")
 		check(not lines:find(L["Library Books:"], 1, true), "and .integrations says nothing of them")
 		local miss = I.MissingFor and I.MissingFor("@book")
-		check(miss and (miss.label or miss.name) == "OneForAll" and miss.also == "Questie", "reaching for @book then: OneForAll or Questie named")
+		check(miss and (miss.label or miss.name) == "OneForAll" and miss.also[2] == "Questie", "reaching for @book then: OneForAll or Questie named")
 		QD.Lib = function() return nil end
 		asked = 0
 		Fresh()

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.14.6 (in testing)
+
+- **Flight paths** work in every language of the game: the points on a flight master's map are matched through the game's
+  own names for them.
+- **"Install ... for this"** names every addon that would do ("QuestieDB or Questie"), covers crates, ley lines, BiS
+  lists and enchants too, and says when the one you have can't be used instead of asking you to install it.
+- **AtlasLoot:** a loot module that couldn't be read is said in `.integrations` and tried again at your next login. Boss
+  tooltips and drop chances are there right after login. The loot index is built once more after this update.
+- **Parts that went missing** in a new version of QuestieDB or OneForAll are said, not quietly empty.
+- The saved loot list, the towns and the English names are read a few milliseconds a frame.
+- For developers: `tests/real_addons.py` checks Terminal against the addons installed on your computer, and
+  `docs/PROVIDERS.md` covers `namesOnly`, `more`, `follows`, `idleDrop` and `secondaryStaysOpen`.
+
 ## 1.14.5 (in testing)
 
 - **Share, what's sent:** each place keeps its number for the session, so an item moved is sent as that item, not as your

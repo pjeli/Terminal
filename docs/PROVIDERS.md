@@ -61,6 +61,10 @@ That's a working list. Everything else below is optional.
 | `explicit` | `true`: only searched with its `@word`, or in its Simple mode category; plain searches leave it out. Use it for long lists, or ones that would crowd other results. |
 | `lazy` | `true`: searched only once something is typed (not on an empty prompt). |
 | `refreshOnOpen` | `true`: made again each time Terminal opens; a number: only when older than that many seconds. For lists that change with no event telling (time left, distances). |
+| `namesOnly` | `true`: a search that doesn't name the list (no `@word`, not its Simple mode category) looks at its rows' names only, not their `text`. For rows with long texts, whose ordinary words would take over other searches. |
+| `more(p)` | Returns further rows, made only when the list is named (`@word`, its category): a plain search and the warm-up after login never make them. For rows nobody finds by chance (Terminal's own: the free keys). |
+| `follows` | Another list's id (its first argument to `RegisterProvider`, `"loot"`): this list is made from that one's rows, so it's marked changed whenever that one is. |
+| `idleDrop` | Seconds: the rows are freed when nobody has searched the list for that long, and made again when it's next searched. For big lists only asked for now and then. Such a list isn't made ahead after login either. |
 | `noCombat` | `true`: Enter does nothing in combat (opening windows isn't allowed then). |
 | `prewarm(p)` | Slow reading done ahead of the list's first build, while Terminal's idle warm-up runs after login: start it with `Terminal.Integrations.RunSliced(what, n, each, done)` (calls `each(i)` for 1 to `n`, a few milliseconds a frame, then `done()`) and return `true`; the warm-up waits for it and builds the list after, so `collect` is quick. Called once a session; return `false` (nothing to read yet) and the list is built as usual. Only work started through `RunSliced` is waited for. |
 | `simpleCategory` | Where its rows go in Simple mode: an existing category's id (`"items"`, `"quests"`, `"spells"`, `"crafting"`, `"npcs"`, `"places"`, `"loot"`, `"recent"`, `"people"`, `"group"`, `"collections"`, `"character"`, `"calendar"`, `"windows"`, `"settings"`, `"commands"`, `"emotes"`; the older `"game"`, `"bags"`... still work) or `{ id, label, icon }` for a new one. Without it, Simple mode doesn't show the list's rows (Advanced mode does). |
@@ -84,6 +88,7 @@ That's a working list. Everything else below is optional.
 | `secure`, `isOpen(row)`, `after(row)` | Enter as a press the **game** makes (below). |
 | `secondarySecure`, `secondaryIsOpen(row)`, `secondaryAfter(row)` | Shift+Enter as a press the game makes. |
 | `staysOpen` | `true`: Terminal stays open after Enter (the row writes a new search, say). |
+| `secondaryStaysOpen` | `true`: the same after Shift+Enter. |
 | `noActivate` | `true`: a line that only says something (nothing happens on Enter). |
 
 Rows of a big list should share their functions: write `activate = Show`, not a new `function` per row. Terminal
@@ -158,7 +163,7 @@ T:RegisterCommand("note", {
 
 ## Notes
 
-- Terminal is on its 0.x versions. `_G.Terminal` is its whole namespace; what this page lists is what's meant for other
+- Terminal is on its 1.x versions. `_G.Terminal` is its whole namespace; what this page lists is what's meant for other
   addons and kept working. Anything else may change between versions.
 - Searching costs a little per row per keystroke: keep `collect` quick, and make long lists `explicit` or `lazy`.
 - Try it: `/reload`, open Terminal (\`), type `@yourword`. `/term .debug on` prints what Terminal does, `.debug log`

@@ -387,6 +387,25 @@ do
 	FlushAll()
 	check(Traced("places: 1 towns placed from quest texts") and not I.TownsPending(), "after the fight: built in the background")
 	check(I.NpcInPlace(240, place) == true, "and Marshal Dughan is in Goldshire")
+	-- the quests' texts are looked through a slice a frame too, not all in one (34 ms over the real ones)
+	do
+		local listWas, clock, ms, read = I.qdb.list, _G.debugprofilestop, 0, 0
+		local many = { listWas[1] }
+		for i = 2, 60 do
+			many[i] = setmetatable({ _ltext = "speak to somebody in goldshire" }, { __index = function(_, k) if k == "qid" then read = read + 1 return 100000 + i end end })
+		end
+		I.ResetPlacesForTests()
+		I.qdb.list = many
+		_G.debugprofilestop = function() ms = ms + 2 return ms end
+		I.BuildTowns()
+		local first = read
+		check(first < 20 and I.TownsPending(), "the quests naming towns: a few a frame: " .. first .. " of 59")
+		FlushAll()
+		_G.debugprofilestop = clock
+		check(read == 59 and not I.TownsPending() and I.NpcInPlace(240, place) == true, "then every town placed as before: " .. read)
+		I.qdb.list = listWas
+		I.ResetPlacesForTests()
+	end
 	_G.CreateFrame, _G.InCombatLockdown = save.cf, save.combat
 	Fresh()
 	_G.Questie, _G.QuestieLoader, _G.LibQuestieDB, _G.C_Map = save.Q, save.L, save.Lib, save.map

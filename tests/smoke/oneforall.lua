@@ -166,6 +166,16 @@ do
 		said = {}
 		Fresh()
 		check(ns.providers.book and not Said(L["The Library Books' rewards are unavailable."]), "no reward tiers: @book still, nothing said: " .. tostring(said[1]))
+		-- (1.14.1) not in chat, but .integrations says what the version there lacks: a table renamed looks the same
+		lines = table.concat(ns.commands.integrations.run(""), "\n")
+		check(lines:find(L["Not in the version you have:"], 1, true) and lines:find(L["The Library Books' rewards are unavailable."], 1, true),
+			".integrations: what its version doesn't have: " .. lines)
+		-- a part of it failing to start: said, the others still started (it was only in the trace)
+		OA.SETUPS[#OA.SETUPS + 1] = function() error("not this shape") end
+		said = {}
+		Fresh()
+		table.remove(OA.SETUPS)
+		check(Said(L["Some of what it gives is unavailable."]) and ns.providers.book, "a part that fails to start: said: " .. tostring(said[1]))
 		-- without OneForAll: no @book, no question
 		_G.OneForAll = nil
 		Fresh()

@@ -114,9 +114,9 @@ for _, p in ipairs(FL.POINTS) do
 end
 --- The continent a point is on (the game's number, as I.Here gives yours), or nil (no map data).
 local function PointCont(p) return (SpotXY(p[3], { p[4], p[5] })) end
---- Is any flight path of that (lowercase) name on that continent?
-local function NameOn(l, cont)
-	for _, p in ipairs(FL.BY_NAME[l] or {}) do if PointCont(p) == cont then return true end end
+--- Is any of these points (a name's) on that continent?
+local function AnyOn(points, cont)
+	for _, p in ipairs(points or {}) do if PointCont(p) == cont then return true end end
 	return false
 end
 
@@ -223,8 +223,10 @@ end
 --- A flight master's map is open: what it shows is kept. "Not known" only of the flight paths on the map's own continent
 --- (its CURRENT node's, else where you stand), where the map is the whole story: the other continents' nodes it lists
 --- say nothing there. A map that lists only the nodes you know (none not known here) leaves the others out: your points
---- on this continent missing from it are then not known, but only when every node it lists is one of FL.POINTS by name
---- (the names surely match: on another language's client they don't).
+--- on this continent missing from it are then not known, but only when every node it lists is one of FL.POINTS by name.
+--- A client in another language names them its own way: which point such a name is, the world map's data says
+--- (FL.LocalNames), and it's kept by the point's own name. (Until then no name matched there, so nothing on the map was
+--- ever "not learned".)
 function FL.Read()
 	local list = FL.ReadTaxiMap()
 	if not list then
@@ -232,10 +234,16 @@ function FL.Read()
 		return nil
 	end
 	local classic, mine = ClassicMap(), FL.MySide()
-	local cont
+	local cont, localNames
 	for _, n in ipairs(list) do
+		n.points = FL.BY_NAME[n.l]
+		if not n.points then
+			localNames = localNames or FL.LocalNames()
+			n.points = localNames[n.l]
+		end
+		n.key = n.points and n.points[1].lfull or n.l
 		if n.kind == "CURRENT" then
-			for _, p in ipairs(FL.BY_NAME[n.l] or {}) do cont = cont or PointCont(p) end
+			for _, p in ipairs(n.points or {}) do cont = cont or PointCont(p) end
 		end
 	end
 	if cont == nil then
@@ -244,13 +252,13 @@ function FL.Read()
 	end
 	local nodes, known, notKnown, elsewhere, named = {}, 0, 0, 0, true
 	for _, n in ipairs(list) do
-		if not FL.BY_NAME[n.l] then named = false end
+		if not n.points then named = false end
 		local v = FL.Known(n.kind, classic)
-		if v == false and not (cont ~= nil and NameOn(n.l, cont)) then v, elsewhere = nil, elsewhere + 1 end
+		if v == false and not (cont ~= nil and AnyOn(n.points, cont)) then v, elsewhere = nil, elsewhere + 1 end
 		if v == true then
-			nodes[n.l], known = true, known + 1
+			nodes[n.key], known = true, known + 1
 		elseif v == false then
-			if nodes[n.l] == nil then nodes[n.l] = false end -- (one name twice, the Alliance's and the Horde's: known if either is)
+			if nodes[n.key] == nil then nodes[n.key] = false end -- (one name twice, the Alliance's and the Horde's: known if either is)
 			notKnown = notKnown + 1
 		end
 	end
@@ -366,6 +374,22 @@ function FL.MapNodes()
 		end
 	end
 	return at
+end
+
+--- The game's own (lowercase) names for the points, where the world map's data gives one: name -> its points, as
+--- FL.BY_NAME has the English ones (two for one both sides have).
+function FL.LocalNames()
+	local by, at = {}, FL.MapNodes()
+	for i, p in ipairs(FL.POINTS) do
+		local l = at[i] and at[i].name
+		if l then
+			local list = by[l] or {}
+			-- (one name for two different places: whose it is can't be told, so the first keeps it)
+			if not list[1] or list[1].lfull == p.lfull then list[#list + 1] = p end
+			by[l] = list
+		end
+	end
+	return by
 end
 
 ----------------------------------------------------------------------

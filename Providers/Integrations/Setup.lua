@@ -112,8 +112,9 @@ ns:RegisterCommand("integrations", {
 		Add("AtlasLoot:", loot.on
 			and L["found (%s). %d loot modules, %d indexed, %d items%s%s"]:format(tostring(LoadedCore() or "AtlasLoot"), loot.modules, loot.loaded, #loot.rows, loot.done and "" or (" " .. L["(still loading)"]),
 				(function()
-					local n = I.LootWaiting()
-					return n > 0 and (", " .. L["%d waiting for their names from the server"]:format(n)) or ""
+					local n, missing = I.LootWaiting(), I.LootMissing()
+					return (n > 0 and (", " .. L["%d waiting for their names from the server"]:format(n)) or "")
+						.. (missing ~= "" and (", " .. L["not read: %s"]:format(missing)) or "")
 				end)())
 			or L["not found"], I.FailedText("AtlasLoot"))
 		local src = QD.Source()
@@ -234,9 +235,12 @@ ns:RegisterCommand("sources", {
 -- say in an extra footer line which addon to install for it. Nothing changes in the search itself.
 ----------------------------------------------------------------------
 
+-- (each: `name` it's asked for by; `label` as players know it, when that's another, and `also`, any others that would do
+-- as well; `missing`; what reaches for it: @kinds, key: filters, key:value ones, Simple mode's `words`, and `asks`, its
+-- questions: a function of the line, lowercase, and its words as a set)
 I.ADDONS = {
 	-- (TrainerSpells' trainers as @npc without Questie: Questie still missing for every other NPC)
-	{ name = "Questie", missing = function()
+	{ name = "Questie", label = "QuestieDB", also = "Questie", missing = function()
 			local p = ns.providers.npc
 			return not (ns.providers.questie or (p and not p.trainersOnly))
 		end,
@@ -283,7 +287,7 @@ I.ADDONS[#I.ADDONS + 1] = { name = "TradeSkillMaster", also = "Auctionator", mis
 -- (OneForAll's parts each a name of their own, the label saying OneForAll: one name for several kept only the last, and
 -- a chain asking for one was answered for another: 1.4.15, the release review. @book and @itemset have a second
 -- source; @book's QuestieDB books are read a while after login: not missing meanwhile)
-I.ADDONS[#I.ADDONS + 1] = { name = "OneForAllBooks", label = "OneForAll", also = "Questie", missing = function()
+I.ADDONS[#I.ADDONS + 1] = { name = "OneForAllBooks", label = "OneForAll", also = { "QuestieDB", "Questie" }, missing = function()
 		local B = ns.LibraryBooks
 		return not ns.providers.book and not (B and B.Pending and B.Pending())
 	end,
@@ -292,11 +296,70 @@ I.ADDONS[#I.ADDONS + 1] = { name = "OneForAll", missing = function() return not 
 	kinds = {}, words = { tame = true, tameable = true }, values = { ["is:tameable"] = true, ["is:ability"] = true } }
 I.ADDONS[#I.ADDONS + 1] = { name = "OneForAllSets", label = "OneForAll", also = "AtlasLoot", missing = function() return not ns.providers.itemset end,
 	kinds = { itemset = true, itemsets = true, tierset = true, tiersets = true, setpiece = true, setpieces = true } }
+-- ("boat" alone is any name's word: with where or when, "nearest boat", "zeppelin to orgrimmar", "when does the next boat
+-- leave"; a zeppelin master is Questie's NPC)
+local WAYS = { boat = true, boats = true, ferry = true, ship = true, ships = true, zeppelin = true, zeppelins = true, tram = true }
+local WAY_CUES = { nearest = true, closest = true, nearby = true, next = true, to = true, when = true, where = true, leave = true }
 I.ADDONS[#I.ADDONS + 1] = { name = "OneForAllTransport", label = "OneForAll", missing = function() return not ns.providers.transport end,
 	kinds = { transport = true, transports = true, boat = true, boats = true, ship = true, ships = true,
-		zeppelin = true, zeppelins = true, tram = true }, words = { zeppelin = true } }
+		zeppelin = true, zeppelins = true, tram = true },
+	asks = function(line, words)
+		if words.master or words.masters then return false end
+		local way, cue = false, WAYS[line] or false
+		for w in pairs(words) do way, cue = way or WAYS[w] or false, cue or WAY_CUES[w] or false end
+		return way and cue
+	end }
+-- (1.14.6: the Waylaid Crates, the Ley Lines, the BiS lists and the enchants named no addon at all)
+I.ADDONS[#I.ADDONS + 1] = { name = "OneForAllCrates", label = "OneForAll", missing = function() return not ns.providers.crate end,
+	kinds = { crate = true, crates = true, waylaid = true }, words = { waylaid = true },
+	-- ("crates i can fill", "cheapest crate for favor", "plan for 1000 favor")
+	asks = function(line, words)
+		local favor = words.favor or words.favour
+		if words.crate or words.crates then return line == "crates" or favor or words.fill or words.cheapest or false end
+		return favor and (words.plan or words.cheapest) or false
+	end }
+I.ADDONS[#I.ADDONS + 1] = { name = "OneForAllLeylines", label = "OneForAll", missing = function() return not ns.providers.leyline end,
+	kinds = { leyline = true, leylines = true, convergence = true, convergences = true, ley = true, skyborne = true },
+	words = { leyline = true, leylines = true, convergence = true, convergences = true },
+	asks = function(line, words) return (words.ley and (words.line or words.lines)) or line:find("^skyborne spots?$") ~= nil end }
+I.ADDONS[#I.ADDONS + 1] = { name = "OneForAllBis", label = "OneForAll", also = "AtlasLoot", missing = function() return not ns.providers.bis end,
+	kinds = { bis = true, bestinslot = true, prebis = true, preraidbis = true }, words = { bis = true, prebis = true },
+	asks = function(line) return line:find("%f[%w]best in slot%f[%W]") ~= nil end }
+I.ADDONS[#I.ADDONS + 1] = { name = "AtlasLootEnchants", label = "AtlasLoot", also = "OneForAll", missing = function() return not ns.providers.enchant end,
+	kinds = { enchant = true, enchants = true, enchantment = true, enchantments = true }, words = { enchants = true, enchantments = true },
+	-- ("enchant for my weapon")
+	asks = function(line) return line:find("%f[%w]enchant for ") ~= nil end }
 local BY_NAME = {}
 for _, a in ipairs(I.ADDONS) do BY_NAME[a.name] = a end
+
+--- Of the addons that would do, by label: the name of the one that is installed all the same, or nil. (Asked only of
+--- something missing: it's there, and Terminal can't use it. QuestieDB and Questie are one database: with either there,
+--- installing the other wouldn't help.)
+local function OurQuestie()
+	if QD.Refused() then return "QuestieDB" end
+	return (QD.HasQuestie() and "Questie") or (QD.Lib() and "QuestieDB") or nil
+end
+local THERE = {
+	QuestieDB = OurQuestie, Questie = OurQuestie,
+	AtlasLoot = function() return LoadedCore() and "AtlasLoot" end,
+	OneForAll = function() return ns.OneForAll and ns.OneForAll.Loaded() and "OneForAll" end,
+	["What's Training"] = function() return ns.WhatsTraining and ns.WhatsTraining.Loaded() and "What's Training" end,
+	TrainerSpells = function() return ns.TrainerSpells and ns.TrainerSpells.Loaded() and "TrainerSpells" end,
+}
+--- An entry's addons in two lists of labels: the installed ones Terminal can't use, the ones to install.
+local function Unusable(a)
+	local there, get, seen = {}, {}, {}
+	local all = { a.label or a.name }
+	for _, n in ipairs(type(a.also) == "table" and a.also or { a.also }) do all[#all + 1] = n end
+	for _, n in ipairs(all) do
+		-- (the others: said to have failed at login, so they're there)
+		local found
+		if THERE[n] then found = THERE[n]() else found = I.failed[n] and n end
+		if not found then get[#get + 1] = n
+		elseif not seen[found] then seen[found] = true; there[#there + 1] = found end
+	end
+	return there, get
+end
 
 -- Simple mode's word for an NPC's role ("innkeeper", "trainer"): Questie's NPCs
 local function NpcWord(w)
@@ -385,6 +448,10 @@ function I.MissingFor(text)
 	end
 	if not simple or lt:find("[@>|]") or lt:find(":%S") then return nil end
 	local line = lt:gsub("'", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+	-- a question of an addon's own ("crates i can fill", "nearest boat")
+	local words = {}
+	for w in line:gmatch("%w+") do words[w] = true end
+	for _, a in ipairs(I.ADDONS) do if a.asks and a.asks(line, words) and a.missing() then return a end end
 	-- a chain's words, its link an addon's ("quest chain for x", "steps for mc")
 	for _, ph in ipairs(P and P.PHRASES or {}) do
 		local defs = P.relations[ph[2]]
@@ -393,8 +460,8 @@ function I.MissingFor(text)
 		-- (Attune's: an instance's steps, not "dance steps")
 		if what and (def.addon ~= "Attune" or NamesInstance(what)) then return Missing(def.addon) end
 	end
-	-- spirit healers: Questie's NPCs ("nearest spirit healer", "graveyard")
-	if (line:find("spirit healer", 1, true) or line:find("graveyard", 1, true)) and Missing("Questie") then return Missing("Questie") end
+	-- spirit healers, zeppelin masters: Questie's NPCs ("nearest spirit healer", "graveyard")
+	if (line:find("spirit healer", 1, true) or line:find("graveyard", 1, true) or line:find("zeppelin master", 1, true)) and Missing("Questie") then return Missing("Questie") end
 	-- an instance's loot ("molten core loot", "loot from brd", "dungeon loot"), its attunement ("mc attunement",
 	-- "attunement for onyxia"), how to get in ("how do i get into mc")
 	local at = Missing("AtlasLoot")
@@ -424,7 +491,8 @@ function I.MissingFor(text)
 	return nil
 end
 
---- The footer's extra line for a line typed: which addon to install for what it reaches for, or nil.
+--- The footer's extra line for a line typed: which addon to install for what it reaches for (every one that would do),
+--- or that the one installed can't be used; nil when nothing is missing.
 function I.MissingHint(text)
 	local key = ((ns.Easy and ns.Easy.On and ns.Easy.On()) and "1" or "0") .. tostring(text)
 	if key == hintFor then return hintText end
@@ -438,9 +506,20 @@ function I.MissingHint(text)
 	local function Named(n) return th and th.text and ("|cff" .. th.text .. n .. "|r") or n end
 	local label = a and (a.label or a.name)
 	local old = a and a.outdated and a.outdated()
-	-- (either of two does it: both named to install; one installed but too old: that one named to update)
-	local name = a and ((a.also and not old) and L["%s or %s"]:format(Named(label), Named(a.also)) or Named(label))
-	hintText = a and (old and L["Update %s for this."] or L["Install %s for this."]):format(name) or nil
+	hintText = nil
+	if old then
+		hintText = L["Update %s for this."]:format(Named(label)) -- (installed but too old)
+	elseif a then
+		-- (any of them does it: all named; one that's installed and can't be used said so, not to be installed again)
+		local there, get = Unusable(a)
+		for i, n in ipairs(get) do get[i] = Named(n) end
+		local last = table.remove(get)
+		local names = #get > 0 and L["%s or %s"]:format(table.concat(get, ", "), last) or last
+		local bad = there[1] and Named(there[1])
+		hintText = (bad and names and L["Terminal can't use your %s for this: install %s."]:format(bad, names))
+			or (bad and L["Terminal can't use your %s for this: .integrations says why."]:format(bad))
+			or L["Install %s for this."]:format(names)
+	end
 	return hintText
 end
 function I.ForgetHint() hintFor, hintText = nil, nil end -- (tests: an addon came or went)

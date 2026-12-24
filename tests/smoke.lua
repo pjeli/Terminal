@@ -3535,7 +3535,7 @@ do -- AtlasLoot and Questie integrations
 		ns.Print = function(_, s) said[#said + 1] = s end
 		newSession(); I.LoadLootModules(); FlushAll()
 		ns.Print = printWas
-		check(I.loot.done and not I.loot.building and ns.providers.loot.busy() == nil and I.loot.loaded == 2 and #I.loot.rows == nRows
+		check(I.loot.done and not I.loot.building and ns.providers.loot.busy() == nil and I.loot.loaded == 1 and I.LootMissing() == "ALBroken" and #I.loot.rows == nRows
 			and ns.db.lootCache.key:find("ALBroken", 1, true), "one module failing: the others read, the index finished and saved: "
 			.. tostring(I.loot.done) .. " " .. tostring(I.loot.building) .. " " .. #I.loot.rows)
 		check(said[1] and said[1]:find("@loot: ALBroken", 1, true), "...and what's unavailable said: " .. tostring(said[1]))

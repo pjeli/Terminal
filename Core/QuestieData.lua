@@ -213,17 +213,25 @@ local function Decode(v)
 	return ok and type(t) == "table" and t or nil
 end
 
+-- (its zone tables not where Terminal reads them: said once, as every part of an addon that changed is. While Questie is
+-- still starting it may only be early: asked again)
+local function NoZones(why)
+	if not QD.Ready() then return nil end
+	zones = false
+	local I = ns.Integrations
+	if I and I.Failed then I.Failed("Questie", ns.L["Places by name, and some distances and map pins, are unavailable."], why) end
+	return nil
+end
 local function LibZones()
 	if zones ~= nil then return zones or nil end
 	local L = QD.Lib()
 	if not L then return nil end
-	zones = false
 	local S = L.Support
-	local Z = S and S.Get and Safe(S.Get, "ZoneDB")
+	local Z = type(S) == "table" and S.Get and Safe(S.Get, "ZoneDB")
 	local P = type(Z) == "table" and Z.private
-	if type(P) ~= "table" then return nil end
+	if type(P) ~= "table" then return NoZones("Support.Get(\"ZoneDB\") " .. type(Z) .. ", its private " .. type(P)) end
 	local map = Decode(P.areaIdToUiMapId)
-	if not map then return nil end
+	if not map then return NoZones("ZoneDB.areaIdToUiMapId: " .. type(P.areaIdToUiMapId)) end
 	local copy = {}
 	for k, v in pairs(map) do copy[k] = v end
 	for k, v in pairs(Decode(P.areaIdToUiMapIdOverride) or {}) do copy[k] = v end

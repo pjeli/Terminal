@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.14.5", when = "in testing",
+		v = "1.14.6", when = "in testing",
 		items = {
 			"The game's data is read from the current client: a beta-only Legacy challenge is no longer listed as to do, Duskwood no longer counts as a swamp for area bonuses, and @cvar lists each setting once.",
 			"New: .selftest checks that the game gives Terminal everything it needs, for when something seems broken.",
@@ -32,6 +32,10 @@ CL.LOG = {
 			"Share: making, joining or inviting to a group says what you share there, your location too, and how to change it.",
 			"Share: a declined invite stays quiet for ten minutes, and \".share settings invites off\" ignores them all.",
 			"Console: grep, sed and awk read \\b and {2,3} right, and awk, sort and the other pipe commands no longer hold the game on long lists.",
+			"Flight paths work in every language of the game: \"flight paths i don't know\" found none in French, German and others.",
+			"When a search needs another addon, the footer names every one that would do, and says when the one you have can't be used.",
+			"An AtlasLoot module that couldn't be read is said in .integrations and tried again at your next login, and drop chances are there right after login.",
+			"When a new version of QuestieDB or OneForAll moves something Terminal reads, Terminal says what's unavailable instead of finding nothing.",
 		},
 	},
 	{

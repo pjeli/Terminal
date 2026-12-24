@@ -106,7 +106,8 @@ local function Median(t)
 	if n % 2 == 1 then return t[(n + 1) / 2] end
 	return (t[n / 2] + t[n / 2 + 1]) / 2
 end
--- the quests that name each town: area -> { quest ids } (string work only: cheap)
+-- the quests that name each town: area -> { quest ids } (string work only, but over every quest: 34 ms). Gives how many
+-- quests there are, what reads the i-th, and the table filled as they're read.
 local function TownHits(idx, DB)
 	local hits = {}
 	local function Scan(qid, text)
@@ -142,12 +143,9 @@ local function TownHits(idx, DB)
 		end
 	end
 	local list = qdb.list
-	if list then
-		for i = 1, #list do Scan(list[i].qid, rawget(list[i], "_ltext")) end
-	else
-		for _, id in ipairs(DB.QuestIds() or {}) do Scan(id, ObjectivesText(DB, id)) end
-	end
-	return hits
+	if list then return #list, function(i) Scan(list[i].qid, rawget(list[i], "_ltext")) end, hits end
+	local ids = DB.QuestIds() or {}
+	return #ids, function(i) Scan(ids[i], ObjectivesText(DB, ids[i])) end, hits
 end
 
 -- one town's middle: the median of its quests' finishers' spawns on its zone's map, or nil
@@ -173,7 +171,7 @@ end
 
 local townsBuilding -- true while the background build runs, "fight" while it waits for a fight to end
 --- Every town's middle from the quests' words. Built in the background once Questie's quests are indexed
---- (`sliced`: a few towns a frame); asked before that, worked out at once.
+--- (`sliced`: the quests, then the towns, a few milliseconds a frame); asked before that, worked out at once.
 local function TextTowns(sliced)
 	if textTowns then return textTowns end
 	local idx, DB = PlaceIndex(), QDB()
@@ -182,9 +180,9 @@ local function TextTowns(sliced)
 	-- (asked before Questie's quests are indexed: reading every quest's text now would stall the game; later)
 	if not sliced and not qdb.list then return nil end
 	local t0 = debugprofilestop and debugprofilestop()
-	local hits = TownHits(idx, DB)
+	local quests, Read, hits = TownHits(idx, DB)
 	local areas = {}
-	for area in pairs(hits) do areas[#areas + 1] = area end
+	local function Areas() for area in pairs(hits) do areas[#areas + 1] = area end end
 	local out = {}
 	local function Finish()
 		local n = 0
@@ -194,14 +192,19 @@ local function TextTowns(sliced)
 	end
 	if sliced then
 		townsBuilding = true
-		RunSliced("places: towns from quest texts", #areas, function(i)
-			out[areas[i]] = TownFromQuests(idx, DB, areas[i], hits[areas[i]])
-		end, function()
-			townsBuilding = nil
-			if not textTowns then textTowns = out; Finish() end
+		RunSliced("places: quests naming towns", quests, Read, function()
+			Areas()
+			RunSliced("places: towns from quest texts", #areas, function(i)
+				out[areas[i]] = TownFromQuests(idx, DB, areas[i], hits[areas[i]])
+			end, function()
+				townsBuilding = nil
+				if not textTowns then textTowns = out; Finish() end
+			end)
 		end)
 		return nil
 	end
+	for i = 1, quests do Read(i) end
+	Areas()
 	for _, area in ipairs(areas) do out[area] = TownFromQuests(idx, DB, area, hits[area]) end
 	textTowns = out
 	Finish()

@@ -3976,4 +3976,10 @@ L["a group repeated without end, (...)+ (...)* or (...){2,}, isn't supported her
 L["can't read the repeat in '%s'"] = "die Wiederholung in '%s' ist nicht lesbar"
 L["it took too long"] = "es dauerte zu lange"
 L["too many ways to match '%s'"] = "zu viele Möglichkeiten, '%s' zu finden"
+L["not read: %s"] = "nicht gelesen: %s"
+L["Terminal can't use your %s for this: install %s."] = "Terminal kann dein %s dafür nicht nutzen: Installiere %s."
+L["Terminal can't use your %s for this: .integrations says why."] = "Terminal kann dein %s dafür nicht nutzen: .integrations sagt, warum."
+L["Places by name, and some distances and map pins, are unavailable."] = "Orte nach Namen sowie manche Entfernungen und Kartenmarkierungen sind nicht verfügbar."
+L["Some of what it gives is unavailable."] = "Ein Teil dessen, was es liefert, ist nicht verfügbar."
+L["Not in the version you have:"] = "Nicht in deiner Version:"
 --@end-do-not-package@
