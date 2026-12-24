@@ -167,6 +167,8 @@ end
 ----------------------------------------------------------------------
 
 QD.STEP = 0.15 -- (s between two quests dropped)
+QD.LOOK = 0.5 -- (s between two looks at the log after the last one: is each quest gone?)
+QD.LOOKS = 6 -- (looks before a quest still there is said as not dropped)
 QD.SHOW_MAX = 12 -- (names the confirmation lists; the rest are counted)
 QD.ENTER_WAIT = 0.4 -- (s an Enter is ignored after the confirmation shows: a held key's repeats don't answer it)
 
@@ -176,6 +178,7 @@ function QD.DropOne(id)
 	local Q = C_QuestLog
 	if not (Q and Q.SetAbandonQuest and Q.AbandonQuest and Q.SetSelectedQuest) then return false end
 	if Q.GetLogIndexForQuestID and not Call(Q.GetLogIndexForQuestID, id) then return false end
+	if Q.CanAbandonQuest and Call(Q.CanAbandonQuest, id) == false then return false end -- (the game says it can't be)
 	local before = Q.GetSelectedQuest and Call(Q.GetSelectedQuest)
 	local ok = ns.Guarded("abandonquest", function()
 		Q.SetSelectedQuest(id)
@@ -186,22 +189,41 @@ function QD.DropOne(id)
 	return ok and true or false
 end
 
---- Drops every quest in `list` ({ { questID, name } }), one each QD.STEP; says in chat which went.
+--- Drops every quest in `list` ({ { questID, name } }), one each QD.STEP; says in chat which went. A call the game took
+--- isn't a quest gone (the server answers a moment later, or not at all): the log is looked at until each has left it,
+--- QD.LOOKS times at most, and one still in it is named as not dropped.
 function QD.DropAll(list)
-	local gone, failed = {}, {}
-	local i = 0
+	local asked = {} -- (quest id -> the game took the call)
+	local i, looks = 0, 0
+	local function InLog(id)
+		local get = C_QuestLog and C_QuestLog.GetLogIndexForQuestID
+		local at = get and Call(get, id)
+		return at ~= nil and at ~= false and at ~= 0
+	end
+	local function Say()
+		local gone, failed = {}, {}
+		for _, q in ipairs(list) do
+			local into = asked[q.questID] and not InLog(q.questID) and gone or failed
+			into[#into + 1] = q.name
+		end
+		local lines = {}
+		if #gone > 0 then lines[#lines + 1] = (#gone == 1 and L["Dropped %d quest: %s"] or L["Dropped %d quests: %s"]):format(#gone, table.concat(gone, ", ")) end
+		if #failed > 0 then lines[#lines + 1] = L["Not dropped (no longer in your log, or the game refused): %s"]:format(table.concat(failed, ", ")) end
+		ns:Trace(("quests: dropped %d of %d, after %d looks at the log"):format(#gone, #list, looks))
+		ns:Output(lines)
+	end
+	local function Look()
+		looks = looks + 1
+		local still = false
+		for _, q in ipairs(list) do if asked[q.questID] and InLog(q.questID) then still = true break end end
+		if still and looks < QD.LOOKS then C_Timer.After(QD.LOOK, Look) return end
+		Say()
+	end
 	local function Step()
 		i = i + 1
 		local q = list[i]
-		if not q then
-			local lines = {}
-			if #gone > 0 then lines[#lines + 1] = (#gone == 1 and L["Dropped %d quest: %s"] or L["Dropped %d quests: %s"]):format(#gone, table.concat(gone, ", ")) end
-			if #failed > 0 then lines[#lines + 1] = L["Not dropped (no longer in your log, or the game refused): %s"]:format(table.concat(failed, ", ")) end
-			ns:Trace(("quests: dropped %d of %d"):format(#gone, #list))
-			ns:Output(lines)
-			return
-		end
-		if QD.DropOne(q.questID) then gone[#gone + 1] = q.name else failed[#failed + 1] = q.name end
+		if not q then return Look() end
+		asked[q.questID] = QD.DropOne(q.questID) or nil
 		C_Timer.After(QD.STEP, Step)
 	end
 	Step()

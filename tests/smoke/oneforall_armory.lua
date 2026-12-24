@@ -468,7 +468,23 @@ do
 		local kept = A.Rewards() == r1
 		rp._firedOwn = false
 		A.watch:GetScript("OnEvent")(A.watch, "UPDATE_FACTION")
-		check(kept and A.Rewards() ~= r1, "the reward rows: kept over @reputation's own header read, made again on a real change")
+		local gained = A.Rewards() == r1
+		STAND[529] = 7
+		A.watch:GetScript("OnEvent")(A.watch, "UPDATE_FACTION")
+		local r2 = A.Rewards()
+		check(kept and gained and r2 ~= r1 and r2[1].mine == 7, "the reward rows: kept over @reputation's own header read and over a kill's few points, "
+			.. "made again when a standing moves: " .. tostring(gained) .. " / " .. tostring(r2[1].mine))
+		-- (made without an item's type: made again once the client knows it)
+		local typeWas = ns.ItemTypeText
+		ns.ItemTypeText = function() return "" end
+		A.ForgetRewards()
+		local r3 = A.Rewards()
+		ns.ItemTypeText = function() return "consumable" end
+		A.watch:GetScript("OnEvent")(A.watch, "UPDATE_FACTION")
+		check(A.Rewards() ~= r3, "an item's type known since: made again")
+		ns.ItemTypeText = typeWas
+		STAND[529] = 6
+		A.ForgetRewards()
 		-- (review, 1.0.34) AtlasLoot's own: its rows read where they are, @loot not built inside @reputation
 		local built = false
 		ns.providers.loot = { id = "loot", label = "Loot", aliases = {}, atlasLoot = true, _dirty = true, collect = function() built = true return {} end }
@@ -477,6 +493,15 @@ do
 			content = "BroodOfNozdormu", detail = "Exalted  Brood of Nozdormu" } }, nil
 		local fl = I.FactionLoot({}, {})
 		check(#fl == 1 and fl[1].reaction == 8 and not built, "AtlasLoot's faction loot read from its rows, @loot not built: " .. #fl)
+		-- (kept while your standing is the same; another: a new row)
+		local typeWas2 = ns.ItemTypeText
+		ns.ItemTypeText = function() return "armor" end
+		local NOZ = "brood of nozdormu"
+		local f1 = I.FactionLoot({ [NOZ] = 7 }, {})[1]
+		local f2, f3 = I.FactionLoot({ [NOZ] = 7 }, {})[1], I.FactionLoot({ [NOZ] = 8 }, {})[1]
+		check(f1 == f2 and f3 ~= f1 and f3.canBuy and not f1.canBuy and #I.FactionLoot({ [NOZ] = 8 }, { [21210] = true }) == 0,
+			"its rows: kept over a kill's points, made again when the standing moves")
+		ns.ItemTypeText = typeWas2
 		I.loot.rows, I.loot.factionRows = rowsWas, nil
 		ns.providers.loot = lootWas
 		ns.providers.reputation._dirty = true

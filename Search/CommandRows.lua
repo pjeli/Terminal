@@ -223,7 +223,7 @@ function UI:FrequentEntries()
 			end
 		elseif want[id] then
 			-- (only the recent picks count here: a list only searched with @kind, or not on an empty prompt)
-			local list = ns:GetEntries(p)
+			local list = ns:GetEntries(p, true)
 			for i = 1, #list do
 				local e = list[i]
 				local fk

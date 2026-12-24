@@ -41,6 +41,15 @@ function ST.Plain(s)
 	return s ~= "" and s or nil
 end
 
+--- What the game answered as a statistic's text, or nil when it has none yet ("--", 0, one the tab leaves out).
+local function Shown(q, skip)
+	-- (a number as the value, as Forever's own tab takes it with tonumber: kept as text)
+	if type(q) == "number" and not ns.Secret(q) then q = tostring(q) end
+	q = (not skip) and Str(q) or nil
+	if q and (q == "--" or tonumber(q) == 0) then q = nil end
+	return q
+end
+
 --- A statistic's value as the game writes it, or nil when it has none yet (the tab's "--": never counted, or 0).
 function ST.Value(id)
 	local kept = values[id]
@@ -50,10 +59,7 @@ function ST.Value(id)
 	if at then q, skip, got = Safe(_G.GetStatistic, at[1], at[2]) end
 	-- (moved in the list: by its id; the other statistic's skip not kept, review 1.13.10)
 	if not at or (got ~= nil and got ~= id) then skip = nil q = Safe(_G.GetStatistic, id) end
-	-- (a number as the value, as Forever's own tab takes it with tonumber: kept as text)
-	if type(q) == "number" and not ns.Secret(q) then q = tostring(q) end
-	q = (not skip) and Str(q) or nil
-	if q and (q == "--" or tonumber(q) == 0) then q = nil end
+	q = Shown(q, skip)
 	values[id] = q or false
 	return q
 end
@@ -84,9 +90,17 @@ end
 -- Since login: each statistic's number when you logged in, kept for the character
 ----------------------------------------------------------------------
 
-ST.START_DELAY = 5 -- (s after login before the numbers are taken: the game sends them a moment after)
+-- The game sends the numbers a moment after login, perhaps not all at once, and you may be killing things already: they
+-- are read several times, a few a frame, each statistic's first number kept. One that comes in late is then its start,
+-- not a gain; one that moves while they are read keeps the number it had. Done once a reading brings no new statistic.
+ST.START_DELAY = 1 -- (s after login before the first reading)
+ST.PASS_GAP = 2 -- (s between two readings)
+ST.PASSES = 3 -- (readings at least, so the last is 5 s after login or later...)
+ST.PASSES_MAX = 10 -- (...and at most)
+ST.SLICE_MS = 2 -- (ms a frame a reading takes: it runs in a fight too, waiting would miss what you do in it)
 ST.RETRY = 2 -- (s: while nothing is counted yet, one more try this long after a count moves, not one a kill)
 local waitingStart = false -- (taken when nothing was counted yet: tried again after the next CRITERIA_UPDATE)
+local taking -- the readings under way: { guid, at, v = { [id] = its first number } }; another login's replace them
 local retrying = false
 
 --- This character's numbers at login: { at = time, v = { [id] = number } }, or nil when not taken yet.
@@ -104,25 +118,61 @@ function ST.Start()
 	return type(s) == "table" and type(s.v) == "table" and s or nil
 end
 
---- Takes every statistic's number now, as this session's start. Waits (false) while the game has counted nothing yet.
-function ST.TakeStart()
-	local p = ns.providers.statistics
-	local guid = Guid()
-	if not (p and guid) then return false end
-	values, numbers = {}, {}
-	local v, any = {}, false
-	for _, e in ipairs(ns:GetEntries(p)) do
-		local id = rawget(e, "key")
-		local n = ST.Number(id)
-		-- (only the counted ones kept: one not here is 0, ST.Change)
-		if n ~= 0 then v[id] = n any = true end
+--- One reading of every statistic into `t.v`, a few a frame (the list itself isn't made: the game gives the number and
+--- the id together); then done(how many are counted that weren't before).
+local function ReadAll(t, done)
+	local cats = _G.GetStatisticsCategoryList and _G.GetCategoryNumAchievements and _G.GetStatistic and ST.Categories() or {}
+	local ci, i, n, new = 1, 0, nil, 0
+	local now = _G.debugprofilestop or function() return GetTime() * 1000 end
+	local function Step()
+		if taking ~= t then return end -- (another login's, or dropped)
+		local stop = now() + ST.SLICE_MS
+		while cats[ci] do
+			local c = cats[ci].id
+			n = n or Num(Safe(_G.GetCategoryNumAchievements, c)) or 0
+			while i < n do
+				i = i + 1
+				local q, skip, id = Safe(_G.GetStatistic, c, i)
+				id = Num(id)
+				if id and not t.v[id] then
+					local x = ST.Parse(Shown(q, skip))
+					-- (only the counted ones kept: one not here is 0, ST.Change)
+					if x ~= 0 then t.v[id] = x new = new + 1 end
+				end
+				if now() > stop then C_Timer.After(0, Step) return end
+			end
+			ci, i, n = ci + 1, 0, nil
+		end
+		done(new)
 	end
-	if not any then waitingStart = true return false end
-	waitingStart = false
-	local all = ns.DbTable("statsAtLogin")
-	if all then all[guid] = { at = ns.Now(), v = v } end
-	ns:Trace(("statistics: %d numbers kept as this session's start"):format(#ns:GetEntries(p)))
-	return true
+	Step()
+end
+
+--- Reads every statistic's number as this session's start (see above). Nothing counted yet: tried again after the next
+--- count.
+function ST.TakeStart()
+	local guid = Guid()
+	if not guid or taking then return end
+	local t = { guid = guid, at = ns.Now(), v = {} }
+	taking, waitingStart = t, false
+	local pass = 0
+	local function Pass()
+		if taking ~= t then return end
+		ReadAll(t, function(new)
+			pass = pass + 1
+			if pass < ST.PASSES or (new > 0 and pass < ST.PASSES_MAX) then C_Timer.After(ST.PASS_GAP, Pass) return end
+			taking = nil
+			if next(t.v) == nil then waitingStart = true return end
+			local all = ns.DbTable("statsAtLogin")
+			if all then all[guid] = { at = t.at, v = t.v } end
+			values, numbers = {}, {} -- (a row drawn before the game sent them said "none yet")
+			ns.entriesGen = ns.entriesGen + 1 -- (is:changed can answer now)
+			local n = 0
+			for _ in pairs(t.v) do n = n + 1 end
+			ns:Trace(("statistics: %d numbers kept as this session's start, after %d readings"):format(n, pass))
+		end)
+	end
+	Pass()
 end
 
 --- How much a statistic moved since login (0 when it didn't), or nil when the start wasn't taken.
@@ -158,7 +208,7 @@ end
 watch:SetScript("OnEvent", function(_, event, isLogin)
 	if event == "PLAYER_ENTERING_WORLD" then
 		-- (a login starts a new session; a /reload keeps the one it was in, unless none was taken yet)
-		if isLogin == true then ST.ForgetStart() end
+		if isLogin == true then ST.ForgetStart() taking = nil end
 		if not ST.Start() then C_Timer.After(ST.START_DELAY, function() ST.TakeStart() end) end
 		return
 	end

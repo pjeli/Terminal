@@ -14,10 +14,15 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.14.2", when = "in testing",
+		v = "1.14.3", when = "in testing",
 		items = {
 			"The game's data is read from the current client: a beta-only Legacy challenge is no longer listed as to do, Duskwood no longer counts as a swamp for area bonuses, and @cvar lists each setting once.",
 			"New: .selftest checks that the game gives Terminal everything it needs, for when something seems broken.",
+			"\"Quests to drop\" says which quests really left your log, and names any the game kept.",
+			"Enter on an addon (@addon) no longer opens another addon's minimap button: Atlas opened AtlasLoot.",
+			"\"Instant spells\", \"spells with no cooldown\" and the like go by your spells' current numbers after a talent, a respec or a level.",
+			"Statistics since login no longer count what the game sent late, and include your first seconds.",
+			"Smoother: reputation searches no longer remake every reward after a kill, nor searches every keybind when an action bar changes.",
 		},
 	},
 	{

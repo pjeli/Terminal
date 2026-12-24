@@ -186,24 +186,28 @@ function I.FactionLoot(mine, have, absent)
 		end
 		if type(name) == "string" and not (have and have[id]) and not (absent and absent[x.lfac]) then
 			local my = mine and mine[x.lfac]
-			local need = x.need
-			local can = my ~= nil and my >= need
-			-- (said as OneForAll's are: the game's name for the standing, "you can buy it", the words its filters and
-			-- Group read. ns.StandingName, OneForAll on or not: review)
-			local st = ns.StandingName(need) or x.st
-			-- (its type words, kept with the row read: an item's type doesn't change; "" not kept, the client may know it
-			-- later; release review)
-			local tt = x.typeText
-			if not tt then
-				tt = ns.ItemTypeText(id)
-				if tt ~= "" then x.typeText = tt end
+			if not x.row or x.rowMy ~= my or not x.typeText then -- (else the row made before: your standing is the same)
+				local need = x.need
+				local can = my ~= nil and my >= need
+				-- (said as OneForAll's are: the game's name for the standing, "you can buy it", the words its filters and
+				-- Group read. ns.StandingName, OneForAll on or not: review)
+				local st = ns.StandingName(need) or x.st
+				-- (its type words, kept with the row read: an item's type doesn't change; "" not kept, the client may know it
+				-- later; release review)
+				local tt = x.typeText
+				if not tt then
+					tt = ns.ItemTypeText(id)
+					if tt ~= "" then x.typeText = tt end
+				end
+				x.rowMy = my
+				x.row = setmetatable({ key = "al:" .. id .. ":" .. tostring(r.content), name = name, repReward = true, namesOnly = true,
+					faction = x.fac, reaction = need, mine = my, canBuy = can,
+					detail = x.fac .. SEP .. st .. (can and (SEP .. L["you can buy it"]) or ""),
+					text = ns.Lower(L["reputation reward"] .. " reputation reward rep " .. x.fac .. " " .. st .. " " .. x.st .. (can and " canbuy" or ""))
+						.. " " .. tt }, -- (its type: "@faction cenarion tailoring", 1.7.10)
+					{ __index = r })
 			end
-			out[#out + 1] = setmetatable({ key = "al:" .. id .. ":" .. tostring(r.content), name = name, repReward = true, namesOnly = true,
-				faction = x.fac, reaction = need, mine = my, canBuy = can,
-				detail = x.fac .. SEP .. st .. (can and (SEP .. L["you can buy it"]) or ""),
-				text = ns.Lower(L["reputation reward"] .. " reputation reward rep " .. x.fac .. " " .. st .. " " .. x.st .. (can and " canbuy" or ""))
-					.. " " .. tt }, -- (its type: "@faction cenarion tailoring", 1.7.10)
-				{ __index = r })
+			out[#out + 1] = x.row
 		end
 	end
 	return out

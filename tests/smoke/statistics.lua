@@ -182,6 +182,43 @@ local ok, err = pcall(function()
 		check(ST.None({ session = true })[1].name == L["Nothing counted since you logged in"], "none moved")
 		VALUES[60], VALUES[328] = "42", GOLD
 	end
+
+	do -- the start is read several times, a few a frame, the list not made for it; no false gains
+		local p, collect, made = ns.providers.statistics, ST.Collect, 0
+		ST.Collect = function() made = made + 1 return collect() end
+		p._dirty = true
+		-- the game sends some of the numbers late, and you kill things from the first second
+		VALUES[60], VALUES[112], VALUES[328] = "42", "--", "--"
+		local after = C_Timer.After
+		local stopWas, t = rawget(_G, "debugprofilestop"), 0
+		_G.debugprofilestop = function() return 0 end -- (no time passes: a reading in one frame)
+		local pending = {}
+		C_Timer.After = function(s, f) pending[#pending + 1] = { s, f } end
+		local function Next() local x = table.remove(pending, 1) if x then x[2]() end return x and x[1] end
+		local function Event(...) ST.watch:GetScript("OnEvent")(ST.watch, ...) end -- (its own frame alone: other parts' timers aside)
+		Event("PLAYER_ENTERING_WORLD", true, false)
+		check(Next() == ST.START_DELAY and ST.Start() == nil, "read a moment after login, not taken from the first reading")
+		VALUES[60] = "44" -- (two deaths since)
+		Event("CRITERIA_UPDATE")
+		VALUES[112], VALUES[328] = "3", GOLD -- (sent late)
+		check(Next() == ST.PASS_GAP and ST.Start() == nil and ST.Change(328) == nil, "still reading: nothing said")
+		while #pending > 0 do Next() end
+		C_Timer.After = after
+		check(ST.Start() ~= nil and ST.Change(328) == 0 and ST.Change(112) == 0, "numbers sent late are the start, not a gain: "
+			.. tostring(ST.Change(328)) .. " / " .. tostring(ST.Change(112)))
+		check(ST.Change(60) == 2, "what you did while they were read counts: " .. tostring(ST.Change(60)))
+		check(made == 0, "the list isn't made for it: " .. made)
+		-- a frame's share spent: the rest the next frame
+		_G.debugprofilestop = function() t = t + 5 return t end
+		local frames = 0
+		C_Timer.After = function(s, f) if s == 0 then frames = frames + 1 end return after(s, f) end
+		T.Fire("PLAYER_ENTERING_WORLD", true, false)
+		T.FlushAll()
+		C_Timer.After, _G.debugprofilestop = after, stopWas
+		check(frames >= 3 and ST.Start().v[60] == 44, "spread over frames: " .. frames)
+		ST.Collect = collect
+		VALUES[60], VALUES[328] = "42", GOLD
+	end
 end)
 
 ns.db.statsAtLogin = was.start

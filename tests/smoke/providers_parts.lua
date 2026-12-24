@@ -324,6 +324,21 @@ do
 		P.MarkDirty = md
 		P.ForgetProfSignature()
 		check(same == 0 and moved > 0, "a skill point outside your professions: nothing marked; a profession's: marked: " .. same .. " / " .. moved)
+		-- (the window closed) once a skill-up; again only when a profession dropped took its recipes with it
+		marks, rank = 0, 63
+		P.MarkDirty = function(...) marks = marks + 1 return md(...) end
+		local pf, prune, saidPrune, profs = _G.ProfessionsFrame, P.Prune, nil, P.PlayerProfessions
+		P.PlayerProfessions = function() return profs(), true end -- (read completely)
+		_G.ProfessionsFrame = nil
+		P.Prune = function() saidPrune = prune() return saidPrune end
+		fire("SKILL_LINES_CHANGED")
+		check(marks == 1 and saidPrune == false, "a skill-up marks the lists once: " .. marks)
+		marks, rank = 0, 64
+		ns.db.recipes[key][356] = { name = "Fishing", fromList = true, skillLine = 356, list = {} }
+		fire("SKILL_LINES_CHANGED")
+		check(marks == 2 and ns.db.recipes[key][356] == nil, "a dropped profession's recipes gone: marked again: " .. marks)
+		P.MarkDirty, P.Prune, _G.ProfessionsFrame, P.PlayerProfessions = md, prune, pf, profs
+		P.ForgetProfSignature()
 	end
 	ns.db.recipes, P.PlayerProfessions, _G.ProfessionsFrame, _G.C_TradeSkillUI = was.recipes, was.profs, was.pf, was.ts
 	P.lastSpell, P.lastCast, P.lastRead, ns.Print = was.last, was.cast, was.read, was.print

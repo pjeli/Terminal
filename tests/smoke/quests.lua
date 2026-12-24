@@ -214,6 +214,31 @@ do
 	check(UI.Results()[1].name == "Drop the 1 quest", ">>> drop takes the quests you listed: " .. tostring(UI.Results()[1].name))
 	UI:Hide(); FlushAll()
 
+	-- (a call the game took isn't a quest gone) one that stays in the log is named as not dropped; one that leaves it a
+	-- moment later is dropped; one the game says can't be abandoned isn't tried
+	do
+		local ab, can = Q.AbandonQuest, Q.CanAbandonQuest
+		local list = { { questID = 101, name = "Slow" }, { questID = 102, name = "Stays" }, { questID = 105, name = "Can't" } }
+		inLog[101], inLog[102], inLog[105] = true, true, true
+		local tried = {}
+		Q.AbandonQuest = function()
+			tried[#tried + 1] = setAbandon
+			if setAbandon == 101 then C_Timer.After(1.2, function() inLog[101] = nil end) end
+		end
+		Q.CanAbandonQuest = function(id) return id ~= 105 end
+		local at = #said
+		QD.DropAll(list); FlushAll()
+		check(#said == at + 2 and said[at + 1] == "Dropped 1 quest: Slow" and said[at + 2]:find("Not dropped", 1, true)
+			and said[at + 2]:find("Stays, Can't", 1, true), "dropped is what left the log: " .. table.concat(said, " / ", at + 1))
+		check(table.concat(tried, ",") == "101,102", "one that can't be abandoned isn't tried: " .. table.concat(tried, ","))
+		Q.CanAbandonQuest = nil
+		inLog[101] = true
+		QD.DropAll({ list[1] }); FlushAll()
+		check(said[#said] == "Dropped 1 quest: Slow", "a client without CanAbandonQuest: dropped all the same: " .. said[#said])
+		Q.AbandonQuest, Q.CanAbandonQuest = ab, can
+		inLog[101], inLog[102], inLog[105] = nil, nil, true
+	end
+
 	-- Esc keeps them; a quest gone meanwhile is said
 	abandoned, said = {}, {}
 	inLog[101], inLog[102] = true, true

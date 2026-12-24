@@ -340,6 +340,76 @@ end
 
 local function FreeTip() return L["Nothing is bound to this key. Enter starts Quick Keybind Mode: hover an action button, spell or macro and press it."] end
 
+-- the rows kept over a bar change (ACTIONBAR_SLOT_CHANGED fires in fights): only the action buttons that hold something
+-- else are made again, not every binding of the game. Forgotten when a binding changes
+local kept -- { rows, n = the bindings there were }
+local slotsOnly = false -- (nothing but what the buttons hold changed since the list was made)
+local freeRows -- (the free keys' rows, until a binding changes)
+
+--- Terminal's own Enter, bound a moment for a press: UPDATE_BINDINGS, and none of your bindings changed.
+local function OwnPress()
+	local at = ns.Secure and ns.Secure.boundAt
+	return at ~= nil and GetTime() - at < 0.5
+end
+
+local function RowText(keys, category, what)
+	return "keybind binding hotkey " .. (keys or "unbound") .. " " .. (category or "") .. " " .. ns.Lower(what or "")
+end
+local function RowDetail(keys, category, what) return ns.Detail(keys or L["not bound"], category, what) end
+
+--- What each action button's binding presses now: binding -> name.
+local function Holds()
+	local holds = {}
+	for _, b in ipairs(K.Buttons()) do
+		local what = b.shown and K.SlotWhat(b.slot)
+		if what then holds[b.command] = what end
+	end
+	return holds
+end
+
+--- The kept rows with what the buttons hold now: a button holding something else gets a new row (the old one may be on
+--- screen, and is compared with).
+local function SlotsAgain()
+	local holds, out = Holds(), {}
+	for i, e in ipairs(kept.rows) do
+		local what = holds[e.key]
+		if e.what ~= what then
+			local new = {}
+			for k, v in pairs(e) do new[k] = v end
+			new.what = what
+			new.detail, new.text = RowDetail(new.keys, new.category, what), RowText(new.keys, new.category, what)
+			e = new
+		end
+		out[i] = e
+	end
+	kept.rows = out
+	return out
+end
+
+--- The keys nothing is bound to (is:free): Enter starts Quick Keybind Mode. Made only when the list is named.
+local function FreeRows()
+	if freeRows then return freeRows end
+	if not (GetNumBindings and GetBinding) then return {} end
+	local out, free = {}, L["free"]
+	for _, mod in ipairs(K.MODS) do
+		for _, k in ipairs(K.KEYS) do
+			local key = mod .. k
+			if K.Free(key) then
+				local shown = KeysText(key) or key
+				out[#out + 1] = {
+					key = "free:" .. key, name = shown, icon = ICON, free = true, rawKeys = { key },
+					detail = free,
+					text = "keybind binding hotkey key keys free unbound unused " .. ns.Lower(shown),
+					tip = FreeTip(), rowText = QuickText(),
+					secure = QUICK_SPEC, isOpen = NeverOpen, after = QuickStarted, activate = QuickInCombat,
+				}
+			end
+		end
+	end
+	freeRows = out
+	return out
+end
+
 ns:RegisterProvider("keybinds", {
 	label = L["Keybind"],
 	color = "ffffb2bf", -- (apart from @stored's lavender)
@@ -353,12 +423,20 @@ ns:RegisterProvider("keybinds", {
 	guard = 1,
 	-- (Terminal binds Enter itself for each press it sets up, and lets it go after: UPDATE_BINDINGS then, none of your
 	-- bindings changed)
-	ignoreEvent = function(event)
-		if event ~= "UPDATE_BINDINGS" then return false end
-		local at = ns.Secure and ns.Secure.boundAt
-		return at ~= nil and GetTime() - at < 0.5
+	ignoreEvent = function(event) return event == "UPDATE_BINDINGS" and OwnPress() end,
+	onEvent = function(event)
+		if event ~= "UPDATE_BINDINGS" then
+			local p = ns.providers.keybinds
+			if kept and not p._dirty then slotsOnly = true end -- (already to be made again for more: in full)
+		elseif not OwnPress() then
+			kept, freeRows, slotsOnly = nil, nil, false
+		end
 	end,
 	collect = function()
+		local again = slotsOnly and kept and kept.n == (GetNumBindings and GetNumBindings())
+		slotsOnly = false
+		if again then return SlotsAgain() end
+		kept, freeRows = nil, nil
 		local out = {}
 		-- Quick Keybind Mode: Enter points at its button, Shift+Enter starts it
 		local quick = Str(_G.QUICK_KEYBIND_MODE) or QuickText()
@@ -373,13 +451,10 @@ ns:RegisterProvider("keybinds", {
 		}
 		if not (GetNumBindings and GetBinding) then return out end
 		-- (an action button's binding: what its button holds now, on the row and in its words)
-		local holds = {}
-		for _, b in ipairs(K.Buttons()) do
-			local what = b.shown and K.SlotWhat(b.slot)
-			if what then holds[b.command] = what end
-		end
+		local holds = Holds()
 		local category
-		for i = 1, GetNumBindings() do
+		local n = GetNumBindings()
+		for i = 1, n do
 			local ok, command, cat, k1, k2 = pcall(GetBinding, i)
 			command = ok and Str(command)
 			if command and not command:find("^HEADER_") then
@@ -395,8 +470,7 @@ ns:RegisterProvider("keybinds", {
 					local what = holds[command]
 					out[#out + 1] = {
 						key = command, name = name, icon = ICON,
-						detail = ns.Detail(keys or L["not bound"], category, what),
-						text = "keybind binding hotkey " .. (keys or "unbound") .. " " .. (category or "") .. " " .. ns.Lower(what or ""),
+						detail = RowDetail(keys, category, what), text = RowText(keys, category, what), keys = keys, what = what,
 						rowText = name, category = category, rawKeys = { Str(k1), Str(k2) }, unbound = not keys,
 						-- (always pressed while the section is unfolded by a click; the route off and the page open: pointed at only)
 						secure = OPEN_SPEC, isOpen = IsOpen, after = PointAtRow, activate = OpenDirect,
@@ -404,34 +478,12 @@ ns:RegisterProvider("keybinds", {
 				end
 			end
 		end
-		-- the keys nothing is bound to (is:free): Enter starts Quick Keybind Mode
-		local free = L["free"]
-		for _, mod in ipairs(K.MODS) do
-			for _, k in ipairs(K.KEYS) do
-				local key = mod .. k
-				if K.Free(key) then
-					local shown = KeysText(key) or key
-					out[#out + 1] = {
-						key = "free:" .. key, name = shown, icon = ICON, free = true, rawKeys = { key },
-						detail = free,
-						text = "keybind binding hotkey key keys free unbound unused " .. ns.Lower(shown),
-						tip = FreeTip(), rowText = QuickText(),
-						secure = QUICK_SPEC, isOpen = NeverOpen, after = QuickStarted, activate = QuickInCombat,
-					}
-				end
-			end
-		end
+		kept = { rows = out, n = n }
 		return out
 	end,
-	-- (a plain search: the actions only; the free keys when asked for, is:free or @keybind)
-	plain = function(_, list)
-		if K.plainOf ~= list then
-			local keep = {}
-			for _, e in ipairs(list) do if not e.free then keep[#keep + 1] = e end end
-			K.plain, K.plainOf = keep, list
-		end
-		return K.plain
-	end,
+	-- (a plain search: the actions only; the free keys, `more`, are made when asked for, is:free or @keybind)
+	plain = function(p) return p._entries end,
+	more = FreeRows,
 })
 
 ----------------------------------------------------------------------

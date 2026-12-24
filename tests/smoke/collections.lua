@@ -440,6 +440,42 @@ do
 	ns.providers.addons._dirty = true
 end
 
+-- whose minimap button an addon's Enter clicks: Atlas's opened AtlasLoot (a name with the addon's in it was enough)
+io.write("[addons: whose minimap button]\n")
+do
+	local was = { addons = _G.C_AddOns, map = rawget(_G, "Minimap"), back = rawget(_G, "MinimapBackdrop"), cluster = rawget(_G, "MinimapCluster"),
+		sec = rawget(_G, "issecurevariable"), stub = rawget(_G, "LibStub") }
+	local LIST = { "Atlas", "AtlasLootClassic", "Recount", "Bagnon", "FooCore", "Foo" }
+	_G.C_AddOns = setmetatable({ GetNumAddOns = function() return #LIST end, GetAddOnInfo = function(i) return LIST[i], LIST[i] end }, { __index = was.addons })
+	local function Button(n) return { GetName = function() return n end, Click = function() end } end
+	local buttons = { Button("LibDBIcon10_AtlasLoot"), Button("RecountMinimapButton"), Button("BagnonButton"), Button("SomeButton"), Button("FooCoreMinimapButton"), Button("WorldPin1") }
+	local OWNER = { RecountMinimapButton = "Recount", BagnonButton = "Atlas", SomeButton = "Bagnon", WorldPin1 = "Foo", FooCoreMinimapButton = "FooCore", LibDBIcon10_AtlasLoot = "Recount" }
+	_G.issecurevariable = function(n) return OWNER[n] == nil, OWNER[n] end
+	_G.Minimap = { GetChildren = function() return unpack(buttons) end }
+	_G.MinimapBackdrop, _G.MinimapCluster, _G.LibStub = nil, nil, nil
+	local function Opens()
+		ns.providers.addons._dirty = true
+		local out = {}
+		for _, e in ipairs(ns:GetEntries(ns.providers.addons)) do out[#out + 1] = e.key .. "=" .. (e.launch and e.launch.name or "-") end
+		return table.concat(out, " ")
+	end
+	local got = Opens()
+	check(got:find("Atlas=BagnonButton", 1, true) and got:find("Bagnon=SomeButton", 1, true) and got:find("Recount=RecountMinimapButton", 1, true),
+		"the button an addon made is its own, whatever it's called: " .. got)
+	check(got:find("FooCore=FooCoreMinimapButton", 1, true) and got:find("Foo=-", 1, true), "not another's whose name starts the same, nor its own map pin: " .. got)
+	table.remove(buttons, 3)
+	got = Opens()
+	check(got:find("Atlas=-", 1, true) ~= nil, "Atlas never gets AtlasLoot's button (LibDBIcon's: its maker says nothing): " .. got)
+	-- the game not saying who made it: by the name, as before
+	_G.issecurevariable = nil
+	buttons[#buttons + 1] = Button("LibDBIcon10_Atlas")
+	got = Opens()
+	check(got:find("Atlas=LibDBIcon10_Atlas ", 1, true) and got:find("Recount=RecountMinimapButton", 1, true), "its own by name: " .. got)
+	_G.C_AddOns, _G.Minimap, _G.MinimapBackdrop, _G.MinimapCluster = was.addons, was.map, was.back, was.cluster
+	_G.issecurevariable, _G.LibStub = was.sec, was.stub
+	ns.providers.addons._dirty = true
+end
+
 -- (0.44.16) the mount journal: the mount pointed at in its list, never at the big display above it naming the mount
 -- selected (it comes first in the journal, and was what got pointed at when that mount was the one looked for)
 io.write("[mount journal pointer]\n")

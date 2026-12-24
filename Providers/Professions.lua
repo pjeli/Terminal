@@ -349,6 +349,7 @@ function P.Prune()
 	local list, complete = P.PlayerProfessions()
 	local store = Store()
 	if not store or not complete or #list == 0 then return end
+	local dropped = false
 	local lines, names = {}, {}
 	for _, pr in ipairs(list) do
 		if pr.skillLine then lines[pr.skillLine] = true end
@@ -370,16 +371,17 @@ function P.Prune()
 	end
 	for key, pdata in pairs(store) do
 		if pdata.fromList and not lines[pdata.skillLine or key] and not names[Lower(pdata.name or "")] then
-			store[key] = nil
+			store[key], dropped = nil, true
 		elseif not pdata.fromList and type(key) == "string" and key:find("^spell:") then
 			if pdata.parent then
-				if not names[Lower(pdata.parent)] then store[key] = nil end
+				if not names[Lower(pdata.parent)] then store[key], dropped = nil, true end
 			else
 				local t = TradeNames()
-				if t and not t[Lower(pdata.spell or pdata.name or "")] then store[key] = nil end
+				if t and not t[Lower(pdata.spell or pdata.name or "")] then store[key], dropped = nil, true end
 			end
 		end
 	end
+	return dropped
 end
 
 ----------------------------------------------------------------------
@@ -1004,8 +1006,7 @@ ev:SetScript("OnEvent", function(_, event, id)
 			pendingPrune = true
 			C_Timer.After(3, function()
 				pendingPrune = false
-				P.Prune()
-				P.MarkDirty()
+				if P.Prune() then P.MarkDirty() end -- (nothing dropped: marked already, when the rank moved)
 			end)
 		end
 	elseif not P.scanBusy then

@@ -105,6 +105,58 @@ local ok, err = pcall(function()
 		check(allCtrl, "@keybind is:free ctrl: the free Ctrl keys: " .. #free)
 	end
 
+	do -- a plain search and the warm-up never make the free keys; naming the list does, at once
+		local p, freeWas, asks = ns.providers.keybinds, K.Free, 0
+		K.Free = function(k) asks = asks + 1 return freeWas(k) end
+		local easy = ns.db.easyMode
+		ns.db.easyMode = false
+		Fresh()
+		local world = T.UI:Search("world map")
+		check(Names(world):find("Toggle World Map", 1, true) and asks == 0, "a plain search: the actions, no key looked at: " .. asks)
+		check(#T.UI:Search("@keybind is:free ctrl") > 10 and asks == #K.MODS * #K.KEYS, "@keybind is:free right after: found: " .. asks)
+		T.UI:Search("@keybind is:free shift")
+		check(asks == #K.MODS * #K.KEYS, "made once: " .. asks)
+		check(Names(T.UI:Search("@keybind bind:q")):find("Ctrl-Q", 1, true) ~= nil, "bind:q: its free keys")
+		-- (a key bound since: gone from them)
+		BOUND["CTRL-Q"] = "TOGGLEWORLDMAP"
+		Fresh()
+		local onQ = Names(T.UI:Search("@keybind is:free q"))
+		check(onQ:find("Shift-Q", 1, true) and not onQ:find("Ctrl-Q", 1, true), "a key bound since isn't free: " .. onQ)
+		BOUND["CTRL-Q"] = nil
+		Fresh()
+		ns.db.easyMode = easy
+		K.Free = freeWas
+	end
+
+	do -- a bar changed: only the buttons' rows are made again, no binding read again
+		Fresh()
+		ns:GetEntries(ns.providers.keybinds)
+		local reads, get = 0, _G.GetBinding
+		_G.GetBinding = function(i) reads = reads + 1 return get(i) end
+		local before = {}
+		for _, e in ipairs(ns:GetEntries(ns.providers.keybinds)) do before[e.key] = e end
+		local slotWas = SLOTS[2]
+		SLOTS[2] = { "spell", 1953 }
+		ns.providers.keybinds._collectedAt = -100 -- (past the list's guard)
+		T.Fire("ACTIONBAR_SLOT_CHANGED", 2)
+		local after = {}
+		for _, e in ipairs(ns:GetEntries(ns.providers.keybinds)) do after[e.key] = e end
+		check(reads == 0 and after.ACTIONBUTTON2 ~= before.ACTIONBUTTON2 and after.ACTIONBUTTON2.detail:find("Blink", 1, true)
+			and before.ACTIONBUTTON2.detail:find("Frostbolt", 1, true) and after.ACTIONBUTTON1 == before.ACTIONBUTTON1,
+			"a slot changed: its button's row alone: " .. reads .. " / " .. tostring(after.ACTIONBUTTON2.detail))
+		check(T.UI:Search("@keybind blink")[1].key == "ACTIONBUTTON2" and #T.UI:Search("@keybind frostbolt is:unbound") == 0,
+			"found by what it holds now, not by what it held")
+		-- a binding changed: read again
+		SLOTS[2] = slotWas
+		BINDS[3][3] = "K"
+		Fresh()
+		local r = Rows()
+		check(reads > 0 and r.ACTIONBUTTON2.detail:find("K", 1, true) and not r.ACTIONBUTTON2.unbound, "a key changed: read again: " .. r.ACTIONBUTTON2.detail)
+		BINDS[3][3] = nil
+		_G.GetBinding = get
+		Fresh()
+	end
+
 	do -- bind: and is:unbound
 		Fresh()
 		-- (and which of F's other keys are still free: "what's on f" says Shift-F and Alt-F are)

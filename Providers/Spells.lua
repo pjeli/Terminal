@@ -111,6 +111,18 @@ function SP.DescOf(id, budget, store, asked)
 end
 function SP.Desc(id, budget) return SP.DescOf(id, budget, descs, asked) end
 function SP.ForgetFacts() facts, descs, asked = {}, {}, {} end -- (tests)
+-- (a talent, another spec, a level or a new rank: a spell's cast time, cost, range and cooldown may be others now; they
+-- stayed the first ones read, all session. Read again when a filter next asks; the words of its description stay)
+local factsWatch = CreateFrame("Frame")
+for _, ev in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_TALENT_UPDATE", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED",
+	"TRAIT_CONFIG_UPDATED", "PLAYER_LEVEL_UP" }) do
+	pcall(factsWatch.RegisterEvent, factsWatch, ev)
+end
+factsWatch:SetScript("OnEvent", function()
+	if next(facts) == nil then return end
+	facts = {}
+	ns.entriesGen = ns.entriesGen + 1 -- (a search narrowed from the last one judged by the old numbers)
+end)
 
 --- A frame that waits for the spell data SP.DescOf asked for (`Asked()`: its asked table): once one comes in, `done()`
 --- after `Wait()` seconds (they come in bursts). Its `due` is true while that's pending.

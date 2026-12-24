@@ -519,7 +519,9 @@ function A.RewardRows()
 				-- until 1.6.9 the first OneForAll lists, Hasana in Tirisfal for the Argent Dawn wherever you stood, while
 				-- "<item> > sources" lists the sellers nearest first: the mismatch hunt)
 				local spot = I.PickFriendly(#it.vendors > 0 and it.vendors or f.vendors, VendorRow, VendorDistance, here)
+				local typeText = ns.ItemTypeText(it.id)
 				local row = {
+					typed = typeText ~= "",
 					key = f.id .. ":" .. it.id, kind = "reputation", repReward = true, namesOnly = true, name = name, _lname = Lower(name), itemID = it.id, icon = Icon(it.icon),
 					quality = it.quality, slot = it.slot, faction = f.name, factionID = f.id, reaction = it.need, mine = mine, canBuy = can,
 					what = it.what, vendors = #it.vendors > 0 and it.vendors or f.vendors, vendorName = v and v.name, order = fi * 1000 + it.need * 100 + ii,
@@ -528,7 +530,7 @@ function A.RewardRows()
 						.. (can and (SEP .. L["you can buy it"]) or ""),
 					text = Lower(table.concat({ L["reputation reward"], "reputation reward rep", f.name, A.StandingName(it.need),
 						STANDING_ENGLISH[it.need], it.slot or "", it.what, v and v.name or "", can and "canbuy" or "",
-						ns.ItemTypeText(it.id) }, " ")), -- (its type: "@faction cenarion tailoring", 1.7.10)
+						typeText }, " ")), -- (its type: "@faction cenarion tailoring", 1.7.10)
 				}
 				if spot then
 					row.ui, row.px, row.py = spot.ui, spot.x, spot.y
@@ -546,6 +548,16 @@ end
 
 -- (made once, again when your standing changes: the questions ask them per keystroke)
 local rewards, watch
+local moved, rewardsFor = false, nil -- (UPDATE_FACTION since they were made; what they were made for: RewardsKey)
+
+--- What the reward rows are made from that changes in a session: your standing with each faction, and the zone you're in
+--- (the vendor they show is the nearest). Nil when the client knows an item's type now that a row was made without.
+local function RewardsKey(rows)
+	for _, r in ipairs(rows) do if not r.typed and ns.ItemTypeText(r.itemID) ~= "" then return nil end end
+	local parts = { tostring(C_Map and Num(Safe(C_Map.GetBestMapForUnit, "player"))) }
+	for _, f in ipairs(A.Factions() or {}) do parts[#parts + 1] = tostring(A.Standing(f.id)) end
+	return table.concat(parts, ",")
+end
 --- The reward rows, kept.
 function A.Rewards()
 	if not watch then -- (only once they're asked for: no frame for everyone)
@@ -556,10 +568,16 @@ function A.Rewards()
 		watch:SetScript("OnEvent", function()
 			local p = ns.providers.reputation
 			if p and p._firedOwn and GetTime() - (p._collectedAt or 0) < 1 then return end
-			rewards = nil
+			moved = true
 		end)
 	end
-	if not rewards then rewards = Stamp(A.RewardRows(), "reputation") end
+	-- (the event fires on every kill that gives reputation: the rows are made again only when a standing did change)
+	if rewards and moved and (rewardsFor == nil or RewardsKey(rewards) ~= rewardsFor) then rewards = nil end
+	moved = false
+	if not rewards then
+		rewards = Stamp(A.RewardRows(), "reputation")
+		rewardsFor = RewardsKey(rewards)
+	end
 	return rewards
 end
 function A.ForgetRewards() rewards = nil end -- (tests)

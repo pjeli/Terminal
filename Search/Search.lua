@@ -509,9 +509,8 @@ local NameLeftOut = Scan.NameLeftOut
 
 --- The rows a search reads of a list it includes: its plain view when Scan.Lists said so, else all of them.
 local function RowsOf(included, p)
-	local list = ns:GetEntries(p)
-	if included.plain and included.plain[p] then return p.plain(p, list) end
-	return list
+	if included.plain and included.plain[p] then return p.plain(p, ns:GetEntries(p, true)) end
+	return ns:GetEntries(p)
 end
 Scan.RowsOf = RowsOf -- (Fallbacks.lua: the relaxed pass and close spellings read the same rows)
 
@@ -831,7 +830,7 @@ function UI:FuzzySearch(text)
 		end
 	else
 		for _, p in ipairs(included) do
-			local list = ns:GetEntries(p)
+			local list = ns:GetEntries(p, true)
 			if overBudget() then coroutine.yield(out) end
 			for i = 1, #list do
 				consider(list[i])

@@ -85,6 +85,19 @@ local ok, err = pcall(function()
 			"6% of 1000 mana: costs 60, cost:mana not cost:free: " .. tostring(f and f.cost) .. " / " .. tostring(free) .. " / " .. tostring(mana))
 	end
 
+	do -- a talent, a level, another spec: the numbers read again, the words kept
+		for _, ev in ipairs({ "PLAYER_TALENT_UPDATE", "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "TRAIT_CONFIG_UPDATED" }) do
+			SPELLS[502].cast = 2500
+			SP.ForgetFacts()
+			local before, gen = SP.Facts(502).cast, ns.entriesGen
+			SPELLS[502].cast = 1500
+			T.Fire(ev, 1)
+			check(before == 2.5 and SP.Facts(502).cast == 1.5 and ns.entriesGen > gen, ev .. ": Fireball's cast read again: " .. tostring(SP.Facts(502).cast))
+		end
+		SPELLS[502].cast = 2500
+		SP.ForgetFacts()
+	end
+
 	io.write("[spell facts: said in words, Tab and .filters]\n")
 	local said = {}
 	for _, w in ipairs({ "cast:instant", "cast:channeled", "cast:<2", "cost:0", "cost:mana", "cost:<100", "range:melee", "range:self",

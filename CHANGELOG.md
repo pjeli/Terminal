@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.14.3 (in testing)
+
+- **Quests to drop:** Terminal asks the game first whether a quest can be abandoned, then looks at your log until each
+  has left it. The chat line says which ones really went, and names any the game kept.
+- **`@addon`:** Enter opens the minimap button the addon made itself, or one named exactly like it. A button that fits
+  another installed addon better is no longer taken for it (Atlas opened AtlasLoot).
+- **Spells:** cast time, cost, range and cooldown are read again after a talent, another spec, a level or a new rank;
+  they stayed the first ones read, all session.
+- **Reputation rewards** are made again only when a standing really moved or you're in another zone, not after every
+  kill that gives reputation.
+- **Keybinds:** the free keys' rows are made only when asked for, and a changed action bar redoes only its own buttons.
+- **Recipes:** a skill-up marks the lists once, not twice.
+- **Statistics since login** are read several times over the first seconds, a few a frame, each statistic's first number
+  kept: numbers the game sends late are no longer gains, and there is no single long frame after login.
+
 ## 1.14.2 (in testing)
 
 - `.selftest` checks, in the game, what Terminal takes for granted about it: how statistics and money read, your

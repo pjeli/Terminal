@@ -34,6 +34,7 @@ local function OwnerOf(name)
 	if not ok or secure then return nil end
 	return Str(owner)
 end
+MB.OwnerOf = OwnerOf -- (Addons.lua: whose button an addon's row opens)
 
 --- An addon's title as the AddOns list shows it (no colours), else its folder's name.
 local function Title(addon)

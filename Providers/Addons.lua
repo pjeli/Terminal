@@ -109,6 +109,29 @@ end
 -- Provider
 ----------------------------------------------------------------------
 
+--- The minimap button of the addon `n1` (its folder's name, normalised) among `buttons` ({ base, owner, button }: its name
+--- as LibDBIcon was given it, the addon that made it, normalised (nil: not known), and whether its name calls it a
+--- button: a map pin's doesn't), or nil. `names`: every installed addon's. The one it made, or one named exactly so; else one whose name has the addon's in it, unless that
+--- is another's: made by an addon that isn't one of its own modules, or fitting another's name better ("AtlasLoot" is
+--- AtlasLootClassic's, though Atlas is in it: Atlas's Enter opened AtlasLoot).
+local function ButtonOf(n1, buttons, names)
+	if n1 == "" then return nil end
+	for i, b in ipairs(buttons) do
+		if b.base == n1 or (b.owner == n1 and b.button) then return i end
+	end
+	if #n1 < 4 then return nil end
+	for i, b in ipairs(buttons) do
+		if b.base:find(n1, 1, true) and (not b.owner or b.owner:sub(1, #n1) == n1) then
+			local other = false
+			for _, n in ipairs(names) do
+				if #n > #n1 and (b.base:find(n, 1, true) or n:sub(1, #b.base) == b.base) then other = true break end
+			end
+			if not other then return i end
+		end
+	end
+	return nil
+end
+
 --- normalised name -> index of the first item with it ("" never matches)
 local function ByName(list)
 	local m = {}
@@ -244,8 +267,19 @@ ns:RegisterProvider("addons", {
 		local usedBroker = {}
 		-- names normalised once, not once per addon (this runs on every open)
 		local catBy, brokerBy = ByName(cats), ByName(brokers)
-		local buttonKeys = {}
-		for i, mb in ipairs(buttons) do buttonKeys[i] = Norm(mb.name) end
+		local MB = ns.MinimapButtons
+		local buttonKeys, addonNames = {}, {}
+		for i, mb in ipairs(buttons) do
+			-- (LibDBIcon's buttons are made by whichever addon's copy of it loaded: their name says whose they are)
+			local lib = mb.name:match("^LibDBIcon10_(.+)$")
+			local owner = not lib and MB and MB.OwnerOf and MB.OwnerOf(mb.name) or nil
+			buttonKeys[i] = { base = Norm(lib or mb.name), owner = owner and Norm(owner) or nil,
+				button = ns.Lower(mb.name):find("button", 1, true) ~= nil }
+		end
+		for i = 1, C_AddOns.GetNumAddOns() do
+			local name = C_AddOns.GetAddOnInfo(i)
+			if name then addonNames[#addonNames + 1] = Norm(name) end
+		end
 		local who = Character() -- (this character's name, as the AddOn list knows it: once, not per addon)
 
 		for i = 1, C_AddOns.GetNumAddOns() do
@@ -257,11 +291,7 @@ ns:RegisterProvider("addons", {
 				local opt = First(cats, catBy, n1, n2)
 				local launch, bi = First(brokers, brokerBy, n1, n2)
 				if launch then usedBroker[bi] = true end
-				if not launch and #n1 >= 4 then
-					for j, k in ipairs(buttonKeys) do
-						if k:find(n1, 1, true) then launch = buttons[j] break end
-					end
-				end
+				if not launch then launch = buttons[ButtonOf(n1, buttonKeys, addonNames)] end
 				local loaded = C_AddOns.IsAddOnLoaded(name) and true or false
 				-- why it isn't loaded, in the game's words (the AddOn list's _G["ADDON_" .. reason]): load on demand, or
 				-- what kept it from loading; not "disabled" (that's the on/off state itself)

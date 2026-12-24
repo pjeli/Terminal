@@ -145,6 +145,8 @@ end
 --     explicit = true,                 -- only searched with @kind (or a mode)
 --     plain    = function(p, list) return rows end, -- what a search not naming it reads: a part of the list
 --                                      -- (made once per list: achievements give only the earned ones)
+--     more     = function(p) return rows end, -- rows made only when the list is named (@kind, a category, a question);
+--                                      -- a plain search and the warm-up never make them (Keybinds: the free keys)
 --     lazy     = true,                 -- skipped on empty queries (heavy index)
 --     guard    = 1.0,                  -- events within N s of a collect wait until then
 --     selfEvents = true,               -- ...or are ignored when collecting fired them itself (ns.firedOwn)
@@ -328,7 +330,45 @@ function ns:CompactMeta(p, proto, lazy)
 	end }
 end
 
-function ns:GetEntries(p)
+--- A list's rows as the search reads them: those with a name, each with its kind, label and lowercase text.
+local function Stamped(p, res, clean)
+	local label = ns:KindLabel(p)
+	for _, e in ipairs(res) do
+		if type(e.name) == "string" and e.name ~= "" then
+			if not rawget(e, "_compact") then
+				e.kind = p.id
+				if e.noCombat == nil then e.noCombat = p.noCombat end
+				e.kindLabel = label
+				e.freqKey = ns:FreqKey(p.id, e.key or e.name)
+			end
+			if not rawget(e, "_lname") then e._lname = ns.Lower(e.name) end
+			-- searchable text is only ever matched in lowercase: keep just that copy
+			local text = rawget(e, "text") -- (compact rows have none: no __index call)
+			if text then
+				e._ltext = ns.Lower(text)
+				e.text = nil
+			end
+			clean[#clean + 1] = e
+		end
+	end
+	return clean
+end
+
+--- A list's rows with those it only makes when it's named (`more`), put after them: made once per list.
+local function WithMore(p)
+	local list = p._entries
+	if p._wholeOf ~= list then
+		local whole = {}
+		for i = 1, #list do whole[i] = list[i] end
+		local ok, rows = pcall(p.more, p)
+		if not ok then ns:Trace(p.id .. ": its further rows failed: " .. tostring(rows)) end
+		p._whole, p._wholeOf = Stamped(p, ok and type(rows) == "table" and rows or {}, whole), list
+	end
+	return p._whole
+end
+
+--- A list's rows, made again when it changed. `basic`: without those it only makes when named (`more`).
+function ns:GetEntries(p, basic)
 	p._usedAt = GetTime()
 	-- a list made from another one (@gear, @consumable, @mats from your items) is made again whenever
 	-- that one was: its own events alone left it stale (gear in your bags missing, built before they loaded)
@@ -350,27 +390,7 @@ function ns:GetEntries(p)
 		p._dirty = false
 		ns.entriesGen = ns.entriesGen + 1
 		if ok and type(res) == "table" then
-			local clean = {}
-			local label = ns:KindLabel(p)
-			for _, e in ipairs(res) do
-				if type(e.name) == "string" and e.name ~= "" then
-					if not rawget(e, "_compact") then
-						e.kind = p.id
-						if e.noCombat == nil then e.noCombat = p.noCombat end
-						e.kindLabel = label
-						e.freqKey = ns:FreqKey(p.id, e.key or e.name)
-					end
-					if not rawget(e, "_lname") then e._lname = ns.Lower(e.name) end
-					-- searchable text is only ever matched in lowercase: keep just that copy
-					local text = rawget(e, "text") -- (compact rows have none: no __index call)
-					if text then
-						e._ltext = ns.Lower(text)
-						e.text = nil
-					end
-					clean[#clean + 1] = e
-				end
-			end
-			p._entries = clean
+			p._entries = Stamped(p, res, {})
 		else
 			p._entries = p._entries or {}
 			if not p._warned then
@@ -380,6 +400,7 @@ function ns:GetEntries(p)
 			end
 		end
 	end
+	if p.more and not basic then return WithMore(p) end
 	return p._entries
 end
 
@@ -506,7 +527,7 @@ Warm = function(p)
 		if InCombatLockdown() or (ns.background or 0) > 0 then return Warm(p) end -- (later)
 		if ns.UI and ns.UI.IsShown and ns.UI:IsShown() then return end -- (the search reads it anyway)
 		local used = p._usedAt
-		ns:GetEntries(p)
+		ns:GetEntries(p, true)
 		p._usedAt = used
 	end
 	C_Timer.After(p.warmDirty, Fire)
@@ -645,7 +666,7 @@ function ns:PrewarmStep()
 				end
 			end
 			local t0 = debugprofilestop and debugprofilestop()
-			self:GetEntries(p)
+			self:GetEntries(p, true)
 			-- your bags' consumables: their effect text asked for now, so "stamina food" has it at the first search
 			if id == "items" and self.Filters and self.Filters.WarmEffects then pcall(self.Filters.WarmEffects, p._entries) end
 			RunAfterWarm(self, id, p._entries)
