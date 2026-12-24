@@ -49,7 +49,7 @@ function Q.Parse(text)
 	local tokens = {}
 	for w in t:gmatch("%S+") do tokens[#tokens + 1] = w end
 	local q = { words = {} }
-	local spell, upcoming, learn, when = false, false, false, false
+	local spell, upcoming, learn, when, get = false, false, false, false, false
 	local i = 1
 	while i <= #tokens do
 		local w, nxt = tokens[i], tokens[i + 1]
@@ -58,13 +58,18 @@ function Q.Parse(text)
 		elseif NEXT[w] then upcoming = true
 		elseif (w == "level" or w == "lvl" or w == "at") and tonumber(nxt) then q.level = tonumber(nxt); i = i + 1
 		elseif w == "learn" then learn = true
+		elseif w == "get" or w == "gets" then get = true
+		elseif (w == "level" or w == "lvl") and (tokens[i - 1] == "what" or tokens[i - 1] == "which") then when = true
 		elseif w == "my" or w == "known" or w == "know" then q.known = true
-		elseif w == "when" then when = true
+		elseif w == "when" then when = when or i <= 3 -- (asked, not a sentence's: "Return to him when you get the key")
 		elseif ClassOf(w) and not q.class then q.class = ClassOf(w)
 		elseif not FILL[w] then q.words[#q.words + 1] = w end
 		i = i + 1
 	end
-	if when and learn and #q.words > 0 then q.known = nil return q end -- ("when do i learn travel form")
+	-- ("when do i learn travel form", "what level do i learn frostbolt", "what level does priest get fortitude")
+	if when and learn and #q.words > 0 then q.known = nil return q end
+	-- ("get" is said of anything, "when do i get my mail": only when a spell is called that, Q.Answer)
+	if when and get and #q.words > 0 then q.known, q.named = nil, true return q end
 	if not spell then return nil end
 	if q.class then q.known = nil return q end -- ("druid spells", "shaman spells at level 20")
 	if #q.words > 0 then return nil end -- ("fire spells": a search)
@@ -140,6 +145,7 @@ function Q.Answer(q)
 		return a.name < b.name
 	end)
 	if #rows == 0 then
+		if q.named then return nil end
 		return { NoteRow(q.upcoming and L["Nothing new to learn above your level"] or L["No spell that fits"]) }, note
 	end
 	return ns.ScoreInOrder(rows), note

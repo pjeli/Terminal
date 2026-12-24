@@ -5,7 +5,8 @@ local L = ns.L
 -- usability ideas tabled in October). "how do i send to party", "what does shift enter do", "how do i make my own
 -- command": the topics whose words the question has, best first, each a row with what to do in one line. Enter writes
 -- its example into the prompt (Shift+Left comes back), as "what should i do"'s rows do. Only for a line no other question
--- takes ("how many linen do i have" stays the item count's, "how do i get into scholomance" the attunements'), and only
+-- answers ("how many linen do i have" stays the item count's, "how do i get into scholomance" the attunements', "how do i
+-- see my mail" the mail's: `last` in the registry), and only
 -- when every word it says fits a topic (release review: "how do i get the scarlet key" took the keys' topic from the
 -- chains; "what does fade do" the priest's spell, .zen's): else the line is searched as words, or another question's.
 -- Simple mode: the topics that teach Advanced syntax (>>, q:rare+, sort:, | count, > mats) say it its way instead.
@@ -128,6 +129,12 @@ for _, t in ipairs(HT.TOPICS) do
 	if c then COMMANDS[c] = true end
 end
 
+-- (the game's own, no topic's: "mail" begins mailbox, "how do i open the map" isn't Terminal's key. "how do i open
+-- settings" is the settings': a topic isn't fitted by "open" alone when more is said)
+local GAME = { mail = true, mails = true }
+local WINDOW = { map = true, bag = true, bags = true, mailbox = true, guild = true, friends = true, macro = true }
+local OPEN = { open = true, opens = true, opening = true, toggle = true }
+
 -- each topic's words, made once: word -> true
 local wordsOf = {}
 local function WordsOf(t)
@@ -152,8 +159,13 @@ end
 
 --- How well a topic fits the question's words.
 local function Fit(t, words)
-	local own, n = WordsOf(t), 0
-	for _, w in ipairs(words) do n = n + WordFit(own, w) end
+	local own, n, more, other = WordsOf(t), 0, false, false
+	for _, w in ipairs(words) do
+		local f = WordFit(own, w)
+		n = n + f
+		if not OPEN[w] then other = true; if f > 0 then more = true end end
+	end
+	if other and not more then return 0 end
 	return n
 end
 
@@ -202,8 +214,10 @@ function HT.Question(text)
 		if t:sub(1, #c) == c then rest = t:sub(#c + 1) break end
 	end
 	if not rest then return nil end
-	local words = {}
+	local words, open, window = {}, false, false
 	for w in rest:gmatch("%S+") do
+		if GAME[w] then return nil end
+		if OPEN[w] then open = true elseif WINDOW[w] then window = true end
 		local dot = w:sub(1, 1) == "."
 		if dot then w = w:sub(2) end
 		if not STOP[w] and #w > 1 and w:find("%a") then
@@ -212,7 +226,7 @@ function HT.Question(text)
 			words[#words + 1] = w
 		end
 	end
-	if #words == 0 then return nil end
+	if #words == 0 or (open and window) then return nil end
 	return { words = words }
 end
 

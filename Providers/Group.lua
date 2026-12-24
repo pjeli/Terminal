@@ -509,6 +509,7 @@ function GR.Question(text)
 	t = t:gsub("in range", "inrange"):gsub("out of range", "outofrange")
 	local subject, who, cues, rest, consAll, named = false, false, {}, {}, false, false
 	for w in t:gmatch("%S+") do
+		if w == "quest" or w == "quests" then return nil end -- ("quests that need a raid": no buff, consumable or role)
 		if GR.CONS_ALL[w] then consAll, named = true, true
 		elseif BUFF_WORDS[w] then named = true
 		elseif SUBJECT[w] then subject = true

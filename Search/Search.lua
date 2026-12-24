@@ -689,7 +689,13 @@ function Scan.Finalize(self, q, out)
 	if kinds and kinds.quests and kinds.questie then res = Scan.OneQuest(res) end
 	-- (sort:xp, sort:money: each row kept says its value; Bar.lua)
 	if q.sortField and ns.Bar and ns.Bar.NoteRows then ns.Bar.NoteRows(res, q.sortField) end
-	if act and act.map and #res == 0 then return PseudoEntries({ EASY_NONE }) end -- ("use xyzzy": say so)
+	-- ("use xyzzy": say so; "where is my corps": with the closest phrases, as the overview does)
+	if act and act.map and #res == 0 then
+		local none, DYM = PseudoEntries({ EASY_NONE }), ns.DidYouMean
+		none[1].missedText = q.text
+		for _, r in ipairs(q.simple and DYM and DYM.Rows(q.text) or {}) do none[#none + 1] = r end
+		return none
+	end
 	-- an action word: each row's Enter does it ("use": the item's Shift+Enter action)
 	if act and act.map then
 		for i = 1, #res do res[i] = ns.Easy.ActionView(res[i], act) end
@@ -803,7 +809,12 @@ function Scan.SearchWords(self, text, how)
 	end
 	local stop
 	out, stop = Scan.Nearest(self, q, out)
-	if stop then return Scan.Finish(q, stop) end
+	if stop then
+		-- ("nearest inkeeper": none of those near you, and the line put right under it)
+		local DYM = ns.DidYouMean
+		for _, r in ipairs(q.simple and q.text and DYM and DYM.Slips(q.text) or {}) do stop[#stop + 1] = r end
+		return Scan.Finish(q, stop)
+	end
 	-- "sort:plan": the recipes that still give skill, by the crafts your materials cover; the footer says the skill
 	if q.sortPlan and ns.Plan then
 		local note

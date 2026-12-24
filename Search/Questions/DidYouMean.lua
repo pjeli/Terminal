@@ -9,8 +9,10 @@ local L = ns.L
 --   a category named       "commands reload"          -> Look in Commands: reload (a category's name searched as a
 --                                                        word; only when the category has it)
 --
--- The words it knows: Simple mode's examples (those whose addon is there, and the ones made for your character), its
--- everyday words (Easy.WORDS) and the categories' names. Shift+Left comes back to what you typed.
+-- The words it knows: Simple mode's examples (those whose addon is there, and the ones made for your character), the
+-- questions' (Scan.ANSWERS' `examples`, those answered here), its everyday words (Easy.WORDS) and the categories' names.
+-- A line put right is offered only when it leads to an answer (DYM.Leads): "how do i enchant my weapon" isn't "how do i
+-- merchant my weapon". Shift+Left comes back to what you typed.
 --
 -- .missed: the searches that found nothing, kept here (TerminalDB.missed, never sent anywhere) so you can see which
 -- words you reach for: one is kept when Terminal closes on "Nothing has that", or when a suggestion is taken (and
@@ -30,7 +32,8 @@ for w in ("the a an of to for is are do does i me can in on at"):gmatch("%S+") d
 -- (words a phrase may share, but not on their own: "my atunements" isn't "my mail")
 local WEAK = {}
 -- ("nearest" too: "nearest inkeeper" isn't "nearest dungeon"; release review)
-for w in ("my what whats where how who which when should could will get nearest nearby closest farthest furthest"):gmatch("%S+") do WEAK[w] = true end
+-- (and the questions' own little words: "how many slots do i have" isn't "how many linen do i have")
+for w in ("my what whats where how who which when should could will get nearest nearby closest farthest furthest many much have need did"):gmatch("%S+") do WEAK[w] = true end
 
 local function Words(s)
 	local out = {}
@@ -38,6 +41,23 @@ local function Words(s)
 	return out
 end
 DYM.Words = Words
+-- (a phrase's words, and those of them that say something, split once: every phrase is compared on a keystroke that finds
+-- nothing)
+
+local split = {}
+-- (and what a typed word was found to be: close to a phrase's word or not, its nearest known word; most of the line is the
+-- same on the next keystroke. Forgotten with the phrases, and past 100 words)
+local closeTo, nearest, typedWords = {}, {}, 0
+local function Forget() split, closeTo, nearest, typedWords = {}, {}, {}, 0 end
+local function Split(phrase)
+	local s = split[phrase]
+	if not s then
+		s = { all = Words(phrase), said = {} }
+		for _, w in ipairs(s.all) do if not STOP[w] then s.said[#s.said + 1] = w end end
+		split[phrase] = s
+	end
+	return s
+end
 
 --- The edit distance between two words (letters added, dropped, changed or two swapped), or `cap` + 1 past `cap`.
 --- (Fuzzy.distance's, the close spellings': one algorithm; it runs for every known word on a keystroke that found
@@ -57,15 +77,27 @@ local function Close(a, b)
 	local sa, sb = Single(a), Single(b)
 	if sa == sb then return true end
 	local cap = Allowed(#sa >= #sb and sa or sb) -- (by the longer: "levl" is "level", "dont" isn't "done")
-	return cap > 0 and Distance(sa, sb, cap) <= cap
+	return cap > 0 and math.abs(#sa - #sb) <= cap and Distance(sa, sb, cap) <= cap
 end
 DYM.Close = Close
+local function CloseKept(typed, w)
+	local of = closeTo[typed]
+	if not of then
+		if typedWords >= 100 then closeTo, nearest, typedWords = {}, {}, 0 end
+		of = {}
+		closeTo[typed], typedWords = of, typedWords + 1
+	end
+	local got = of[w]
+	if got == nil then got = Close(typed, w); of[w] = got end
+	return got
+end
 
 ----------------------------------------------------------------------
 -- What Terminal understands
 ----------------------------------------------------------------------
 
---- The phrases to suggest: Simple mode's examples you could use now (their addon there), your own.
+--- The phrases to suggest: Simple mode's examples you could use now (their addon there), your own, and the questions'
+--- examples (those the question takes now: a list or an addon it needs may not be there).
 function DYM.Phrases()
 	local E = ns.Easy
 	local out, seen = {}, {}
@@ -80,6 +112,15 @@ function DYM.Phrases()
 	end
 	local ok, mine = pcall(function() return E and E.PersonalTagged and E.PersonalTagged(false) end)
 	for _, x in ipairs(ok and type(mine) == "table" and mine or {}) do add(x[1]) end
+	local Scan = ns.UI and ns.UI._Scan
+	for _, a in ipairs(Scan and Scan.ANSWERS or {}) do
+		for _, s in ipairs(not a.namesExamples and a.examples or {}) do
+			if not s:find("[>@|:]") then
+				local took, q = pcall(a.ask, s)
+				if took and q then add(s) end
+			end
+		end
+	end
 	return out
 end
 
@@ -105,33 +146,100 @@ function DYM.Corrected(text, vocab)
 	local words = Words(text)
 	local changed = false
 	for i, w in ipairs(words) do
-		if not vocab[w] and #w >= 5 then -- (shorter ones: too many words are a letter apart, "dont" and "done")
-			local best, bestD
+		-- (a plural of a known word, or its singular, is no slip: "do i have a mount")
+		if not vocab[w] and not vocab[Single(w)] and not vocab[w .. "s"] and #w >= 5 then -- (shorter ones: too many words are a letter apart, "dont" and "done")
+			local kept = nearest[w]
+			local best, bestD = kept and kept.of == vocab and kept.best or nil, nil
 			local cap = Allowed(w)
-			for v in pairs(vocab) do
-				if #v >= 5 then
+			for v in pairs(not (kept and kept.of == vocab) and vocab or {}) do
+				if #v >= 5 and math.abs(#v - #w) <= cap then
 					local d = Distance(w, v, cap)
 					if d <= cap and (not bestD or d < bestD or (d == bestD and v < best)) then best, bestD = v, d end
 				end
 			end
+			nearest[w] = { of = vocab, best = best }
 			if best then words[i] = best; changed = true end
 		end
 	end
 	-- (only a line Terminal would understand every word of: "wher should i levl" is no better than what was typed)
-	for _, w in ipairs(words) do if not (vocab[w] or STOP[w]) then return nil end end
+	for _, w in ipairs(words) do if not (vocab[w] or STOP[w] or vocab[Single(w)] or vocab[w .. "s"]) then return nil end end
 	return changed and table.concat(words, " ") or nil
+end
+
+--- The phrase that is the line with a letter wrong in one short word ("free kyes": free keys; "xp per hor", "what did i
+--- sel"), or nil. DYM.Corrected leaves words under five letters alone: too many are a letter apart; a whole phrase with
+--- every other word the same (one of them saying something, or three of them) is no accident.
+function DYM.ShortSlip(typed, phrases)
+	local tw = Words(typed)
+	if #tw < 2 then return nil end
+	for _, p in ipairs(phrases) do
+		local pw = Split(p).all
+		if #pw == #tw then
+			local slips, strong, same = 0, false, 0
+			for i, t in ipairs(tw) do
+				local w = pw[i]
+				if t == w then same = same + 1; strong = strong or not (STOP[w] or WEAK[w])
+				elseif slips == 0 and #t >= 3 and #w >= 3 and #t <= 5 and Distance(t, w, 1) <= 1 then slips = 1
+				else slips = 2 break end
+			end
+			if slips == 1 and (strong or same >= 3) then return p end
+		end
+	end
+	return nil
+end
+
+-- (a search of its own, the terminal's left as it was: what Core/Ask.lua's answers search with)
+local view
+local function View()
+	local fresh = {}
+	for _, k in ipairs(ns.Ask and ns.Ask.FRESH or {}) do fresh[k] = true end
+	local meta = { __index = function(_, k) if not fresh[k] then return ns.UI[k] end end }
+	view = function() return setmetatable({ results = {}, RetryWhenLoaded = function() end }, meta) end
+	return view()
+end
+local leadsOf, looking = { text = nil, gen = nil, yes = false }, false
+--- Does searching this line find something, or does a question answer it? The last line asked of is kept while the lists
+--- stay the same.
+function DYM.Leads(text)
+	local UI, F = ns.UI, ns.Filters
+	if looking or not (UI and UI.SearchText and ns.Ask) then return false end
+	if leadsOf.text == text and leadsOf.gen == ns.entriesGen then return leadsOf.yes end
+	local loading, fit, bonus = F and F.loading, F and F.fitMade, F and F.bonusLoading
+	local BN = ns.Bonus
+	local wanted = BN and BN.wantedText
+	-- (done in one go: a pause would hand its rows to the terminal's own search, and none may cross the pcall)
+	local slice = UI.sliceUntil
+	UI.sliceUntil = nil
+	looking = true
+	local v = view and view() or View()
+	local ok, rows = pcall(UI.SearchText, v, text)
+	looking, UI.sliceUntil = false, slice
+	if F then F.loading, F.fitMade, F.bonusLoading = loading, fit, bonus end
+	if BN then BN.wantedText = wanted end
+	local yes = false
+	if ok and type(rows) == "table" then
+		-- (a question's answer may be a line saying why it has none, "No quest in your log is ready to turn in", or its
+		-- footer alone; not a chain's "Nothing called ...")
+		local c = ns.Questions and ns.Questions.Ranked(text)[1]
+		local none = rows[1] and rows[1].missedText ~= nil
+		yes = UI._Scan.AnyReal(rows) or (c ~= nil and c.a.id ~= "Chains" and not none and (rows[1] ~= nil or v.answerNote ~= nil))
+	end
+	leadsOf.text, leadsOf.gen, leadsOf.yes = text, ns.entriesGen, yes
+	return yes
 end
 
 --- How alike a phrase is to what was typed: the share of words they have in common (of the longer one's).
 function DYM.Score(typed, phrase)
-	local tw, pw = {}, {}
-	for _, w in ipairs(Words(typed)) do if not STOP[w] then tw[#tw + 1] = w end end
-	for _, w in ipairs(Words(phrase)) do if not STOP[w] then pw[#pw + 1] = w end end
+	local tw, pw = typed, Split(phrase).said -- (typed: its words already, DYM.Rows', or the line)
+	if type(typed) == "string" then
+		tw = {}
+		for _, w in ipairs(Words(typed)) do if not STOP[w] then tw[#tw + 1] = w end end
+	end
 	if #tw == 0 or #pw == 0 then return 0 end
 	local hit, strong = 0, false
 	for _, t in ipairs(tw) do
 		for _, p in ipairs(pw) do
-			if Close(t, p) then
+			if CloseKept(t, p) then
 				hit = hit + 1
 				if not WEAK[p] then strong = true end
 				break
@@ -215,23 +323,38 @@ local function Known()
 	local level = type(UnitLevel) == "function" and UnitLevel("player") or 0
 	if cache and cache.level == level and now - cache.at < DYM.CACHE_FOR then return cache.phrases, cache.vocab end
 	local phrases = DYM.Phrases()
+	Forget() -- (what was kept of the last phrases)
 	cache = { at = now, level = level, phrases = phrases, vocab = DYM.Vocabulary(phrases) }
 	return cache.phrases, cache.vocab
 end
-function DYM.Forget() cache = nil end -- (tests)
+function DYM.Forget() cache = nil; leadsOf.text = nil end -- (tests)
+
+--- The line with its slips put right, as rows: a phrase a letter off in a short word, each word not known put right.
+function DYM.Slips(text)
+	if looking or type(text) ~= "string" or not text:find("%a") then return {} end
+	local phrases, vocab = Known()
+	local typed = Lower(text):gsub("^%s+", ""):gsub("%s+$", "")
+	local slip, fixed = DYM.ShortSlip(typed, phrases), DYM.Corrected(typed, vocab)
+	local out = {}
+	if slip then out[1] = Row(slip, slip, text, L["Did you mean this?"]) end
+	if fixed and fixed ~= slip and fixed ~= typed and DYM.Leads(fixed) then out[#out + 1] = Row(fixed, fixed, text, L["Did you mean this?"]) end
+	return out
+end
 
 --- The suggestion rows for a search that found nothing (at most DYM.MAX), the closest first.
 function DYM.Rows(text)
-	if type(text) ~= "string" or not text:find("%a") then return {} end
-	local phrases, vocab = Known()
+	if looking or type(text) ~= "string" or not text:find("%a") then return {} end
+	local phrases = Known()
 	local typed = Lower(text):gsub("^%s+", ""):gsub("%s+$", "")
 	local out, seen = {}, { [typed] = true }
 	local function add(r) if not seen[r.searchText] and #out < DYM.MAX then seen[r.searchText] = true; out[#out + 1] = r end end
-	local fixed = DYM.Corrected(typed, vocab)
-	if fixed then add(Row(fixed, fixed, text, L["Did you mean this?"])) end
-	local scored = {}
+	for _, r in ipairs(DYM.Slips(text)) do add(r) end
+	local scored, said = {}, {}
+	for _, w in ipairs(Words(typed)) do if not STOP[w] then said[#said + 1] = w end end
 	for _, p in ipairs(phrases) do
-		local s = DYM.Score(typed, p)
+		-- (one much shorter or longer than the line can't share half of the longer: not compared, most of the work)
+		local n = #Split(p).said
+		local s = (n < #said * DYM.MIN_SCORE or #said < n * DYM.MIN_SCORE) and 0 or DYM.Score(said, p)
 		if s >= DYM.MIN_SCORE then scored[#scored + 1] = { p, s } end
 	end
 	table.sort(scored, function(a, b)

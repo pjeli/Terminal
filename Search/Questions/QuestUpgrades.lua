@@ -18,6 +18,8 @@ local DB, QuestIdOf, QUEST, FILLER, ForYou = QR._.DB, QR._.QuestIdOf, QR._.QUEST
 local UPG = { upgrade = true, upgrades = true }
 QR.NEAR_BELOW, QR.NEAR_ABOVE = 6, 3 -- (quest levels taken: this far below yours, and above)
 QR.UPGRADE_ASK = 60 -- (reward items asked of the server per answer; the answer is read again once they're in)
+QR.UPGRADE_KEEP = 2 -- (seconds the last judging stands: every keystroke after "quest upgrades" judged every quest again)
+local questsKept -- { map, key, at, found }
 
 --- "quest upgrades" and the like (a quest word, an upgrade word, nothing else but little words): true.
 function QR.UpgradeQuestion(text)
@@ -34,26 +36,31 @@ end
 
 local NoneRow = ns.NoteRow
 
---- The answer: the quests' rows, best first, and the footer's note.
-function QR.UpgradeAnswer()
-	local note = L["Quests whose reward is an upgrade for you"]
-	local db = DB()
+--- The quests near your level you can take whose reward is an upgrade, best first ({ { row, g = its gain } ... }), and how
+--- many rewards are still being asked of the server. Kept QR.UPGRADE_KEEP seconds while what you're judged by, your level
+--- and the lists read (your quest log's among them) stay the same.
+--- `mayYield`: as QR.VendorItems': in the search's coroutine, not under a pcall: spread over frames.
+local function UpgradeQuests(db, mayYield)
 	local F = ns.Filters
-	if not (db and F and F.GearFit) then return { NoneRow(L["Needs Questie: it knows what every quest rewards"]) }, note end
-	local idx = QR.Index()
-	if not idx then
-		if QR.Building() then F.loading = true end -- (read again once the rewards are in: RetryWhenLoaded)
-		return { NoneRow(L["Reading what Questie's quests reward: a moment"]) }, note
+	local map = QR.byQuest.map
+	local now = GetTime and GetTime() or 0
+	local key = (F.FitKey and F.FitKey() or "") .. "\002" .. tostring(ns.entriesGen)
+	local k = questsKept
+	if k and k.map == map and k.key == key and now - k.at < QR.UPGRADE_KEEP then
+		F.fitMade = true -- (as GearFit would say: their tooltips compare them)
+		return k.found, 0
 	end
-	QR.RewardsOf(0) -- (the quests' rewards made, once)
 	local me = UnitLevel and UnitLevel("player")
 	me = type(me) == "number" and me > 0 and me or nil
 	local fit = F.GearFit()
-	local I = ns.Integrations
+	local I, UI = ns.Integrations, ns.UI
+	local slicing = mayYield and UI and UI.sliceUntil and coroutine.running() and debugprofilestop
 	local cached = C_Item and C_Item.IsItemDataCachedByID
 	local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
-	local asked, found, memo = 0, {}, {}
-	for qid, items in pairs(QR.byQuest.map) do
+	local asked, found, memo, count = 0, {}, {}, 0
+	for qid, items in pairs(map) do
+		count = count + 1
+		if slicing and count % 64 == 0 and UI.sliceUntil and debugprofilestop() > UI.sliceUntil then coroutine.yield(UI.Results()) end
 		local ok = not (done and Safe(done, qid))
 		if ok and me then
 			local lvl = ns.Num(Safe(db.QueryQuestSingle, qid, "questLevel"))
@@ -76,11 +83,29 @@ function QR.UpgradeAnswer()
 			if row and fit(row) then found[#found + 1] = { row = row, g = F.GainOf(row) } end
 		end
 	end
-	if asked > 0 then F.loading = true end
 	table.sort(found, function(a, b)
 		if a.g.gain ~= b.g.gain then return a.g.gain > b.g.gain end
 		return tostring(a.row.name) < tostring(b.row.name)
 	end)
+	questsKept = asked == 0 and { map = map, key = key, at = now, found = found } or nil
+	return found, asked
+end
+
+--- The answer: the quests' rows, best first, and the footer's note. (Called by the search itself, never under a pcall.)
+function QR.UpgradeAnswer()
+	local note = L["Quests whose reward is an upgrade for you"]
+	local db = DB()
+	local F = ns.Filters
+	if not (db and F and F.GearFit) then return { NoneRow(L["Needs Questie: it knows what every quest rewards"]) }, note end
+	local idx = QR.Index()
+	if not idx then
+		if QR.Building() then F.loading = true end -- (read again once the rewards are in: RetryWhenLoaded)
+		return { NoneRow(L["Reading what Questie's quests reward: a moment"]) }, note
+	end
+	QR.RewardsOf(0) -- (the quests' rewards made, once)
+	local found, asked = UpgradeQuests(db, true)
+	if asked > 0 then F.loading = true end
+	local I = ns.Integrations
 	local here = I and I.Here and I.Here()
 	local rows = {}
 	for i, f in ipairs(found) do

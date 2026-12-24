@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.14.9 (in testing)
+
+- **What you carry:** "how many iron bars do i have", "do i have any healing potions" count singular and plural names, and
+  "how much ore do i have" lists only ore. "You don't carry ..." is said only of real items; "how many auctions do i have"
+  shows your auctions.
+- **New questions:** "how do i get to hyjal" (its map, flight points and entrance) and "vendor sells refreshing" (the
+  vendors, nearest first; needs Questie).
+- **More wordings:** "what level do i learn frostbolt", "what level does priest get fortitude", "what level for deadmines",
+  "how much xp do i need", "how do i raise my rep with timbermaw", "where does <quest> start", "what quests are in this
+  zone", "how do i get bigger bags".
+- **The game's answer before Terminal's help:** "how do i share a quest", "how do i see my mail", "how do i learn new
+  recipes".
+- **"raid quests"** are quests for raids; "my raid's quests" and "raid quests to share" are your group's.
+- **"Did you mean"** knows every question Terminal answers, catches a slip in a short word ("free kyes"), and offers a
+  corrected line only when it leads to something.
+- "quest upgrades" is judged over several frames and kept for two seconds, not judged again on every key.
+
 ## 1.14.8 (in testing)
 
 - The repository has a README: what Terminal is, how to install it, how to report a problem, and how to work on it. (Not

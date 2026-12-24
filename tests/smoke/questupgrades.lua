@@ -137,6 +137,50 @@ do
 	check(said:find("Helm of the Wolf", 1, true) and not said:find("upgrade for you", 1, true),
 		"the quest's tooltip names the reward compared, no \"an upgrade\" line: " .. said)
 	check(compared[1] == "|Hitem:9501|h", "a quest's tooltip: the game compares its reward: " .. tostring(compared[1]))
+	-- (1.14.x) every quest near your level was judged again on each keystroke, in one frame: kept a moment while what
+	-- they're judged by stays the same, and spread over the search's frames
+	do
+		local can, judged, clock, timeWas = QR.CanTakeAll, 0, 5000, _G.GetTime
+		_G.GetTime = function() return clock end
+		QR.CanTakeAll = function(...) judged = judged + 1 return can(...) end
+		clock = clock + 100
+		local first = Names((QR.UpgradeAnswer()))
+		local n = judged
+		F.fitMade = nil
+		local again = Names((QR.UpgradeAnswer()))
+		check(n > 0 and judged == n and again == first and first == "Wolf Trouble | Boot Camp" and F.fitMade == true,
+			"asked again: the last judging, " .. n .. " quests then " .. (judged - n) .. ": " .. again)
+		_G.UnitLevel = function() return 17 end
+		local low = Names((QR.UpgradeAnswer()))
+		check(judged > n and low == "Wolf Trouble", "another level: judged again: " .. low)
+		_G.UnitLevel = function() return 20 end
+		QR.UpgradeAnswer(); n = judged
+		ns.entriesGen = (ns.entriesGen or 0) + 1
+		QR.UpgradeAnswer()
+		check(judged > n, "a list read again (your quest log): judged again")
+		n = judged
+		clock = clock + QR.UPGRADE_KEEP + 1
+		QR.UpgradeAnswer()
+		check(judged > n, "a moment later: judged again")
+		-- over frames: more quests than one look at the clock
+		local map = QR.byQuest.map
+		for i = 1, 300 do map[90000 + i] = {} end
+		clock = clock + 100
+		local clockWas = _G.debugprofilestop
+		_G.debugprofilestop = function() return 0 end
+		local co, pauses, rows = coroutine.create(function() return (QR.UpgradeAnswer()) end), 0, nil
+		repeat
+			UI.sliceUntil = -math.huge
+			local okC, r = coroutine.resume(co)
+			UI.sliceUntil = nil
+			check(okC, "in the search's coroutine: " .. tostring(r))
+			if coroutine.status(co) == "dead" then rows = r else pauses = pauses + 1 end
+		until coroutine.status(co) == "dead" or pauses > 20
+		_G.debugprofilestop = clockWas
+		for i = 1, 300 do map[90000 + i] = nil end
+		check(pauses >= 3 and type(rows) == "table" and Names(rows) == first, "spread over frames: " .. pauses .. " pauses, the same quests: " .. Names(rows or {}))
+		QR.CanTakeAll, _G.GetTime = can, timeWas
+	end
 	-- (0.55.7: as said: the level window, the done check, race and class are the question's own)
 	check(ns.Easy.ToAdvanced("quest upgrades") == "quest upgrades ", "Alt+`: " .. ns.Easy.ToAdvanced("quest upgrades"))
 	check(T.SameAsAdvanced("quest upgrades"))

@@ -387,7 +387,7 @@ local SAME = { died = "death", die = "death", dead = "death", dying = "death", d
 	hearths = "hearth", hearthed = "hearth", caught = "caught", fished = "fish", hugged = "hug", hugs = "hug",
 	ate = "food", eaten = "food", eat = "food", drank = "beverage", drunk = "beverage", drink = "beverage",
 	flown = "flight", flew = "flight", fly = "flight", flights = "flight", quest = "quest", abandoned = "abandon",
-	earned = "gold", made = "gold", spent = "spent", spend = "spent", posted = "post", bought = "purchase",
+	earned = "gold", earn = "gold", made = "gold", make = "gold", spent = "spent", spend = "spent", posted = "post", bought = "purchase",
 	duel = "duel", duels = "duel", dueled = "duel", respecced = "respec", respecs = "respec", camped = "camp",
 	summoned = "summon", summons = "summon", resurrected = "resurrect", rezzed = "resurrect", res = "resurrect",
 	disenchanted = "disenchant", healed = "heal", heals = "heal", healing = "heal", hit = "hit", hits = "hit",

@@ -110,6 +110,19 @@ do
 		"party quests / quests to share / same quests")
 	check(Q("who gives the quest hogger") == nil and Q("quests to drop") == nil and Q("missing quest items") == nil
 		and Q("quest") == nil and Q("party") == nil and Q("@group quests") == nil, "other lines stay what they were")
+	-- (1.14.x) "raid quests" are quests for raids, as "dungeon quests" and "untrack raid quests" say; the raid is your group
+	-- when it's yours, or something is shared or asked of who's in it
+	check(M("raid quests") == "-" and M("my raid quests") == "-" and M("quests that need a raid") == "-" and M("raid quests hogger") == "-",
+		"raid quests: quests for raids")
+	check(M("my raid's quests") == "all" and M("quests my raid has") == "all" and M("raid quests to share") == "share" and M("quests the raid is missing") == "share"
+		and M("same quests as the raid") == "together" and M("who in the raid has my quests") == "all" and M("raid group quests") == "all",
+		"my raid's quests, raid quests to share: your group's")
+	check(ns.GroupInfo == nil or ns.GroupInfo.Question == nil or ns.GroupInfo.Question("quests that need a raid") == nil, "nor what the group needs")
+	local easyThen = ns.db.easyMode
+	ns.db.easyMode = true; UI:EasyChanged()
+	check(ns.Easy.ToAdvanced("raid quests") == (ns.Easy.ToAdvanced("dungeon quests"):gsub("dungeon", "raid")),
+		"raid quests reads as dungeon quests does: " .. ns.Easy.ToAdvanced("raid quests") .. " / " .. ns.Easy.ToAdvanced("dungeon quests"))
+	ns.db.easyMode = easyThen; UI:EasyChanged()
 	local q = Q("party quests princess")
 	check(q and q.words[1] == "princess", "words after it narrow the list")
 

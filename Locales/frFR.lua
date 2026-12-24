@@ -3993,4 +3993,5 @@ L["The look is back to the defaults; your other settings stay as they are."] = "
 L["To bind it anyway, run .bind %s again."] = "Pour l'attribuer quand même, relancez .bind %s."
 L["drop this alt: everything Terminal kept of it"] = "oublier ce reroll : tout ce que Terminal en a gardé"
 L["the look back to the defaults"] = "l'apparence aux valeurs par défaut"
+L["%s experience to level %d"] = "%s d'expérience jusqu'au niveau %d"
 --@end-do-not-package@

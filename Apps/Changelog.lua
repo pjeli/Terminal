@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.14.8", when = "in testing",
+		v = "1.14.9", when = "in testing",
 		items = {
 			"The game's data is read from the current client: a beta-only Legacy challenge is no longer listed as to do, Duskwood no longer counts as a swamp for area bonuses, and @cvar lists each setting once.",
 			"New: .selftest checks that the game gives Terminal everything it needs, for when something seems broken.",
@@ -42,6 +42,11 @@ CL.LOG = {
 			"\".report\" holds the errors Terminal caught, and never another player's name.",
 			"\".help advanced\" and \".filters\" open in a window you can scroll.",
 			"New players: Enter on the first hint starts the tour. A character with its own key bindings gets Terminal's key too, when it's free.",
+			"New questions: \"how do i get to hyjal\" (its map, flight points and entrance) and \"vendor sells refreshing\" (the nearest vendors, with Questie).",
+			"Many questions work in more wordings: \"what level does priest get fortitude\", \"what level for deadmines\", \"how much xp do i need\", \"how do i raise my rep with timbermaw\", \"where does <quest> start\".",
+			"\"How many iron bars do i have\" counts them, singular or plural, and \"you don't carry ...\" is said only of real items.",
+			"\"Raid quests\" lists quests for raids; \"my raid's quests\" is still your group's.",
+			"\"Did you mean\" knows every question Terminal answers and catches slips in short words: \"free kyes\".",
 		},
 	},
 	{

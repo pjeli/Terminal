@@ -380,19 +380,25 @@ end
 ----------------------------------------------------------------------
 
 local ASKS = {}
-for _, s in ipairs({ "what should i do", "what should i do now", "what should i do next", "what can i do", "what can i do now",
-	"what do i do", "what do i do now", "what do i do next", "what now", "what next", "whats next", "what to do", "what to do now",
+for _, s in ipairs({ "what should i do", "what can i do", "what do i do", "what now", "what next", "whats next", "what to do",
 	"what should i work on", "what should i be doing", "what else", "anything to do", "something to do", "suggest",
-	"suggestions", "suggest something", "ideas", "im bored", "i am bored", "bored", "now what", "next steps",
-	"what should i do today" }) do ASKS[s] = true end
+	"suggestions", "suggest something", "ideas", "im bored", "i am bored", "bored", "now what", "next steps" }) do ASKS[s] = true end
+-- (little words after any of them: "what should i do right now", "what to do next")
+local ASKS_END = { " now", " right", " next", " today", " then", " please" }
 -- ("help me", "todo list": a search and is:todo's word, as before)
 
 function SG.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
 	t = t:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-	if ASKS[t] or ASKS[(t:gsub("^so ", ""):gsub(" please$", ""))] then return { said = t } end
-	return nil
+	local s = t:gsub("^so ", "")
+	while not ASKS[s] do
+		local cut
+		for _, e in ipairs(ASKS_END) do if #s > #e and s:sub(-#e) == e then cut = s:sub(1, -#e - 1) break end end
+		if not cut then return nil end
+		s = cut
+	end
+	return { said = t }
 end
 
 function SG.Answer()
@@ -442,17 +448,22 @@ function TI.None() return { ns.NoteRow(L["No quest in your log is ready to turn 
 
 local QH = {}
 ns.QuestsHere = QH
-local HERE = {}
-for _, s in ipairs({ "quests here", "quests in this zone", "quests in my zone", "quests around here", "quests for me here",
-	"zone quests", "what quests are here", "quests in zone", "what quests can i do here", "quests i can do here",
-	"quests here for my level", "quests at my level here" }) do HERE[s] = true end
+-- (a quest word, a word for where you are, little words between them: "what quests are in this zone"; any other word is a
+-- name's or a filter's: "quests in the barrens")
+local QH_PLACE = { here = true, zone = true, area = true }
+local QH_FILL = {}
+for w in ("what which are is there any some all list show me the i can do take get pick up in this my for at level around available to a"):gmatch("%a+") do QH_FILL[w] = true end
 
 function QH.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
-	t = t:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-	if HERE[t] then return {} end
-	return nil
+	local quest, place = false, false
+	for w in t:gmatch("%S+") do
+		if QUEST[w] then quest = true
+		elseif QH_PLACE[w] then place = true
+		elseif not QH_FILL[w] then return nil end
+	end
+	return quest and place and {} or nil
 end
 
 local function Band(level) return math.max(1, level - 2), level + 3 end
@@ -612,14 +623,20 @@ end
 local QP = {}
 ns.QuestPeople = QP
 local GIVES = { "^who gives (.+)$", "^who starts (.+)$", "^who offers (.+)$", "^who has the quest (.+)$",
-	"^where do i get the quest (.+)$", "^where do i pick up (.+)$", "^who gives out (.+)$" }
+	"^where do i get the quest (.+)$", "^where do i pick up (.+)$", "^who gives out (.+)$",
+	"^where do i start (.+)$", "^where can i start (.+)$", "^where to start (.+)$", "^how do i start (.+)$",
+	"^how to start (.+)$", "^where does (.+) start$", "^where does (.+) begin$" }
+-- ("where do i get hogger": the giver only when no item has the quest's name: an item's is where to get it, the chains')
+local GETS = { "^where do i get (.+)$", "^where can i get (.+)$", "^where to get (.+)$" }
 local TAKES = { "^who takes (.+)$", "^who do i turn in (.+) to$", "^who do i turn (.+) in to$", "^where do i turn in (.+)$",
 	"^where to turn in (.+)$", "^where do i hand in (.+)$", "^who do i give (.+) to$", "^where do i turn (.+) in$" }
 local Plain = ns.Squeeze
 local byName, byNameOf -- (Questie's quests by their name as a question reads it, made once a list)
 local function QuestNamed(said)
-	local p = ns.providers.questie
-	local list = p and p._entries
+	-- (its index, made after login: @questie's own list is made only once it's searched, so until then "who gives ..."
+	-- was no question at all)
+	local p, I = ns.providers.questie, ns.Integrations
+	local list = p and (p._entries or (I and I.qdb and I.qdb.list))
 	if not list then return nil end
 	if byNameOf ~= list then
 		byName, byNameOf = {}, list
@@ -648,6 +665,15 @@ function QP.Question(text)
 			local rest = t:match(pat)
 			local q = rest and QuestNamed(rest)
 			if q then return { id = q.id, ids = q.ids, name = q.name, finish = set[2] } end
+		end
+	end
+	for _, pat in ipairs(GETS) do
+		local rest = t:match(pat)
+		local q = rest and QuestNamed(rest)
+		if q then
+			local F = ns.Filters
+			if F and F.QuestieItemIds and #F.QuestieItemIds(Lower(q.name)) > 0 then return nil end
+			return { id = q.id, ids = q.ids, name = q.name, finish = false, get = true }
 		end
 	end
 	return nil
@@ -682,6 +708,8 @@ function QP.Answer(q)
 	if #rows == 0 and what then
 		return { ns.NoteRow(q.finish and L["Turn in: %s"]:format(what) or L["%s is started by %s."]:format(q.name, what)) }, title
 	end
+	-- ("where do i get the defias brotherhood", its giver not known: searched, as the line may mean something else)
+	if #rows == 0 and q.get then return nil end
 	if #rows == 0 then return { ns.NoteRow(L["Nothing has that. Check the spelling, or try other words."]) }, title end
 	ns.ScoreInOrder(rows)
 	return rows, title
@@ -845,11 +873,53 @@ ns.HaveQ = HV
 local HAVE_SAID = { "^how many (.+) do i have$", "^how much (.+) do i have$", "^how many (.+) have i got$", "^how many (.+) do i own$",
 	"^do i have any (.+)$", "^do i have (.+)$", "^count my (.+)$", "^count of my (.+)$", "^how many (.+) are in my bags$" }
 HV.MAX = 8
--- (what isn't an item you carry: your money, a list of its own; "how much gold do i have" listed items called gold)
-HV.NOT_ITEMS = { gold = true, money = true, silver = true, copper = true, mail = true, quests = true, quest = true,
-	mounts = true, pets = true, toys = true, achievements = true, friends = true, alts = true, bags = true, slots = true,
-	spells = true, talents = true, recipes = true, professions = true, mats = true, items = true, ["bag space"] = true,
-	["free slots"] = true, ["free bag slots"] = true }
+-- (what isn't an item you carry: your money, a list of its own, a number of your character's; "how much gold do i have"
+-- listed items called gold, "how much armor do i have" an armor kit)
+HV.NOT_ITEMS = {}
+for w in ([[gold,money,silver,copper,mail,quests,quest,mounts,pets,toys,achievements,friends,alts,bags,slots,spells,talents,
+	recipes,professions,mats,items,bag space,free slots,free bag slots,auctions,armor,armour,health,hp,mana,rage,energy,xp,exp,
+	experience,rested,rested xp,rested exp,rested experience,honor,honour,honor points,talent points,skill points,rep,reputation,
+	crit,crit chance,critical strike,hit,hit chance,dodge,parry,block,defense,defence,haste,attack power,spell power,
+	spell damage,strength,agility,stamina,intellect,spirit,resistance,time,lockouts,attunements,titles]]):gsub("%s*\n%s*", ""):gmatch("[^,]+") do
+	HV.NOT_ITEMS[w] = true
+end
+
+--- The other ways a word of the question may stand in an item's name, a plural's ending taken off: "bars" -> "bar",
+--- "potions" -> "potion", "torches" -> "torch", "berries" -> "berry"; nil when it has none.
+local function Singular(w)
+	if #w < 4 or w:sub(-1) ~= "s" or w:sub(-2) == "ss" then return nil end
+	if #w > 4 and w:sub(-3) == "ies" then return w:sub(1, -4) .. "y" end
+	if #w > 4 and w:find("[cs]hes$") or w:find("[sxz]es$") then return w:sub(1, -3), w:sub(1, -2) end
+	return w:sub(1, -2)
+end
+--- The words to look for in names: { { word, its singular, another } ... }.
+local function Forms(what)
+	local out = {}
+	for w in what:gmatch("%S+") do out[#out + 1] = { w, Singular(w) } end
+	return out
+end
+--- Does a name say every word: each the start of one of its words ("linen" in Linen Cloth; "ore" not in Core of Earth),
+--- or, its plural's ending off, a whole one ("iron bars": Iron Bar, not Barbed)?
+local function Says(name, forms)
+	local n = " " .. name .. " "
+	for _, f in ipairs(forms) do
+		if not (n:find(" " .. f[1], 1, true) or (f[2] and n:find(" " .. f[2] .. " ", 1, true)) or (f[3] and n:find(" " .. f[3] .. " ", 1, true))) then
+			return false
+		end
+	end
+	return true
+end
+-- (Questie's names keep their apostrophes, the question's words lost them: the words as typed, apostrophes kept, for
+-- pattern `pat`; nil when there were none)
+local function AsTyped(text, pat)
+	if not text:find("'", 1, true) then return nil end
+	local t = ns.Lower(text):gsub("%p", function(c) return c == "'" and c or " " end):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	local what = t:match(pat)
+	return what and (what:gsub("^the ", "")) or nil
+end
+local function Thing(s)
+	return (s:gsub("^the ", ""):gsub("^my ", ""):gsub("^any ", ""):gsub("^some ", ""):gsub("^an? ", ""):gsub(" left$", ""))
+end
 function HV.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
@@ -857,8 +927,12 @@ function HV.Question(text)
 	for _, pat in ipairs(HAVE_SAID) do
 		local what = t:match(pat)
 		if what then
-			what = what:gsub("^the ", ""):gsub("^my ", ""):gsub("^any ", ""):gsub(" left$", "")
-			if what ~= "" and not what:find("^%d") and not HV.NOT_ITEMS[what] then return { what = what } end
+			what = Thing(what)
+			if what ~= "" and not what:find("^%d") and not HV.NOT_ITEMS[what] then
+				local typed = AsTyped(text, pat)
+				-- (said: as it's said back, "You don't carry a sword")
+				return { what = what, typed = typed and Thing(typed) or nil, said = (t:match(pat):gsub("^any ", ""):gsub("^my ", ""):gsub(" left$", "")) }
+			end
 		end
 	end
 	return nil
@@ -876,19 +950,15 @@ local function Counted(e, stored)
 	return all + alts, table.concat(parts, SEP)
 end
 function HV.Answer(q)
-	local words = {}
-	for w in q.what:gmatch("%S+") do words[#words + 1] = w end
+	local forms = Forms(q.what)
 	local stored = {}
 	for _, e in ipairs(Entries("stored", true)) do local id = e.itemID or rawget(e, "key") if id then stored[id] = e end end
 	local seen, found = {}, {}
 	local function Look(list)
 		for _, e in ipairs(list) do
 			local id = e.itemID or rawget(e, "key")
-			local n = rawget(e, "_lname") or Lower(tostring(e.name))
-			if n:find("'", 1, true) then n = QName(n) end -- ("giants strength": the words lost their apostrophes)
-			local ok = id and not seen[id]
-			for _, w in ipairs(words) do if ok and not n:find(w, 1, true) then ok = false end end
-			if ok then
+			-- (as the question's words read: "giants strength", "wizard oil" in a name with signs)
+			if id and not seen[id] and Says(QName(rawget(e, "_lname") or tostring(e.name)), forms) then
 				seen[id] = true
 				local total, said = Counted(e, stored)
 				found[#found + 1] = { total = total, v = setmetatable({ detail = said, count = total }, { __index = e }) }
@@ -906,7 +976,13 @@ function HV.Answer(q)
 	local rows = {}
 	for i = 1, math.min(#found, HV.MAX) do rows[i] = found[i].v end
 	local title = L["Count"] .. SEP .. q.what
-	if #rows == 0 then return { ns.NoteRow(L["You don't carry %s."]:format(q.what)) }, title end
+	-- (none: said only of what Questie knows as an item; else another question's or a search's: "do i have fireball", "how
+	-- many deaths do i have")
+	if #rows == 0 then
+		local F = ns.Filters
+		if not (F and F.QuestieItemNamed and F.QuestieItemNamed(Forms(q.typed or q.what))) then return nil end
+		return { ns.NoteRow(L["You don't carry %s."]:format(q.said or q.what)) }, title
+	end
 	ns.ScoreInOrder(rows)
 	return rows, title
 end
@@ -917,6 +993,31 @@ function HV.ToAdvanced(q)
 	local words = ns.LineToAdvanced and ns.LineToAdvanced(q.what) or q.what
 	repeat local n; words, n = words:gsub("^%s*@%S+%s*", "") until n == 0
 	return (ns.providers.stored and "@item @stored " or "@item ") .. (words:gsub("%s+$", "")) .. " "
+end
+
+----------------------------------------------------------------------
+-- "vendor sells refreshing", "vendors sell linen": the friendly vendors selling something by that name or part of it,
+-- the nearest first (Questie's; "who sells mageweave" is one item's sources, the chains')
+----------------------------------------------------------------------
+
+local VS = {}
+ns.VendorSells = VS
+local VS_PAT = "^vendors? sells? (.+)$"
+function VS.Question(text)
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	t = t:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	local what = t:match(VS_PAT)
+	if not what then return nil end
+	return { what = Thing(AsTyped(text, VS_PAT) or what) }
+end
+function VS.Line(q)
+	return "@npc sells:" .. (q.what:find("%s") and ('"' .. q.what .. '"') or q.what) .. " faction:friendly sort:distance "
+end
+function VS.Footer(q) return L["Vendors"] .. SEP .. q.what end
+function VS.None()
+	if not Has("Questie") then return { ns.NoteRow(L["Needs Questie: it knows what vendors sell"]) } end
+	return nil
 end
 
 ----------------------------------------------------------------------
@@ -953,23 +1054,21 @@ end
 
 local LV = {}
 ns.LevelOf = LV
-local LV_SAID = { "^what level is (.+)$", "^what level are (.+)$", "^what lvl is (.+)$", "^level of (.+)$", "^(.+) level range$", "^(.+) levels$", "^(.+) level$", "^how high is (.+)$" }
--- (the patterns that ask about a name outright: only they find a boss by part of its name; "hunter level", "mana level"
--- found Blind Hunter and the like: 1.3.13, review)
-local LV_ASKED = { [1] = true, [2] = true, [3] = true, [4] = true, [8] = true }
+-- ({ pattern, true: it asks about a name outright }: only those find a boss by part of its name; "hunter level", "mana
+-- level" found Blind Hunter and the like: 1.3.13, review)
+local LV_SAID = {
+	-- (the level to go somewhere at, "what level do i need for deadmines": what comes after isn't "for deadmines")
+	{ "^what level do i need to be for (.+)$" }, { "^what level do i need to be to do (.+)$" }, { "^what level do i need for (.+)$" },
+	{ "^what level do i have to be for (.+)$" }, { "^what level should i be for (.+)$" }, { "^what level should i do (.+)$" },
+	{ "^what level is good for (.+)$" }, { "^what levels? is (.+) for$" }, { "^what levels? for (.+)$" }, { "^what level to do (.+)$" },
+	{ "^what level range is (.+)$" }, { "^level range for (.+)$" }, { "^level range of (.+)$" }, { "^level for (.+)$" }, { "^levels for (.+)$" },
+	{ "^what level is (.+)$", true }, { "^what level are (.+)$", true }, { "^what lvl is (.+)$", true }, { "^level of (.+)$", true },
+	{ "^(.+) level range$" }, { "^(.+) levels$" }, { "^(.+) level$" }, { "^how high is (.+)$", true } }
 local function Named(list, want)
 	for _, e in ipairs(list) do
 		local n = QName(rawget(e, "_lname") or tostring(e.name))
 		if n == want or n == "the " .. want then return e end
 	end
-end
--- (Questie's NPC names keep their apostrophes, the question's words lost them: the words as typed, apostrophes kept, for
--- pattern `pat`; nil when there were none)
-local function AsTyped(text, pat)
-	if not text:find("'", 1, true) then return nil end
-	local t = ns.Lower(text):gsub("%p", function(c) return c == "'" and c or " " end):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
-	local what = t:match(pat)
-	return what and (what:gsub("^the ", "")) or nil
 end
 local function LevelSaid(lo, hi)
 	if not lo then return nil end
@@ -980,7 +1079,8 @@ function LV.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
 	t = t:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-	for pi, pat in ipairs(LV_SAID) do
+	for _, said in ipairs(LV_SAID) do
+		local pat = said[1]
 		local what = t:match(pat)
 		if what then
 			what = what:gsub("^the ", "")
@@ -1013,7 +1113,7 @@ function LV.Question(text)
 					if e then return { row = e, said = LevelSaid(lo, hi) .. (more and (SEP .. more) or "") } end
 				end
 				-- a dungeon boss by part of its name ("vancleef"), OneForAll's: its level, type, summoned or not
-				local b = LV_ASKED[pi] and OB and OB.Named(what)
+				local b = said[2] and OB and OB.Named(what)
 				local blo, bhi -- (both: `b and OB.Levels(b)` kept one, "60-62" said "Lv 60")
 				if b then blo, bhi = OB.Levels(b) end
 				if blo then
@@ -1069,7 +1169,8 @@ local BB = {}
 ns.BiggerBags = BB
 local BB_BIG = { bigger = true, larger = true, better = true, biggest = true, largest = true, more = true }
 local BB_FILL = { bags = true, bag = true, with = true, slots = true, slot = true, ["for"] = true, me = true, my = true, the = true,
-	than = true, mine = true, some = true, any = true, a = true, show = true, find = true, where = true, to = true, get = true }
+	than = true, mine = true, some = true, any = true, a = true, show = true, find = true, where = true, to = true, get = true,
+	how = true, ["do"] = true, i = true, can = true }
 --- Your smallest bag's slots (bags 1-4; an empty bag slot: 0, any bag is bigger), or nil when the game won't say.
 function BB.Smallest()
 	local num = (C_Container and C_Container.GetContainerNumSlots) or _G.GetContainerNumSlots
@@ -1175,6 +1276,49 @@ function AD.Footer() return L["Progress"] .. SEP .. L["the most first"] end
 function AD.None() return { ns.NoteRow(L["Nothing has that. Check the spelling, or try other words."]) } end
 
 ----------------------------------------------------------------------
+-- "how do i get to orgrimmar", "how to get into hyjal": a place's map, its flight points and its entrance, as "where is
+-- orgrimmar" finds them (what lets you into a raid is the attunements' own question: Attunements.lua)
+----------------------------------------------------------------------
+
+local WY = {}
+ns.WayTo = WY
+local WY_SAID = { "^how do i get i?n?to (.+)$", "^how to get i?n?to (.+)$", "^how can i get i?n?to (.+)$", "^how do i go to (.+)$",
+	"^how do i travel to (.+)$", "^how to travel to (.+)$" }
+function WY.Question(text)
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	t = t:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	for _, pat in ipairs(WY_SAID) do
+		local what = t:match(pat)
+		if what then
+			what = what:gsub("^the ", "")
+			for _, z in ipairs(ns.Zones and ns.Zones.LIST or {}) do
+				local zn = z[6] and QName(z[6])
+				if zn and (zn == what or zn == "the " .. what) then return { place = zn } end
+			end
+			for _, kind in ipairs({ "dungeon", "raid" }) do
+				if ns.providers[kind] and Named(Entries(kind, true), what) then return { place = what } end
+			end
+			local words = {}
+			for w in what:gmatch("%S+") do words[#words + 1] = w end
+			local I = ns.Integrations
+			local place, rest
+			if I and I.FindPlace then place, rest = I.FindPlace(words) end
+			return place and #(rest or {}) == 0 and { place = Str(place.name) and QName(place.name) or what } or nil
+		end
+	end
+	return nil
+end
+function WY.Line(q)
+	local parts = {}
+	for _, k in ipairs({ { "maps", "@map" }, { "flight", "@flight" }, { "dungeon", "@dungeon" }, { "raid", "@raid" } }) do
+		if ns.providers[k[1]] then parts[#parts + 1] = k[2] end
+	end
+	parts[#parts + 1] = q.place
+	return table.concat(parts, " ") .. " "
+end
+
+----------------------------------------------------------------------
 -- "where is my hearth", "my hearthstone location": where your hearthstone takes you (the game's GetBindLocation) and
 -- whether it's ready
 ----------------------------------------------------------------------
@@ -1186,11 +1330,19 @@ local HB_SET = {}
 for _, s in ipairs({ "where is my hearth", "where is my hearthstone", "my hearthstone location", "my hearth location", "hearth location",
 	"hearthstone location", "where am i bound", "where is my home", "where is my hearth set", "where is my hearthstone set",
 	"where does my hearthstone go", "where does my hearth go", "hearthstone set to", "where is my inn" }) do HB_SET[s] = true end
+-- (and any other wording of "where is my hearthstone ...": "where is my hearthstone set to", "where does my hearthstone take
+-- me"; not "where can i set my hearthstone")
+local HB_FILL = {}
+for w in ("my the hearth hearthstone is does set to bound go take me now currently at right"):gmatch("%a+") do HB_FILL[w] = true end
 function HB.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
 	t = t:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-	return HB_SET[t] and {} or nil
+	if HB_SET[t] then return {} end
+	local rest = t:match("^where is (.+)$") or t:match("^where does (.+)$") or t:match("^what is (.+) set to$") or t:match("^whats (.+) set to$")
+	if not (rest and (" " .. rest .. " "):find(" hearth%a* ")) then return nil end
+	for w in rest:gmatch("%S+") do if not HB_FILL[w] then return nil end end
+	return {}
 end
 --- The hearthstone's cooldown said: "ready", "12 min left"; nil when the game won't say.
 function HB.Cooldown()
@@ -1216,7 +1368,8 @@ end
 
 ----------------------------------------------------------------------
 -- "how long to level", "xp per hour", "time to level": experience an hour this session, and the time to your next level
--- at that rate (Providers/Experience.lua's X.Rate)
+-- at that rate (Providers/Experience.lua's X.Rate); "how much xp to level", "how much xp do i need": the experience your
+-- next level still needs first, then those
 ----------------------------------------------------------------------
 
 local XR = {}
@@ -1226,11 +1379,28 @@ for _, s in ipairs({ "how long to level", "how long until i level", "how long ti
 	"how long to ding", "time to level", "time to next level", "time until next level", "xp per hour", "exp per hour",
 	"experience per hour", "xp an hour", "xp rate", "xp hr", "exp hr", "leveling speed", "levelling speed", "my xp rate",
 	"how fast am i leveling", "how fast am i levelling" }) do XR_SET[s] = true end
+-- (else by its words: "how long until level 40", "how much more xp do i need to level", "xp to next level": how long, or
+-- experience, with a level or what's needed; any other word is another question's: "how long to level fishing")
+local XR_XP = { xp = true, exp = true, experience = true }
+local XR_LEVEL, XR_NEED = { level = true, lvl = true, ding = true }, { need = true, needed = true, left = true, have = true }
+local XR_FILL = {}
+for w in ("how much more long far do does it take will i me my am to till til until for the a next from away before reach hit get is be at now have"):gmatch("%a+") do XR_FILL[w] = true end
 function XR.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
 	t = t:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-	return XR_SET[t] and {} or nil
+	if XR_SET[t] then return {} end
+	local xp, level, need = false, false, false
+	for w in t:gmatch("%S+") do
+		if XR_XP[w] then xp = true
+		elseif XR_LEVEL[w] then level = true
+		elseif XR_NEED[w] then need = true
+		elseif not (XR_FILL[w] or w:find("^%d%d?$")) then return nil end
+	end
+	-- ("how long until 40")
+	level = level or t:find("^how long.* until %d+$") ~= nil or t:find("^how long.* till? %d+$") ~= nil or t:find("^how long.* to %d+$") ~= nil
+	if xp then return (level or need) and { need = true } or nil end
+	return level and (t:find("^how long ") or t:find("^how far ")) and {} or nil
 end
 local function Dur(secs)
 	secs = math.max(0, math.floor(secs + 0.5))
@@ -1238,8 +1408,25 @@ local function Dur(secs)
 	if h == 0 then return L["%d min"]:format(math.max(1, m)) end
 	return m == 0 and L["%d h"]:format(h) or L["%d h %d min"]:format(h, m)
 end
-function XR.Answer()
+--- "12,300 experience to level 31", how far through this one you are; nil when the game doesn't say.
+local function NeededRow(me)
+	if not (me and me.level and me.max and me.xp) then return nil end
+	local Th = ns.Thousands or tostring
+	return ns.NoteRow(L["%s experience to level %d"]:format(Th(math.max(0, me.max - me.xp)), me.level + 1), Th(me.xp) .. " / " .. Th(me.max))
+end
+function XR.Answer(q)
 	local X = ns.Experience
+	-- (asked how much: said first, whether you've gained any this session or not)
+	if q and q.need then
+		local me = X and X.ReadMe and X.ReadMe()
+		if me and me.maxed then return { ns.NoteRow(L["Max level"]) }, L["Experience"] end
+		local first = NeededRow(me)
+		if first then
+			local rows, title = { first }, L["Experience"]
+			for _, r in ipairs((XR.Answer())) do rows[#rows + 1] = r end
+			return rows, title
+		end
+	end
 	local rate, secs, me
 	if X and X.Rate then rate, secs, me = X.Rate() end -- (an "and" keeps only the first of several results)
 	local title = L["Experience"]

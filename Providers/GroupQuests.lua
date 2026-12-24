@@ -401,8 +401,11 @@ ns:RegisterProvider("groupquests", {
 ----------------------------------------------------------------------
 
 local QUEST = { quest = true, quests = true, questing = true }
-local GROUP = { party = true, group = true, groupmates = true, team = true, raid = true, members = true, member = true,
+local GROUP = { party = true, group = true, groupmates = true, team = true, members = true, member = true,
 	partys = true, groups = true }
+-- ("raid quests" are quests for raids, as "dungeon quests" are for dungeons and "untrack raid quests" says; the raid is
+-- your group when it's yours, "my raid's quests", or when the line asks who, or what's shared, "raid quests to share")
+local RAID = { raid = true, raids = true }
 -- share words: these alone ask it ("quests to share", "shareable quests"); the weak ones only with the party named
 local SHARE = { share = true, shareable = true, sharable = true, sharing = true }
 local SHARE_WEAK = { lack = true, lacks = true, lacking = true, missing = true, need = true, needs = true, dont = true,
@@ -418,9 +421,16 @@ function PQ.Question(text)
 	local t = ns.QuestionText(text, { without = true })
 	if not t then return nil end
 	local quest, group, share, weakShare, together, weakTogether, who, onHas = false, false, false, false, false, false, false, false
-	local rest = {}
+	local rest, raid, raidMine, raidThe, before = {}, false, false, false, nil
 	for w in t:gmatch("%S+") do
-		if QUEST[w] then quest = true
+		if QUEST[w] then
+			quest = true
+			-- ("my raid quests": yours for raids; "my raid's quests", "quests my raid has": the group's)
+			if before == "raid" then raidMine = false end
+		elseif RAID[w] then
+			raid = true
+			raidMine = raidMine or before == "my" or before == "our"
+			raidThe = before == "the"
 		elseif GROUP[w] then group = true
 		elseif SHARE[w] then share = true
 		elseif SHARE_WEAK[w] then weakShare = true
@@ -431,8 +441,13 @@ function PQ.Question(text)
 			if w == "on" or w == "has" or w == "have" then onHas = true end
 			if not ASK[w] then rest[#rest + 1] = w end
 		end
+		before = w
 	end
 	if not quest then return nil end
+	if raid then
+		-- ("quests the raid is missing", not "quests that need a raid")
+		if raidMine or share or together or who or (raidThe and weakShare) then group = true elseif not group then return nil end
+	end
 	-- ("who is on my quests", "who has my quests": not "who gives the quest x", a quest giver searched for)
 	local partyNamed = group or (who and onHas)
 	if share or (weakShare and partyNamed) then return { mode = "share", words = rest } end

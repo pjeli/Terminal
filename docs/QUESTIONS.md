@@ -65,9 +65,10 @@ line's words** gets it:
   knows (`Q.PROBE`, "zzqx"). A cue word ("quests", "mounts", "who"), a word naming a thing the entry looks up (a
   profession, a quest, an NPC, an instance) or a filler word the entry accepts only among its own are all understood. A
   free slot ("how many ___ do i have", "quests for ___") is not: anything fits there.
-- An entry marked `last` (PerField: any "<list> by <field>" line) loses to every other that takes the line.
 - An entry whose `over` names the other wins outright: a decision made on purpose, by a review or the player, written
   where it is made and tested, instead of a place in the list (1.0.76 turned each "before X, because ..." note into one).
+- An entry marked `last` (PerField: any "<list> by <field>" line; HowTo: Terminal's own help) loses to every other that
+  takes the line, but those its `over` names.
 - Else more understood words wins; else the earlier entry in the list (as before). The probe runs only when two or
   more entries take the line, and the ranking of a line is kept while one search runs (`Q.Ranked`, `Q.Begin`/`Q.Finish`
   in UI:Search; outside a search it is asked again, what it reads may have changed).
@@ -115,7 +116,7 @@ Kept only where no search can list the same rows, each with its reason in `custo
 | QuestAccess | reasons, not rows a list holds: what stops you taking one quest |
 | QuestChains | your log's quests, each with its place in its chain: no list holds that (1.11.2; Enter walks to its whole chain) |
 | QuestTrack | its rows are the plan (to track / to untrack), with the "Track N" row that does it |
-| HowTo | Terminal's own help: explanations, no list holds them (1.7.7; `over` Chains: "how do i make my own command" isn't a craft. It takes a line only when every word fits a topic) |
+| HowTo | Terminal's own help: explanations, no list holds them (1.7.7; it takes a line only when every word fits a topic. `last` since the 1.14.0 survey: "how do i share a quest", "how do i see my mail" are the game's questions; `over` Chains, whose free slot takes anything: "how do i make my own command" isn't a craft) |
 | InstanceBosses | boss rows whose Enter walks to the drops chain |
 | AhUpgradesQ, QuestUpgrades, VendorUpgrades | what is an upgrade by how much; a giver's distance or dungeon |
 | RepQuests | ranked by the reputation the faction asked for gives (its Alt+` lists the same quests: is:foryou) |
@@ -418,3 +419,22 @@ What can't be moved without losing something the player sees stays an own answer
   says how to star one. `is:favorite` finds them in @loot, @item and @gear too (Providers/Collections.lua's
   is:favorite).
 - Tests: tests/smoke/dungeonjournal.lua.
+
+### The same question, said another way (after 1.14.0)
+
+- A survey asked each question about 330 ways; tests/smoke/questions_wordings.lua holds the wordings that worked beside
+  those that didn't, each with the question that must get it. A new wording goes there. What must stay a name's: every
+  quest, NPC, item and object name of QuestieDB asked as a line (73 were some question's before it, 70 after).
+- Cue words, not whole sentences: XpRate, HearthBind, LevelOf, QuestPeople, QuestsHere and RepQuests read the words that
+  make the question and a short list of little words around them; any other word leaves the line to the others.
+- HaveQ answers only for what is an item: something you carry (`Forms`: the plural and the singular, "runes of
+  teleportation" too), else a name QuestieDB has (`F.QuestieItemNamed`: "You don't carry X"), else nil. A word is matched
+  at the start of a name's word, a singular made of a plural as a whole word ("ore" isn't Core of Earth).
+- New search questions: VendorSells ("vendor sells refreshing": `@npc sells:refreshing faction:friendly sort:distance`)
+  and WayTo ("how to get into hyjal": `@map @flight @dungeon @raid hyjal`, only when the words name a zone, a dungeon, a
+  raid or a place Terminal knows; AttuneHow is `over` it).
+- "raid quests" are quests for raids, as "dungeon quests"; "my raid's quests", "raid quests to share" are GroupQuests'.
+- "Did you mean" (DidYouMean.lua): the examples here are its phrases too (not of an entry with `namesExamples`, nor one
+  its question doesn't take now), and a line it put right is offered only when it leads to an answer (`DYM.Leads`: a
+  question, or a search that finds something). Also under a search that stopped at "none near you", and under "where is".
+- QuestUpgrades spreads over frames as the vendor upgrades do, and its judging is kept `QR.UPGRADE_KEEP` seconds.

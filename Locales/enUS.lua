@@ -208,6 +208,7 @@ L["%s enabled: .reload to apply"] = true
 L["%s entrance"] = true
 L["%s experience"] = true
 L["%s experience an hour"] = true
+L["%s experience to level %d"] = true
 L["%s flight master"] = true
 L["%s from %s"] = true
 L["%s gear"] = true

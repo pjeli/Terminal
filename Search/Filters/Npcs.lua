@@ -218,6 +218,20 @@ function F.QuestieItemsWith(words, pause)
 	return out
 end
 
+--- Does Questie know an item by these words ({ { word, its singular, another } ... }): a name they are, start or end with ("iron
+--- bars": Iron Bar; "healing potions": Greater Healing Potion; "linen": Linen Cloth)? (Suggest.lua: "You don't carry ..."
+--- is said only of an item.)
+function F.QuestieItemNamed(forms)
+	local DB = QuestieDB()
+	if not DB or #forms == 0 then return false end
+	local text, typed, one, other = ItemNames(DB), {}, {}, {}
+	for i, f in ipairs(forms) do typed[i], one[i], other[i] = f[1], f[2] or f[1], f[3] or f[2] or f[1] end
+	for _, s in ipairs({ table.concat(typed, " "), table.concat(one, " "), table.concat(other, " ") }) do
+		if text:find("\n" .. s .. " ", 1, true) or text:find("\n" .. s .. "\t", 1, true) or text:find(" " .. s .. "\t", 1, true) then return true end
+	end
+	return false
+end
+
 --- The NPC ids selling what the value names, or nil while Questie isn't there (asked again then).
 local function Sellers(v)
 	local c = soldBy[v]

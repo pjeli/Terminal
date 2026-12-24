@@ -667,7 +667,7 @@ local EVERY = { all = true, every = true, missing = true, miss = true, unknown =
 local ASK = {}
 for w in ([[i im my me the a an all any every what which show list do dont know have havent got get yet learned learn
 	learnt can could now to still are that is there for of in still left more new need missing miss unknown unlearned lack
-	learnable available i'd ive is are profession professions range within reach skill current]]):gmatch("%S+") do ASK[w] = true end
+	learnable available i'd ive is are profession professions range within reach skill current how where many]]):gmatch("%S+") do ASK[w] = true end
 
 -- your profession a word names ("blacksmithing", "blacksmith", "smithing"...: its name holds the word, 4 letters or more)
 function ProfWord(w, profs)
@@ -711,6 +711,8 @@ function MR.Question(text)
 			if pn then q.profs[#q.profs + 1] = pn else q.words[#q.words + 1] = w end
 		end
 	end
+	-- (a recipe named, "how do i learn the recipe for thorium belt": where it's learned, the chains')
+	if #q.words > 0 and ns.Pipes and ns.Pipes.Canonical and ns.Pipes.Canonical(text) then return nil end
 	return q
 end
 

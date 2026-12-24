@@ -342,6 +342,19 @@ local RQ_PATS = { "^quests? for (.+) rep$", "^quests? for (.+) reputation$", "^q
 	"^(.+) reputation quests$", "^rep quests for (.+)$", "^reputation quests for (.+)$", "^how do i get rep with (.+)$",
 	"^how to get rep with (.+)$", "^how do i get reputation with (.+)$", "^how to get reputation with (.+)$",
 	"^how do i raise (.+) rep$", "^how do i raise (.+) reputation$", "^how to raise (.+) rep$", "^how to raise (.+) reputation$" }
+-- (else by its words: a reputation word, a way to get it, little words; what's left is the faction: "how do i raise my rep
+-- with timbermaw", "how to farm timbermaw rep", "what gives timbermaw rep")
+local RQ_REP = { rep = true, reputation = true }
+local RQ_FILL = {}
+for w in ("how do i can to what gives give my with for the way best fastest faster quickest farm get gain earn raise increase improve grind up more"):gmatch("%a+") do RQ_FILL[w] = true end
+local function RepOf(t)
+	if not (t:find("^how ") or t:find("^what gives? ") or t:find("^best way ") or t:find("^fastest way ") or t:find("^farm ")) then return nil end
+	local rep, rest = false, {}
+	for w in t:gmatch("%S+") do
+		if RQ_REP[w] then rep = true elseif not RQ_FILL[w] then rest[#rest + 1] = w end
+	end
+	return rep and #rest > 0 and table.concat(rest, " ") or nil
+end
 local STAND_PAT = { "^how do i get (%a+) with (.+)$", "^how to get (%a+) with (.+)$", "^how do i become (%a+) with (.+)$" }
 RQ.MAX = 50
 function RQ.Question(text)
@@ -357,6 +370,7 @@ function RQ.Question(text)
 			if st and words[st] then standing, what = words[st], f break end
 		end
 	end
+	what = what or RepOf(t)
 	if not what then return nil end
 	what = what:gsub("^the ", "")
 	local words = {}

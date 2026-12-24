@@ -3993,4 +3993,5 @@ L["The look is back to the defaults; your other settings stay as they are."] = "
 L["To bind it anyway, run .bind %s again."] = "若仍要绑定，请再次运行 .bind %s。"
 L["drop this alt: everything Terminal kept of it"] = "移除这个小号：Terminal 保存的关于它的一切"
 L["the look back to the defaults"] = "外观恢复默认"
+L["%s experience to level %d"] = "%s经验，到%d级"
 --@end-do-not-package@

@@ -58,6 +58,16 @@ do
 	check(Ask("what does ctrl r do")[1] ~= nil, "what does ctrl r do: the keys")
 	local ranked = Q.Ranked and Q.Ranked("how many linen do i have")
 	check(ranked and ranked[1] and ranked[1].a.id == "HaveQ", "how many linen do i have: still the item count's: " .. tostring(ranked and ranked[1] and ranked[1].a.id))
+	-- (1.14.x) the game's own questions first: it answers only what no other question does (the chains apart)
+	for line, id in pairs({ ["how do i share a quest"] = "GroupQuests", ["how do i see my mail"] = "Mail", ["how do i get my mail"] = "Mail",
+		["how do i learn new recipes"] = "MissingRecipes", ["how do i get bigger bags"] = "BiggerBags", ["how do i make my own command"] = "HowTo" }) do
+		local top = Q.Ranked(line)[1]
+		check(top and top.a.id == id, line .. ": " .. id .. "'s: " .. tostring(top and top.a.id))
+	end
+	check(HT.Question("how do i open my bags") == nil and HT.Question("how do i open the map") == nil and HT.Question("how do i send mail") == nil,
+		"the game's bags, map and mail: not Terminal's key, its map searches, its mailboxes")
+	check(Ask("how do i open settings")[1].key == "howto:settings" and Ask("how do i open terminal")[1].key == "howto:bind",
+		"open settings: the settings; open terminal: its key: " .. Ids(Ask("how do i open settings")))
 	-- Enter: the example in the prompt, searched; Shift+Left comes back
 	ns.db.easyMode = false; UI:EasyChanged()
 	UI:Open("how do i send to party"); FlushAll()

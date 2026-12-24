@@ -106,3 +106,57 @@ do
 	T.check(DYM.Distance("nearset", "nearest", 2) == 1 and DYM.Distance("kitten", "sitting", 3) == 3 and DYM.Distance("abc", "abc", 1) == 0,
 		"the distance, its rows used again, still right")
 end
+io.write("[didyoumean: the questions' examples, short slips, only a line that leads somewhere]\n")
+do
+	local save = { easy = ns.db.easyMode, missed = ns.db.missed, xp = ns.XpRate.Question }
+	ns.db.easyMode = true; UI:EasyChanged()
+	DYM.Forget()
+	local known = {}
+	for _, p in ipairs(DYM.Phrases()) do known[p] = true end
+	check(known["free keys"] and known["what did i sell"] and known["my corpse"] and known["xp per hour"], "the questions' examples are phrases")
+	check(not known["copy keybinds from plamen"] and not known["thorium belt > mats"], "not the ones naming a character, nor a chain's syntax")
+	-- (an example whose question doesn't take it here isn't offered)
+	ns.XpRate.Question = function() return nil end
+	DYM.Forget()
+	known = {}
+	for _, p in ipairs(DYM.Phrases()) do known[p] = true end
+	ns.XpRate.Question = save.xp
+	DYM.Forget()
+	check(not known["xp per hour"], "an example its question doesn't take now: not a phrase")
+	local function Offered(line)
+		UI:Open(""); UI:SetQuery(line); FlushAll()
+		local t = {}
+		for _, e in ipairs(UI.Results()) do if e.kind == "suggestion" then t[#t + 1] = tostring(e.name) end end
+		return table.concat(t, " | ")
+	end
+	for line, want in pairs({ ["free kyes"] = "free keys", ["xp per hor"] = "xp per hour", ["what did i sel"] = "what did i sell",
+		["where should i levl"] = "where should i level", ["lockboxs i can open"] = "lockboxes i can open" }) do
+		check(Offered(line):find(want, 1, true) == 1, line .. ": " .. want .. " offered: " .. Offered(line))
+	end
+	check(Offered("where is my corps"):find("corpse", 1, true), "where is my corps: under a \"where\" that finds nothing too: " .. Offered("where is my corps"))
+	check(DYM.Corrected("do i have a mount", { have = true, mounts = true }) == nil and DYM.Corrected("do i have a muont", { have = true, mount = true }) ~= nil,
+		"a word whose plural is known isn't a slip")
+	-- a line put right that finds nothing: not offered
+	for line, not_ in pairs({ ["how do i enchant my weapon"] = "merchant", ["how do i level faster"] = "master", ["how do i level fishing"] = "missing" }) do
+		check(not Offered(line):find(not_, 1, true), line .. ": not \"" .. not_ .. "\": " .. Offered(line))
+	end
+	check(DYM.Leads("durability") and not DYM.Leads("how do i merchant my weapon") and not DYM.Leads("qwzx"), "leads somewhere: a question; not a line of words nothing has")
+	check(DYM.ShortSlip("my bat", { "my bag" }) == nil and DYM.ShortSlip("free kyes", { "free keys" }) == "free keys", "a short word's slip: not in \"my bat\", nothing else said")
+	-- looking whether it leads somewhere leaves the terminal's own search as it was
+	UI:Open(""); UI:SetQuery("qwzx"); FlushAll()
+	local was = { UI.whyQ, UI.category, UI.answerNote, ns.Filters.loading, UI.sliceUntil }
+	DYM.Forget(); DYM.Leads("durability")
+	check(UI.whyQ == was[1] and UI.category == was[2] and UI.answerNote == was[3] and ns.Filters.loading == was[4] and UI.sliceUntil == was[5],
+		"the terminal's own search left as it was")
+	-- a keystroke more: only what changed is compared again
+	local n = 0
+	local old, mask, count = debug.gethook()
+	local function Cost(f) n = 0; debug.sethook(function() n = n + 1000 end, "", 1000); f(); debug.sethook(old, mask, count) return n end
+	DYM.Forget(); DYM.Rows("how do i enchant my weapon")
+	local again = Cost(function() DYM.Rows("how do i enchant my weapon") end)
+	check(again < 200000, "asked again: " .. again .. " instructions")
+	UI:Hide(); FlushAll()
+	ns.db.easyMode, ns.db.missed = save.easy, save.missed
+	UI:EasyChanged()
+	DYM.Forget()
+end

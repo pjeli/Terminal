@@ -16,8 +16,8 @@ ns.Questions = Q
 -- search is its answer and its Alt+` (a search question: `note(q, rows)` its footer, `empty(q)` its rows when nothing
 -- is found), or `answer` giving rows and the footer's note (true third: the note is a chain's path), or nil to pass the
 -- line on, with `toAdvanced` the same question as Advanced mode writes it (Alt+`, nil: the words as typed); `examples`,
--- the lines it must answer (tests/smoke/question_registry.lua); `over`, the entries it beats when both understand a
--- line as well (section 3); `custom`, why its answer is its own. One list for the answer and Alt+`.
+-- the lines it must answer (tests/smoke/question_registry.lua); `over`, the entries it beats when both take a
+-- line, and `last`, it loses to every other but those (section 3); `custom`, why its answer is its own. One list for the answer and Alt+`.
 --- A module of its own (ns[name]): its Question; Line (the Advanced line answering what it asked, nil: its own answer),
 --- Footer and None (its rows when nothing is found) for a search question (section 4.1); Answer and ToAdvanced for an own answer, or where Line gives
 --- none ("my mail": the mail with the auction house's news). `more`: the entry's other fields.
@@ -37,13 +37,10 @@ local function Words(list) return #list > 0 and (table.concat(list, " ") .. " ")
 -- (the list's order is only the last tie-break now: Q.Ranked; the notes say where a line was settled by it before)
 Scan.ANSWERS = {
 	-- "what should i do", "what now", "suggestions": what's worth doing now (Search/Questions/Suggest.lua)
-	Asks("Suggest", { examples = { "what should i do", "what now", "suggestions" },
+	-- (ownDates: "what should i do today" isn't its rows since today)
+	Asks("Suggest", { ownDates = true, examples = { "what should i do", "what now", "suggestions" },
 		custom = "rows made from the game's state: no list holds them" }),
-	-- "how do i send to party", "what does shift enter do": Terminal's own help as rows (Search/Questions/HowTo.lua, 1.7.7).
-	-- It takes a line only when every word it says fits one of its topics ("how many linen do i have", "how do i get the
-	-- scarlet key", "how do i share quests" stay the others'); over the chains: "how do i make my own command" isn't a craft
-	Asks("HowTo", { over = { "Chains" }, examples = { "how do i send to party", "what does shift enter do", "how do i make my own command" },
-		custom = "Terminal's own help: explanations, no list holds them" }),
+
 	-- "untrack quests", "track completed quests", "track rfc quests only", "untrack red quests": QuestTrack.lua
 	Asks("QuestTrack", { over = { "GroupQuests" }, examples = { "untrack quests", "track completed quests", "untrack red quests" },
 		custom = "its rows are the plan (to track, to untrack) with the row that does it" }),
@@ -79,6 +76,10 @@ Scan.ANSWERS = {
 	Asks("AlmostDone", { examples = { "achievements almost done", "quests almost done" } }),
 	-- "where is my hearth": where your hearthstone takes you, and its cooldown (Suggest.lua)
 	Asks("HearthBind", { examples = { "where is my hearth", "where am i bound" }, custom = "a game value, not a list" }),
+	-- "vendor sells refreshing": the vendors selling something by that name, nearest first (Suggest.lua)
+	Asks("VendorSells", { examples = { "vendor sells linen" } }),
+	-- "how do i get to orgrimmar", "how to get into hyjal": the place's map, flight points and entrance (Suggest.lua)
+	Asks("WayTo", { examples = { "how do i get to duskwood" }, note = function() return nil end }),
 	-- "what biome am i in", "what biome is duskwood", "goldshire biome": the area types of where you are or of a zone or
 	-- subzone by name, from the game's own lists (Search/Questions/Biome.lua, 1.9.3)
 	Asks("Biome", { examples = { "what biome am i in", "what biome is duskwood", "goldshire biome", "my biome" },
@@ -93,17 +94,18 @@ Scan.ANSWERS = {
 	-- counts (Providers/Statistics.lua, 1.13.3)
 	Asks("Statistics", { examples = { "how many times have i died", "how much gold have i looted", "my statistics", "deaths statistics", "todays stats", "stats this session", "what have i done today" } }),
 	-- "copy keybinds from <name>", "undo keybind copy": what differs from another character's (Keybinds.lua, 1.13.9)
-	Asks("KeybindCopy", { over = { "Keybinds" }, examples = { "copy keybinds from plamen", "compare keybinds with plamen", "undo keybind copy" },
+	-- (namesExamples: they name a character, never suggested by "Did you mean")
+	Asks("KeybindCopy", { over = { "Keybinds" }, namesExamples = true, examples = { "copy keybinds from plamen", "compare keybinds with plamen", "undo keybind copy" },
 		custom = "two characters' keybinds compared: rows that change your bindings, no list holds them" }),
 	-- "broken macros", "macros that don't work": @macro is:broken (Providers/Macros.lua, 1.13.8)
 	Asks("Macros", { examples = { "broken macros", "macros that dont work", "which macros are broken" } }),
 	-- "free keys", "what's on f", "spells on my bars without a key": the keybinding helper (Providers/Keybinds.lua, 1.13.4)
-	-- (over the how-to help: "what does ctrl 2 do" names a game key; Terminal's own, "what does shift enter do", isn't one)
-	Asks("Keybinds", { over = { "HowTo" }, examples = { "free keys", "free ctrl keys", "whats on f", "what does ctrl 2 do", "spells on my bars without a key", "spells with no keybind" } }),
+	-- ("what does ctrl 2 do" names a game key; Terminal's own, "what does shift enter do", is the how-to help's)
+	Asks("Keybinds", { examples = { "free keys", "free ctrl keys", "whats on f", "what does ctrl 2 do", "spells on my bars without a key", "spells with no keybind" } }),
 	-- "lockboxes i can open", "lockpicking skill ups", "my lockboxes": @lockbox (Providers/Lockboxes.lua, 1.10.1)
 	Asks("Lockboxes", { examples = { "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking" } }),
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)
-	Asks("XpRate", { examples = { "xp per hour", "how long to level" }, custom = "this session's experience" }),
+	Asks("XpRate", { over = { "Zones" }, examples = { "xp per hour", "how long to level", "how much xp do i need" }, custom = "this session's experience" }),
 	-- "quests for stormwind rep", "how do i get exalted with timbermaw": Rewards.lua's ns.RepQuests
 	Asks("RepQuests", { custom = "ranked by the reputation the faction asked for gives",
 		examples = { "quests for stormwind rep", "stormwind rep quests" } }),
@@ -151,7 +153,7 @@ Scan.ANSWERS = {
 	Asks("LootLog", { over = { "Chains" }, examples = { "what dropped", "what did i loot", "what drops did we get" } }),
 	-- "how do i get into mc", "how do i get attuned to onyxia": its steps (Attunements.lua; was before the chains, whose
 	-- "how do i get" is where to get an item)
-	{ id = "AttuneHow", over = { "Chains" }, custom = "a chain already: the same pipeline either way",
+	{ id = "AttuneHow", over = { "Chains", "WayTo" }, custom = "a chain already: the same pipeline either way",
 		examples = { "how do i get into mc", "molten core attunement steps" },
 		ask = function(text) local A = ns.Attune and ns.Attune.Q return A and A.How(text) end,
 		answer = function(q) return ns.Attune.Q.Answer(q) end,
@@ -198,7 +200,8 @@ Scan.ANSWERS = {
 		empty = function() return {} end },
 	-- "blacksmithing recipes i'm missing", "recipes i can learn now": MissingRecipes.lua (was before the group's: "who is
 	-- missing recipes" is about recipes)
-	Asks("MissingRecipes", { over = { "Group", "WhatsTraining", "ClassSpells" }, examples = { "recipes i can learn now", "recipes i dont know" },
+	-- (over the chains: "how do i learn new recipes" names no recipe; one it names is the chains', MR.Question)
+	Asks("MissingRecipes", { over = { "Chains", "Group", "WhatsTraining", "ClassSpells" }, examples = { "recipes i can learn now", "recipes i dont know" },
 		answer = function() return nil end }), -- (a search question: MR.Answer is its footer's)
 	-- "what can i train in tailoring", "tailoring training", "profession training": the recipes a trainer teaches you
 	-- don't know (Search/Questions/ProfTraining.lua; was before What's Training's, whose "what can i train" is your
@@ -270,7 +273,7 @@ Scan.ANSWERS = {
 	-- "durability", "repair cost", "what needs repair", "broken gear": Durability.lua
 	Asks("Durability", { examples = { "durability", "repair cost" } }),
 	-- "my auctions", "what am i selling", "auctions sold": Auctions.lua (never with a mail word: "auction mail" is the mail's)
-	Asks("Auctions", { examples = { "my auctions", "auctions sold" } }),
+	Asks("Auctions", { over = { "HaveQ" }, examples = { "my auctions", "auctions sold", "how many auctions do i have" } }),
 	-- "my mail", "mail running out", "cod mail": Mail.lua
 	Asks("Mail", { over = { "HaveQ" }, examples = { "my mail", "cod mail", "do i have mail" },
 		custom = "your mail with the auction house's news and every mailbox" }),
@@ -322,6 +325,12 @@ Scan.ANSWERS = {
 	-- "holidays", "what's on this week", "today", "next darkmoon faire", "my invites": Calendar.lua (its own today, this
 	-- week: 0.66.8 review; was last: its words name what's on the calendar, or it's a search)
 	Asks("Calendar", { ownDates = true, examples = { "holidays", "whats on this week" } }),
+	-- "how do i send to party", "what does shift enter do": Terminal's own help as rows (Search/Questions/HowTo.lua, 1.7.7).
+	-- It takes a line only when every word it says fits one of its topics, and only when no other question answers ("how do
+	-- i share a quest", "how do i see my mail", "how do i learn new recipes" are the game's); over the chains, whose free
+	-- slot takes anything: "how do i make my own command" isn't a craft
+	Asks("HowTo", { last = true, over = { "Chains" }, examples = { "how do i send to party", "what does shift enter do", "how do i make my own command" },
+		custom = "Terminal's own help: explanations, no list holds them" }),
 	-- "quests per zone", "items by quality": searched as "@questie | group by zone" (Suggest.lua; UI/Results.lua's
 	-- TakeAggregate). Last: a line another question takes as well is that one's ("lockouts by raid": @lockout's)
 	Asks("PerField", { perField = true, last = true, steps = true, examples = { "quests per zone", "items by quality" },
@@ -329,9 +338,9 @@ Scan.ANSWERS = {
 }
 
 ----------------------------------------------------------------------
--- Which question gets a line (docs/QUESTIONS.md, section 3): every entry is asked; of those that take it, one marked
--- `last` loses to any other; one whose `over` names the other wins (a decision made on purpose, tested); else the one
--- that understands more of the line's words; else the earlier in the list.
+-- Which question gets a line (docs/QUESTIONS.md, section 3): every entry is asked; of those that take it, one
+-- whose `over` names the other wins (a decision made on purpose, tested); one marked `last` loses to any other; else the
+-- one that understands more of the line's words; else the earlier in the list.
 ----------------------------------------------------------------------
 
 Q.PROBE = "zzqx" -- (a word nothing knows: an entry that no longer takes the line with it in a word's place understood it)
@@ -376,9 +385,9 @@ function Q.Ranked(text)
 	if #out > 1 then
 		for _, c in ipairs(out) do c.n = Q.Understood(c.a, text) end
 		local function Before(x, y)
-			if (x.a.last and true or false) ~= (y.a.last and true or false) then return not x.a.last end
 			if Beats(x.a, y.a) then return true end
 			if Beats(y.a, x.a) then return false end
+			if (x.a.last and true or false) ~= (y.a.last and true or false) then return not x.a.last end
 			if x.n ~= y.n then return x.n > y.n end
 			return x.i < y.i
 		end
