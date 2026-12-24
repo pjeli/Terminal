@@ -213,6 +213,8 @@ function P.Canonical(text, words)
 	local first, last = text:match("^%s*(%S+)"), text:match("(%S+)%s*$")
 	if not first or not (P.FIRST[first:lower()] or P.LAST[last:lower()]) then return nil end
 	local lt = ns.Lower(text):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+	-- (a quest's or an NPC's whole name that ends as a phrase does, "Gathering Materials": the name, searched)
+	if P.LAST[last:lower()] and ns.Integrations and ns.Integrations.IsName and ns.Integrations.IsName(lt) then return nil end
 	for _, ph in ipairs(P.PHRASES) do
 		local what = P.Available(ph[2]) and lt:match(ph[1])
 		if what and what:find("%S") then

@@ -138,9 +138,10 @@ function Scan.AddFilter(q, f, how, sig, word, spec)
 	-- (what it is in Advanced syntax, for printing the query: Scan.Print; none for one the lists or the action say)
 	if spec then q.specOf = q.specOf or {}; q.specOf[f] = spec end
 	if how == "soft" then
-		q.softs, q.softWords = q.softs or {}, q.softWords or {}
+		q.softs, q.softWords, q.softTests = q.softs or {}, q.softWords or {}, q.softTests or {}
 		q.softs[#q.softs + 1] = f
 		q.softWords[#q.softWords + 1] = word
+		q.softTests[#q.softWords] = f -- (the word's own test: a softs taken out, DropFilters, moves the others up)
 	else
 		q.hard = q.hard or {}
 		q.hard[#q.hard + 1] = f
@@ -157,29 +158,26 @@ function Scan.AddFilter(q, f, how, sig, word, spec)
 	end
 end
 
---- Is this filter's answer one that changes by itself (is:ready, near:)?
--- (where you are, what's tracked: they change too)
-Scan.VOLATILE = { "is:ready", "is:offcooldown", "near:", "is:here", "is:nearby", "is:tracked", "is:untracked", "is:watched" }
+--- Is this filter's answer one that changes by itself (is:ready, near:, where you are, what's tracked)? Marked where the
+--- filter is made (F.Volatile), so its other names are too: within:, dist:.
 function Scan.Volatile(t)
-	t = t:lower()
-	for _, v in ipairs(Scan.VOLATILE) do
-		local at = t:find(v, 1, true)
-		if at and (at == 1 or t:sub(at - 1, at - 1):find("[%s|!%-]")) then return true end
-	end
-	-- (a piece that takes the first one's key: "is:passive|ready", "is:done&here")
-	for key, rest in t:gmatch("([%a]+):([^%s]*[|&][^%s]*)") do
-		for piece in rest:gmatch("[^|&]+") do
-			local p = key .. ":" .. piece:gsub("^[-!]", "")
-			for _, v in ipairs(Scan.VOLATILE) do
-				if p == v or (v:sub(-1) == ":" and p:sub(1, #v) == v) then return true end
-			end
+	local Fs = ns.Filters
+	if not Fs then return false end
+	for word in t:lower():gmatch("%S+") do
+		local first -- (a piece with no key takes the first one's: "is:passive|ready", "is:done&here")
+		for piece in word:gmatch("[^|&]+") do
+			piece = piece:gsub("^[-!]", "")
+			local key, value = piece:match("^(%a+):(.*)$")
+			if key then first = first or key else key, value = first, piece end
+			if key and Fs.Volatile(key, value) then return true end
 		end
 	end
 	return false
 end
 
 --- Those filters (a set of tests) taken out again: a category's own test, the everyday words a trainer's word stands for.
---- The words said stay (softWords: the overview and the trainer words still read them); `sig`, when given, leaves fsig.
+--- The words said stay (softWords, each with its test in softTests: the overview and the trainer words still read them);
+--- `sig`, when given, leaves fsig.
 function Scan.DropFilters(q, drop, sig)
 	local function Keep(list)
 		if not list then return nil end
@@ -673,9 +671,10 @@ function Scan.RankWords(self, q, act)
 	local rare, elite = false, false
 	for i = #(q.softWords or {}), 1, -1 do
 		if q.softWords[i] == "rare" then
-			local f = q.softs and q.softs[i]
+			local f = q.softTests and q.softTests[i]
 			if f then Scan.DropFilters(q, { [f] = true }, "~rare") end
 			table.remove(q.softWords, i)
+			if q.softTests then table.remove(q.softTests, i) end
 			rare = true
 		end
 	end
@@ -776,9 +775,10 @@ function Scan.KindWord(q)
 	for idx, w in ipairs(q.softWords or {}) do
 		local k = E.KindWord(w)
 		if k and k.ids and k.mine and Mine(q.text, w) then
-			local f = q.softs and q.softs[idx]
+			local f = q.softTests and q.softTests[idx]
 			if f then Scan.DropFilters(q, { [f] = true }, "~" .. w) end
 			table.remove(q.softWords, idx)
+			if q.softTests then table.remove(q.softTests, idx) end
 			Take(k, w, #tokens == 0)
 			return
 		end

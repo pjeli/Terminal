@@ -1577,6 +1577,7 @@ L["Not tried again since the game blocked them: %s (.debug reset tries them agai
 L["Not what you'd pick? .weights sets how upgrades are judged"] = true
 L["Nothing a trainer can teach you right now"] = true
 L["Nothing called \"%s\" in your bags, recipes, AtlasLoot or alts"] = true
+L["Nothing called \"%s\" in your bags, recipes, alts, AtlasLoot or Questie"] = true
 L["Nothing counted since you logged in"] = true
 L["Nothing has that. Check the spelling, or try other words."] = true
 L["Nothing in the history yet: what you run from the prompt is kept here"] = true
@@ -3715,6 +3716,7 @@ L["snake"] = true
 L["sold"] = true
 L["sold %s"] = true
 L["sold by"] = true
+L["some item data never came: rows may be missing"] = true
 L["someone"] = true
 L["someone unknown"] = true
 L["sort"] = true

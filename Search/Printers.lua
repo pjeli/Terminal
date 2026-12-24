@@ -51,7 +51,11 @@ function ns.QueryToAdvanced(text, category, shown, noGroup)
 	local typed = (tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 	local how = UIs and UIs.secondLook ~= nil and UIs.secondLook == typed and { noAlt = true } or nil
 	text = ns.Easy and ns.Easy.English and ns.Easy.English(text) or text
-	local asked = ns.QuestionToAdvanced(text)
+	-- ("where to get x" with nothing called x: searched as "x", so written so too; SearchText's chainLine)
+	local instead = UIs and UIs.chainLine
+	if instead and instead.typed ~= typed and instead.typed ~= text then instead = nil end
+	if instead then text = instead.line end
+	local asked = not instead and ns.QuestionToAdvanced(text)
 	if asked then
 		-- (a question: what Simple mode's bar picked after it, as its search takes them: Scan.AnswerView)
 		local bar = ns.Easy and ns.Easy.On() and ns.Bar and ns.Bar.Active()
@@ -126,16 +130,15 @@ function ns.QueryToAdvanced(text, category, shown, noGroup)
 	if nearest and q.actWord then distWord = act.far and "sort:-distance" or "sort:distance" else distWord = q.sortFar and "sort:-distance" or "sort:distance" end
 	-- the words shown found nothing passing every everyday word, so the closest were listed (UI.softRelaxed, this very
 	-- line): those words written as words, not as filters nothing passes ("linen cloth": not type:cloth)
-	local relaxed = {}
+	local relaxed, softWord = {}, {}
+	for i, f in ipairs(q.softTests or {}) do softWord[f] = q.softWords[i] end -- (each everyday word's own test)
 	local UIr = ns.UI
 	local function Trim(t) return (t:gsub("^%s+", ""):gsub("%s+$", "")) end
 	if UIr and UIr.softRelaxed and UIr.edit and ns.Lower(Trim(UIr.edit:GetText() or "")) == ns.Lower(Trim(text)) then
-		for i, f in ipairs(q.softs or {}) do relaxed[f] = q.softWords and q.softWords[i] or true end
+		for _, f in ipairs(q.softs or {}) do relaxed[f] = softWord[f] or true end
 	end
 	-- (an everyday word for a kind of item, "sword": that kind, or the word in a name; written so, sword|type:sword, as
 	-- type:sword alone left out what's named so without the item data saying it)
-	local softWord = {}
-	for i, f in ipairs(q.softs or {}) do softWord[f] = q.softWords and q.softWords[i] end
 	local specs, plainWords = {}, {}
 	for _, f in ipairs(q.filters or {}) do
 		local spec = q.specOf and q.specOf[f]

@@ -173,7 +173,11 @@ do
 		-- (bonus: reading items' tooltips in the background, Bonus.lua: how many are left)
 		local bonusNote = self.mode == "search" and ns.Bonus and ns.Bonus.Note and UI.edit and ns.Bonus.wantedText == UI.edit:GetText()
 			and ns.Bonus.Note()
-		if bonusNote then text = Append(text, HINT .. bonusNote .. "|r") end
+		if bonusNote then text = Append(text, HINT .. bonusNote .. "|r")
+		-- (a filter met items the game hasn't sent yet: left out, so said; a summed-up list says it on its row)
+		elseif self.dataNote and self.mode == "search" and not (UI.results[1] and UI.results[1].kind == "aggregate") then
+			text = Append(text, HINT .. self.dataNote .. "|r")
+		end
 		-- (a search run again in the background found more: UI.held, shown on F5)
 		if self.held and self.mode == "search" then text = Append(text, HINT .. L["new results: F5 shows them"] .. "|r") end
 		-- (a category listing another number than its row counted: UI:NoteCountChange)

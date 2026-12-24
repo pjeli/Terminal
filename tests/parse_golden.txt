@@ -7478,15 +7478,19 @@ advanced: "linen cloth > sources "
 explain: "Everything matching linen cloth, then: sources "
 
 == where do i find red bandanas
-question: Chains  asked=where do i find red bandanas
+question: -
+tokens: red bandanas
+sort: -
+kinds: -
+action: -
 place: -
 send: -
 steps: -
 group: -
 pick sort: -
 category: -
-advanced: "red bandanas > sources "
-explain: "Everything matching red bandanas, then: sources "
+advanced: "red bandanas "
+explain: "Everything matching red bandanas"
 
 == where can i get linen
 question: Chains  asked=where can i get linen
@@ -7930,15 +7934,19 @@ advanced: "@questlog stormwind reputation "
 explain: "Quests in your log matching stormwind reputation"
 
 == how do i get exalted with timbermaw
-question: Chains  asked=how do i get exalted with timbermaw
+question: -
+tokens: exalted timbermaw
+sort: -
+kinds: -
+action: -
 place: -
 send: -
 steps: -
 group: -
 pick sort: -
 category: -
-advanced: "exalted with timbermaw > sources "
-explain: "Everything matching exalted with timbermaw, then: sources "
+advanced: "exalted timbermaw "
+explain: "Everything matching exalted timbermaw"
 
 == tailoring quests
 question: QuestNeeds  asked=tailoring quests

@@ -25,7 +25,14 @@ function UI:RunSearch(text)
 	-- ("| sum value": what's found so far, summed up, nothing to sort; the whole list once the search is done)
 	local agg = self.AggregateOver and self:AggregateOver(res) -- (the categories: nothing to group)
 	local copy
-	if ns.Aggregate and ns.Aggregate.Summing(agg) then copy = ns.Aggregate.Apply(agg, res, agg.base)
+	if ns.Aggregate and ns.Aggregate.Summing(agg) then
+		-- (of the first few hundred: this look is all in one frame, and the whole of it summed up comes a few frames on)
+		local some = res
+		if #res > ns.Aggregate.FIRST_ROWS then
+			some = {}
+			for i = 1, ns.Aggregate.FIRST_ROWS do some[i] = res[i] end
+		end
+		copy = ns.Aggregate.Apply(agg, some, agg.base)
 	else
 		-- (a new list: the search goes on filling res. The best of what a few ms can look at: the rest is in the final
 		-- list a few frames on)

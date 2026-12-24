@@ -164,6 +164,14 @@ local function Bare(ln)
 	return ln:match("^the (.+)$") or ln:match("^an? (.+)$")
 end
 
+-- (run in the spread-out search's coroutine: a look over thousands of rows or names pauses for the next frame once this
+-- one's share is used up, UI:RunSearch; nil outside it)
+local function Pause()
+	local UI = ns.UI
+	if not (UI and UI.sliceUntil and coroutine.running() and debugprofilestop) then return nil end
+	return function() if UI.sliceUntil and debugprofilestop() > UI.sliceUntil then coroutine.yield(UI.Results()) end end
+end
+
 -- The rows of those lists whose names have the words and that pass the filters: the exact names (else those exact
 -- but for a leading article), those with every word in the name as typed ({ row, score, lowercase name }), and the
 -- closest of the rest; with no words, every row that passes. `from`: the last look's rows, standing for every list
@@ -173,13 +181,12 @@ local function SeedScan(kinds, filters, tokens, whole, from)
 	local subs, near, nearS = {}, nil, nil -- (every word in the name as typed; the closest of the rest)
 	local wantAll = #tokens == 0
 	local cands = {}
-	-- (run in the spread-out search's coroutine: AtlasLoot's thousands of rows go over several frames, UI:RunSearch)
-	local UI, n = ns.UI, 0
-	local slicing = UI and UI.sliceUntil and coroutine.running() and debugprofilestop
+
+	local pause, n = Pause(), 0
 	for k = 1, from and 1 or #kinds do
 		for _, e in ipairs(from or Entries(kinds[k])) do
 			n = n + 1
-			if slicing and n % 64 == 0 and UI.sliceUntil and debugprofilestop() > UI.sliceUntil then coroutine.yield(UI.Results()) end
+			if pause and n % 64 == 0 then pause() end
 			local s, ln, typed = 0, nil, false
 			if not wantAll then s, ln, typed = NameScore(e, tokens) end
 			-- (help lines left out: asked only of a match, compact rows answer these through their metatable)
@@ -248,13 +255,24 @@ local function ReagentIds(whole)
 	return reagents.byName[whole]
 end
 
+local function SeedItem(id, name)
+	return Pressed({ key = id, kind = "reagent", kindLabel = REAGENT_LABEL, name = name, itemID = id, link = "item:" .. id,
+		icon = Icon(id) }, ShowItem)
+end
 local function SeedByReagentName(whole)
 	local out = {}
 	local ids = ReagentIds(whole) or {}
-	if #ids == 0 and ns.Filters and ns.Filters.QuestieItemIds then ids = ns.Filters.QuestieItemIds(whole) end
-	for _, id in ipairs(ids) do
-		out[#out + 1] = Pressed({ key = id, kind = "reagent", kindLabel = REAGENT_LABEL, name = ItemName(id) or whole,
-			itemID = id, link = "item:" .. id, icon = Icon(id) }, ShowItem)
+	if #ids == 0 and ns.Filters and ns.Filters.QuestieItemIds then ids = ns.Filters.QuestieItemIds(whole, Pause()) end
+	for _, id in ipairs(ids) do out[#out + 1] = SeedItem(id, ItemName(id) or whole) end
+	return out
+end
+-- Questie's items with every word in their names, as SeedScan gives a list's: { row, score, lowercase name }. ("where to
+-- get black lotu": Black Lotus, which none of your lists has; it ended at "Nothing called ...")
+local function SeedByQuestie(tokens)
+	local F = ns.Filters
+	local out = {}
+	for _, it in ipairs(F and F.QuestieItemsWith and F.QuestieItemsWith(tokens, Pause()) or {}) do
+		out[#out + 1] = { SeedItem(it.id, it.name), NameScore({ _lname = it.lname }, tokens) or 0, it.lname }
 	end
 	return out
 end
@@ -306,6 +324,7 @@ function P.Seed(text, seedKinds, alsoKinds, applies)
 		if #out > 0 then return Once(out) end
 	end
 	if #tokens == 0 then return Once(all) end -- (only filters typed: every row that passes)
+	if #subs == 0 and #filters == 0 and not seedKinds then subs = SeedByQuestie(tokens) end
 	if #subs == 0 then return {}, near end
 	-- (the names the chain's link can go on from, when some can: "where to learn dagger" is the Daggers weapon skill,
 	-- not a pick among every dagger AtlasLoot knows)
@@ -474,7 +493,10 @@ local function NoSeedRows(chain, stages, rows, trail)
 		return out, trail[1] .. " > ?"
 	end
 	local def = FirstDef(stages)
-	local out = { Line(((def and def.seedNone) or L["Nothing called \"%s\" in your bags, recipes, AtlasLoot or alts"]):format(trail[1])) }
+	local questie = ns.QuestieData and ns.QuestieData.DB()
+	local none = (def and def.seedNone) or (questie and L["Nothing called \"%s\" in your bags, recipes, alts, AtlasLoot or Questie"])
+		or L["Nothing called \"%s\" in your bags, recipes, AtlasLoot or alts"]
+	local out = { Line(none:format(trail[1])) }
 	if rows.near then
 		local d = Pick(rows.near, 1, oneRel, rest)
 		d.name = L["Did you mean %s?"]:format(d.name)
@@ -562,8 +584,22 @@ local function NothingThere(trail, stages, rel, from)
 	return { Line(L["Nothing there: %s"]:format(SimpleOn() and P.SimpleLabel(said) or said)) }, said
 end
 
---- Runs a chain: rows, and the footer's trail ("thorium belt > mats > thorium bar > sources").
-function P.Search(chain)
+-- what's searched for plain words whose chain found no start: the name in them ("timbermaw rep" of "how do i get
+-- timbermaw rep"), as typed; the whole line when it begins with the name ("gathering materials" may be a name itself)
+local function NameIn(text, name)
+	local lt = ns.Lower(text)
+	local at = lt:find(name, 1, true)
+	local before = at and lt:sub(1, at - 1):gsub("^%s+", "")
+	if not at or before == "" or before == "the " or before == "a " or before == "an " then return text end
+	local typed = text:sub(at, at + #name - 1)
+	return ns.Lower(typed) == name and typed or name
+end
+
+--- Runs a chain: rows, and the footer's trail ("thorium belt > mats > thorium bar > sources"). `plain`: the plain words
+--- the chain was read from ("where to get x"), which may mean something else ("Gathering Materials" is a quest): with
+--- nothing called that to start from, nil, and P.missed for the search that runs instead (Scan.ChainMissed): what it
+--- would have said (rows), the name's words, a name close to it among them or not (near), the line to search.
+function P.Search(chain, plain)
 	local stages = P.Split(chain)
 	if not stages then return {}, nil end
 	P.loading = false
@@ -573,7 +609,12 @@ function P.Search(chain)
 	if wait then return wait, said end
 	local key = ns.Lower(trail[1])
 	local rows = SeedRows(key, stages)
-	if #rows == 0 then return NoSeedRows(chain, stages, rows, trail) end
+	if #rows == 0 then
+		local out, how = NoSeedRows(chain, stages, rows, trail)
+		if not plain or rows.choices then return out, how end
+		P.missed = P.missed or { rows = out, words = key, near = rows.near ~= nil, line = NameIn(plain, key) }
+		return nil
+	end
 	local from, lastRel, lastFrom, made
 	-- (walking on from the last part's rows: the chain up to its link word, then the row's name)
 	local base = chain:sub(1, (chain:find(">[^>]*$"))) .. " " .. (stages[#stages].word or "")

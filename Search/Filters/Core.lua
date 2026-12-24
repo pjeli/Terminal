@@ -181,6 +181,18 @@ KEYS.is = function(v)
 	return IS[v]
 end
 
+-- The tests whose answer changes by itself (a cooldown, where you stand, what's tracked), marked where they're made: a
+-- KEYS entry (true, or a set of its values: bonus:here) or an IS one. By the function, so an alias shares the mark.
+P.VOLATILE = {}
+--- Is this filter's (lowercase) one whose answer changes by itself?
+function F.Volatile(key, value)
+	local make = KEYS[key]
+	local how = make and P.VOLATILE[make]
+	if type(how) == "table" then return how[value] == true end
+	if how then return true end
+	return key == "is" and IS[value] ~= nil and P.VOLATILE[IS[value]] == true
+end
+
 --- Is this a filter key (lvl, stat, is...)? For the prompt's colours.
 function F.IsKey(key) return KEYS[Lower(key or "")] ~= nil end
 
@@ -235,6 +247,19 @@ local NEG = "^[-!][%a\128-\255]"
 --- ("q:rare|epic" = q:rare or q:epic); else it's a plain word, which matches rows with it in their name or text, or,
 --- with `plain`, what plain(word) gives (Simple mode's everyday words: "-junk" = not grey). A plain word alone
 --- (no -, | or &) stays a search word: nil. A bad keyed piece makes the whole word a search word.
+-- not that; a row that can't be judged yet (its test set F.loading: the game hasn't sent the item) isn't known to be
+-- either, and is left out as it is of the filter itself ("-q:rare" listed the rare ones not loaded; the search runs
+-- again once they're in, and the footer says some are missing: UI.DataSays)
+local function Not(f)
+	return function(e)
+		local was = F.loading
+		F.loading = nil
+		local yes, unsure = f(e), F.loading
+		F.loading = was or unsure
+		return not yes and not unsure
+	end
+end
+
 local function Piece(atom, key, plain)
 	local neg = false
 	if atom:find(NEG) then neg, atom = true, atom:sub(2) end
@@ -249,11 +274,7 @@ local function Piece(atom, key, plain)
 			f = plain and plain(lw) or function(e) return RowHas(e, lw) end
 		end
 	end
-	if neg then
-		local g = f
-		return function(e) return not g(e) end
-	end
-	return f
+	return neg and Not(f) or f
 end
 
 local function All(list)
@@ -301,11 +322,7 @@ function F.Parse(word, plain)
 		if not f and neg and not word:find(":", 1, true) then f = Piece(word, nil, plain) end
 	end
 	if not f then return nil end
-	if neg then
-		local g = f
-		return function(e) return not g(e) end
-	end
-	return f
+	return neg and Not(f) or f
 end
 
 --- Every filter passes this row. A filter that errors leaves the row out, and says so once per search

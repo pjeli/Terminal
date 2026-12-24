@@ -3967,4 +3967,6 @@ L["Self-test: everything Terminal needs from the game is there (%d checks)."] = 
 L["Terminal self-test"] = "Terminal 自检"
 L["The self-test doesn't run in combat; try .selftest again after."] = "战斗中无法自检；战斗结束后再输入 .selftest。"
 L["The self-test is still running."] = "自检仍在进行。"
+L["some item data never came: rows may be missing"] = "部分物品数据一直未载入：可能缺少一些结果"
+L["Nothing called \"%s\" in your bags, recipes, alts, AtlasLoot or Questie"] = "你的背包、配方、小号、AtlasLoot或Questie中没有名为\"%s\"的东西"
 --@end-do-not-package@

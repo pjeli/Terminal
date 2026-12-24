@@ -561,13 +561,24 @@ local QUALITY = { poor = 0, grey = 0, gray = 0, junk = 0, common = 1, white = 1,
 F.QUALITIES = { "poor", "common", "uncommon", "rare", "epic", "legendary" }
 F.QUALITY = QUALITY -- (the q: filter's words: Share.Describe says them)
 
+-- (an item the client hasn't loaded: ns.ItemQuality first, the client knows many items' colour before it has the item
+-- and Terminal keeps those it saw; its info only asked for, F.ITEM_ASK a search, when neither says)
 local function QualityOf(e)
 	local q = e.quality
 	if type(q) == "number" then return q end
 	local id = ItemOf(e)
-	local info = id and ItemInfo(id)
+	if not id then return nil end
+	local info = infos.new[id]
+	if info then return info.quality end
+	local cached = C_Item and C_Item.IsItemDataCachedByID
+	if cached and not infos.old[id] and ns.Safe(cached, id) == false then
+		q = ns.ItemQuality(id)
+		if q then return q end
+	end
+	info = ItemInfo(id)
 	return info and info.quality
 end
+F.QualityOf = QualityOf -- (Aggregate.lua's quality)
 
 -- equipment slot ids an INVTYPE goes in (is:equippable)
 local SLOTS = {
@@ -687,7 +698,8 @@ KEYS.value = function(v)
 end
 KEYS.worth = KEYS.value
 
-KEYS.q = function(v)
+--- A q: value as a test on an item's quality (rare, rare+, 3, the game's own word), or nil. ("| q:rare+" too)
+function F.QualityTest(v)
 	local atLeast = v:sub(-1) == "+"
 	local word = atLeast and v:sub(1, -2) or v
 	local want = QUALITY[word] or tonumber(word)
@@ -698,11 +710,15 @@ KEYS.q = function(v)
 		end
 	end
 	if not want then return nil end
-	return function(e)
-		local q = QualityOf(e)
+	return function(q)
 		if type(q) ~= "number" then return false end
 		return atLeast and q >= want or q == want
 	end
+end
+
+KEYS.q = function(v)
+	local test = F.QualityTest(v)
+	return test and function(e) return test(QualityOf(e)) end
 end
 KEYS.quality = KEYS.q
 
@@ -795,9 +811,14 @@ KEYS.type = function(v)
 	if v == "" then return nil end
 	-- (type and subtype lowercased once per name: LowerWord)
 	local set, cls = TypeIds(v) -- (an English word: the game's numbers too, in any client's language)
+	-- (the classes its numbers are of: there the numbers decide, "Bows" is in "Crossbows"; another class goes by its
+	-- names, the trade goods called Cloth)
+	local of = {}
+	for n in pairs(set or {}) do of[math.floor(n / 100)] = true end
 	local function Is(t, st, _, c, sc)
 		if (set or cls) and type(c) == "number" then
 			if cls == c or (set and type(sc) == "number" and set[c * 100 + sc]) then return true end
+			if of[c] and type(sc) == "number" then return false end
 		end
 		if type(t) ~= "string" and type(st) ~= "string" then return nil end
 		local lt, lst = LowerWord(t), LowerWord(st)

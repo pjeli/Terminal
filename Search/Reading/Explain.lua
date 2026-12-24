@@ -349,7 +349,7 @@ function E.Explain(line)
 		elseif s.op == "sum" or s.op == "avg" then
 			local how = (s.op == "sum" and L["the %s summed up"] or L["the average %s"]):format(s.field)
 			parts[#parts + 1] = s.by and L["%s by %s"]:format(how, s.by) or how
-		elseif s.where then parts[#parts + 1] = L["only %s %s"]:format(s.where, s.value)
+		elseif s.where and not s.filters then parts[#parts + 1] = L["only %s %s"]:format(s.where, s.value)
 		else parts[#parts + 1] = "| " .. st end
 	end
 	for _, t in ipairs(tail) do parts[#parts + 1] = t end

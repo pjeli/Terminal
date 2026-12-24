@@ -3967,4 +3967,6 @@ L["Self-test: everything Terminal needs from the game is there (%d checks)."] = 
 L["Terminal self-test"] = "Terminal-Selbsttest"
 L["The self-test doesn't run in combat; try .selftest again after."] = "Der Selbsttest läuft nicht im Kampf; danach noch einmal .selftest."
 L["The self-test is still running."] = "Der Selbsttest läuft noch."
+L["some item data never came: rows may be missing"] = "manche Gegenstandsdaten kamen nie an: es können Zeilen fehlen"
+L["Nothing called \"%s\" in your bags, recipes, alts, AtlasLoot or Questie"] = "Nichts namens \"%s\" in deinen Taschen, Rezepten, auf Twinks, in AtlasLoot oder Questie"
 --@end-do-not-package@

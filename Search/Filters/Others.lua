@@ -249,6 +249,7 @@ local function StandingRange(v)
 	if bad then return nil end
 	return Range(text)
 end
+F.StandingRange = StandingRange -- (Aggregate.lua: "| standing:honored+")
 -- (tests: Npcs.lua's F.ClearSold forgets the standing names too)
 P.ClearStanding = function() standingWords = nil end
 ----------------------------------------------------------------------
@@ -467,6 +468,7 @@ IS.done = function(e) return DoneOf(e) == true end
 IS.todo = function(e) return DoneOf(e) == false end
 IS.complete = Complete
 IS.ready = Ready
+P.VOLATILE[Ready] = true -- (narrowing doesn't go by what these said a letter ago: Scan.Volatile)
 IS.passive = function(e) return e.kind == "spells" and e.passive == true end
 -- spells you can cast that aren't on any bar or key (Spells.lua)
 IS.unplaced = function(e) return e.kind == "spells" and ns.Spells ~= nil and ns.Spells.Unplaced(e) end
@@ -525,6 +527,7 @@ IS.tracked = function(e) return e.kind == "quests" and ns.QuestTrack ~= nil and 
 IS.untracked = function(e) return e.kind == "quests" and ns.QuestTrack ~= nil and not ns.QuestTrack.Tracked(e.questID) end
 IS.here = function(e) return e.kind == "quests" and ns.QuestTrack ~= nil and ns.QuestTrack.Here(e) end
 IS.watched, IS.nearby = IS.tracked, IS.here
+for _, w in ipairs({ "tracked", "untracked", "here" }) do P.VOLATILE[IS[w]] = true end
 local RecipeGrey = DiffIs("grey")
 -- grey: a recipe the window shows grey, or a quest the quest log shows grey for your level (Quests.lua's `grey`)
 IS.grey = function(e)

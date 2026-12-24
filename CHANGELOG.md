@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.14.4 (in testing)
+
+- **Quality:** `q:` and `| group by quality` ask for a colour the game or Terminal already knows before the item itself,
+  so a list is whole sooner. A "not" (`-q:rare`) leaves out items that can't be judged yet, and the footer and `| count`
+  say when item data is still coming in, or never came.
+- **"Where to get ..."** finds items only Questie knows from part of their name ("where to get black lotu"), with a pick
+  when several fit. Questie's item names are read ahead, a few a frame.
+- **Steps after a `|`** take filters: `| q:rare+`, `| q:rare|epic`, `| is:boe`, `| -q:poor`, `| standing:honored+`.
+- **Long lists:** `| group by`, `| sum`, `| except` and `| also` are worked out over several frames.
+- `type:bow` no longer lists crossbows: the game's own item types decide.
+- `within:`, `dist:` and `bonus:here` are judged again as you type on, as `near:` was.
+- Plain words that only look like a chain ("how do i get timbermaw rep", the quest "Gathering Materials") are searched
+  when nothing is called that.
+- **Alt+`** writes each everyday word with its own filter.
+
 ## 1.14.3 (in testing)
 
 - **Quests to drop:** Terminal asks the game first whether a quest can be abandoned, then looks at your log until each

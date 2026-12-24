@@ -171,10 +171,15 @@ Scan.ANSWERS = {
 		answer = function(q) return ns.TalentsQ.Answer(q) end },
 	-- a chain ("thorium belt > mats", "mats for thorium belt"): Chains.lua. (a ">" chain runs whichever way it came, in
 	-- either mode)
+	-- (its second value: the line when said in plain words, which may mean something else: with no name to start from it
+	-- goes on to the other questions and the search; P.Search)
 	{ id = "Chains", examples = { "mats for thorium belt", "thorium belt > mats" }, custom = "a chain: one pipeline either way",
-		ask = function(text) return ns.Pipes and ns.Pipes.Canonical(text) end,
-		answer = function(chain)
-			local rows, trail = ns.Pipes.Search(chain)
+		ask = function(text)
+			local chain = ns.Pipes and ns.Pipes.Canonical(text)
+			if chain then return chain, not text:find(">", 1, true) and text or nil end
+		end,
+		answer = function(chain, plain)
+			local rows, trail = ns.Pipes.Search(chain, plain)
 			return rows, trail, true
 		end,
 		toAdvanced = function(chain) return chain .. " " end },

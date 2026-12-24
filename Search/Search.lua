@@ -82,6 +82,7 @@ local BEST_BASE = 1e6 -- (sort:best: an upgrade's score, its gain added: above e
 --- left those rows out), until the data is in or a few tries have gone by. Typing anything ends it.
 function UI:RetryWhenLoaded(text)
 	local F = ns.Filters
+	self.dataNote = F and F.loading and UI.DataSays() or nil -- (the footer: rows may be missing; List.lua)
 	if not (F and F.loading) then
 		if self.dataRetry and self.dataRetry.text ~= text then self.dataRetry = nil end
 		return
@@ -98,6 +99,16 @@ function UI:RetryWhenLoaded(text)
 		ns:Trace(("search: item data was still loading, searching %q again (%d)"):format(ns.MaskSecret(text), r.tries))
 		self:QuietRedo()
 	end)
+end
+
+--- What a list short of the game's data says: more on its way, or (the tries over, the prompt as it was) that some
+--- never came.
+function UI.DataSays()
+	local r = UI.dataRetry
+	if r and r.tries >= UI.DATA_RETRIES and UI.edit and UI.edit:GetText() == r.typed then
+		return L["some item data never came: rows may be missing"]
+	end
+	return L["item data still coming in"]
 end
 
 function UI:Search(text)
@@ -149,7 +160,7 @@ function UI:Search(text)
 	local agg = self:AggregateOver(res)
 	-- (the rows before they're summed up: the bar's Sort and Group menus read what fields they have; Bar.lua)
 	self.ungrouped = nil
-	if agg and ns.Aggregate then self.ungrouped = res; res = ns.Aggregate.Apply(agg, res, agg.base) end
+	if agg and ns.Aggregate then self.ungrouped = res; res = ns.Aggregate.Apply(agg, res, agg.base, Scan.Budget(self)) end
 	self:RetryWhenLoaded(text)
 	if Qs then Qs.Finish() end
 	return res
@@ -711,11 +722,38 @@ function UI:SearchText(text, how)
 	if ns.Easy and ns.Easy.English then text = ns.Easy.English(text) end
 	-- a chain or a question in plain words: its own answer, not a search (Scan.ANSWERS)
 	-- (a search question: its line was searched, what it read is the search's own: Scan.SearchLine)
+	local P = ns.Pipes
+	if P then P.missed = nil end
+	self.chainLine = nil
 	local answer, searched = Scan.Answer(self, text)
 	if answer then
 		if not searched then self.whyQ = { answer = text } end
 		return answer
 	end
+	-- (plain words that read as a chain, "where to get x", with nothing called x to start from: searched, as they may
+	-- mean something else, with what the chain says put on top when the search has nothing better)
+	local missed = P and P.missed
+	if P then P.missed = nil end
+	if not missed then return Scan.SearchWords(self, text, how) end
+	-- (the line searched instead: Alt+` writes it so, ns.QueryToAdvanced)
+	self.chainLine = { typed = (text:gsub("^%s+", ""):gsub("%s+$", "")), line = missed.line }
+	return Scan.ChainMissed(missed, Scan.SearchWords(self, missed.line, how))
+end
+
+--- A search's rows with what a chain that found no start says on top: the name it takes for a close one unless the
+--- search found the words typed in a name, that nothing is called so only when the search found nothing at all.
+function Scan.ChainMissed(missed, rows)
+	local words = {}
+	for w in missed.words:gmatch("%S+") do words[#words + 1] = w end
+	if Scan.AnyReal(rows) and (not missed.near or Scan.NamesHave(rows, words)) then return rows end
+	local out = {}
+	for _, e in ipairs(missed.rows) do out[#out + 1] = e end
+	for _, e in ipairs(rows) do if not (e.noActivate and e.name == EASY_NONE) then out[#out + 1] = e end end
+	return out
+end
+
+--- The search itself: no question's, no chain's.
+function Scan.SearchWords(self, text, how)
 	local q = Scan.Parse(self, text, how)
 	-- (UI:Search's second look: a narrowing of its own, not the first reading's, whose signature differs: each kept
 	-- throwing the other's away, two or three whole searches a keystroke; review)

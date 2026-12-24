@@ -139,12 +139,11 @@ A.FIELDS = {
 	raid = { label = L["raid"], text = PlaceOfKind("raid") },
 	instance = { label = L["instance"], text = InstanceOf },
 	boss = { label = L["boss"], text = function(e) return (LootParts(e)) end },
-	quality = { label = L["quality"], num = function(e)
-		local q = Num(e.quality)
-		if q then return q end
-		local info = Info(e)
-		return info and Num(info.quality)
-	end, text = function(e, f) return (QualityName(f.num(e))) end, order = true },
+	-- (read: a step's value as a test on the number, as the filter reads it: "| q:rare+", "| standing:honored+"; until
+	-- then compared as text, so "rare+" kept nothing and "common" kept the uncommon too)
+	quality = { label = L["quality"], num = function(e) return ns.Filters and Num(ns.Filters.QualityOf(e)) end,
+		read = function(v) return ns.Filters and ns.Filters.QualityTest(v) end,
+		text = function(e, f) return (QualityName(f.num(e))) end, order = true },
 	category = { label = L["category"], text = function(e) return A.Category(e) end },
 	-- (an item's bonuses by area type or creature, Bonus.lua: "Haunted", "Against Undead"; texts: every one, an item with
 	-- two goes in both groups; text: them joined, for a sort and the menus; 1.8.1)
@@ -194,6 +193,7 @@ A.FIELDS = {
 		return Str(e.repReward and e.faction or e.name)
 	end },
 	standing = { label = L["standing"], num = function(e) return e.kind == "reputation" and Num(e.reaction) or nil end,
+		read = function(v) return ns.Filters and ns.Filters.StandingRange(v) end,
 		text = function(e, f)
 			local n = f.num(e)
 			return n and (ns.StandingName(n) or tostring(n)) or nil -- (Util.lua)
@@ -269,9 +269,36 @@ ns.Phrase.Register({ id = "pipe", stage = "steps", priority = 30, classes = { op
 			spec = "| " .. table.concat(list, " | "), bars = bars }
 	end })
 
+-- a step that is a filter and no plain field value: a "not" ("-q:poor"), alternatives ("q:rare|epic", "zone:a|zone:b"),
+-- a filter's key that is no field ("is:boe", "stat:stamina+"): its filters (a list), or nil. Every word is one ("q:rare
+-- is:boe"); a field's own value stays a step's ("zone:elwynn forest", 'slot:"Finger"').
+local function StepFilters(step)
+	local Fs = ns.Filters
+	if not (Fs and Fs.Parse) then return nil end
+	local words = ns.Words(step)
+	local any = #words > 1
+	for _, w in ipairs(words) do
+		local neg = w:find("^[-!][%a\128-\255]") ~= nil
+		local key = w:match("^[-!]?(%a+):")
+		if not (key or neg) then return nil end
+		if neg or w:find("[|&]") or not FieldOf(key) then any = true end
+	end
+	if not any then return nil end
+	local out = {}
+	for k, w in ipairs(words) do
+		out[k] = Fs.Parse(w)
+		if not out[k] then return nil end
+	end
+	return out
+end
+
 --- One step read: { op = "sum", field = "value", by = "zone" }, { where = field, value = "elwynn forest", exact = true },
---- or { bad = what to say } (still being typed, or a word it doesn't know).
+--- { where = true, filters = { ... } } (kept by filters), or { bad = what to say } (still being typed, or a word it
+--- doesn't know).
 local function ParseStep(step)
+	local filters = step:find(":", 1, true) or step:find("^[-!]")
+	filters = filters and StepFilters(step)
+	if filters then return { where = true, filters = filters } end
 	local field, value = step:match("^(%a+):(.*)$")
 	if field then
 		local f = FieldOf(field)
@@ -288,6 +315,8 @@ local function ParseStep(step)
 			if not test then return { bad = L["a number or a range: %s:20-30"]:format(field) } end
 			return { where = f, value = ns.Lower(value), test = test }
 		end
+		local test = fd.read and not exact and fd.read(ns.Lower(value))
+		if test then return { where = f, value = ns.Lower(value), test = test } end
 		return { where = f, value = ns.Lower(value), exact = exact ~= nil }
 	end
 	local ws = {}
@@ -410,6 +439,7 @@ local function Fits(w, t)
 	return not w.exact and lt:find(w.value, 1, true) ~= nil
 end
 local function KeepsRow(w, e)
+	if w.filters then return ns.Filters.Pass(e, w.filters) end -- (a step that is a filter: "is:boe", "q:rare|epic")
 	local fd = A.FIELDS[w.where]
 	if w.test then return w.test(fd.num(e)) end -- (a number's step: by its range, "lvl:20-30")
 	if fd.texts then -- (several: any of them)
@@ -443,7 +473,9 @@ end
 --- (each in a row's name or words), every row of them, not the best few. Kept for the search's length: a key per text.
 local otherKept = { gen = nil, rows = {} }
 A.OTHER_KEEP = 5 -- (seconds: "| except @loot since:30m" moves with the clock; review)
-function A.OtherRows(text, fromKinds)
+local function NoPause() end
+function A.OtherRows(text, fromKinds, pause)
+	pause = pause or NoPause
 	local kinds, filters, words = {}, {}, {}
 	local all = ns.Words(text)
 	for _, w in ipairs(all) do
@@ -473,10 +505,12 @@ function A.OtherRows(text, fromKinds)
 			if f then filters[#filters + 1] = f else words[#words + 1] = ns.Lower(w) end
 		end
 	end
+	local kept = otherKept -- (this look's: another search may start a new one while this pauses)
 	local out = {}
 	for _, id in ipairs(kinds) do
 		local p = ns.providers[id]
-		for _, e in ipairs(p and ns:GetEntries(p) or {}) do
+		for i, e in ipairs(p and ns:GetEntries(p) or {}) do
+			if i % 64 == 0 then pause() end
 			if Real(e) then
 				local ok = true
 				for _, f in ipairs(filters) do
@@ -491,37 +525,41 @@ function A.OtherRows(text, fromKinds)
 			end
 		end
 	end
-	otherKept.rows[key] = out
-	otherKept.n = (otherKept.n or 0) + 1
+	kept.rows[key] = out
+	kept.n = (kept.n or 0) + 1
 	return out
 end
 
 --- The rows with the other search's left out (| except), or added (| also: each once).
-function A.Compare(rows, w)
+function A.Compare(rows, w, pause)
+	pause = pause or NoPause
 	local kinds, seenKind = {}, {}
-	for _, e in ipairs(rows) do
+	for i, e in ipairs(rows) do
+		if i % 64 == 0 then pause() end
 		local k = e.kind
 		if type(k) == "string" and not seenKind[k] then seenKind[k] = true; kinds[#kinds + 1] = k end
 	end
-	local other = A.OtherRows(w.other, kinds)
+	local other = A.OtherRows(w.other, kinds, pause)
 	local ids = {}
 	if w.except then
 		-- (what the other search holds, worked out once for its rows)
 		local held = rawget(other, "_ids")
 		if not held then
 			held = {}
-			for _, e in ipairs(other) do local id = A.Identity(e) if id then held[id] = true end end
+			for i, e in ipairs(other) do if i % 64 == 0 then pause() end; local id = A.Identity(e) if id then held[id] = true end end
 			other._ids = held
 		end
 		local kept = {}
-		for _, e in ipairs(rows) do
+		for i, e in ipairs(rows) do
+			if i % 64 == 0 then pause() end
 			local id = A.Identity(e)
 			if not (id and held[id]) then kept[#kept + 1] = e end
 		end
 		return kept
 	end
 	local out, low = {}, math.huge
-	for _, e in ipairs(rows) do
+	for i, e in ipairs(rows) do
+		if i % 64 == 0 then pause() end
 		out[#out + 1] = e
 		local s = tonumber(rawget(e, "_score"))
 		if s and s < low then low = s end
@@ -532,7 +570,8 @@ function A.Compare(rows, w)
 	-- (added: after what the search found itself, in their list's order; as views, the shared rows' own scores (an
 	-- earlier search's) left alone; review)
 	local k = 0
-	for _, e in ipairs(other) do
+	for i, e in ipairs(other) do
+		if i % 64 == 0 then pause() end
 		local id = A.Identity(e)
 		if not (id and ids[id]) then
 			if id then ids[id] = true end
@@ -687,9 +726,13 @@ function A.Summing(spec)
 	return spec ~= nil and not spec.bad and (spec.last ~= nil or #(spec.wheres or {}) > 0)
 end
 
-function A.Apply(spec, res, base)
+--- overBudget (the search's, spread over frames: Scan.Budget): asked every 64 rows, and the steps go on in the next
+--- frame past it; 30,000 rows grouped by boss held one frame for a tenth of a second. Never inside a filter's pcall.
+A.FIRST_ROWS = 500 -- (a search's first look, UI:RunSearch: what's found so far summed up, no more rows than this)
+function A.Apply(spec, res, base, overBudget)
 	local rows = {}
-	for _, e in ipairs(res or {}) do if Real(e) then rows[#rows + 1] = e end end
+	local function pause() if overBudget and overBudget() then coroutine.yield(res or {}) end end
+	for i, e in ipairs(res or {}) do if i % 64 == 0 then pause() end; if Real(e) then rows[#rows + 1] = e end end
 	if spec.bad then
 		-- (still being typed, or a word it doesn't know: the rows as they are, with a line saying what goes there)
 		local fields = {}
@@ -702,10 +745,10 @@ function A.Apply(spec, res, base)
 	end
 	for _, w in ipairs(spec.wheres) do
 		if w.other then
-			rows = A.Compare(rows, w)
+			rows = A.Compare(rows, w, pause)
 		else
 			local kept = {}
-			for _, e in ipairs(rows) do if KeepsRow(w, e) then kept[#kept + 1] = e end end
+			for i, e in ipairs(rows) do if i % 64 == 0 then pause() end; if KeepsRow(w, e) then kept[#kept + 1] = e end end
 			rows = kept
 		end
 	end
@@ -715,8 +758,10 @@ function A.Apply(spec, res, base)
 	if spec.first then
 		-- (how many there were: the search's own count, from before it kept the best 100, when nothing was taken out
 		-- since; review: "3 of 100" for 250)
-		spec.firstOf = (#spec.wheres == 0 and spec.matched) or #rows
-		if A.Summing(spec) then rows = ns.UI.SortAndTrim(rows, spec.first) end
+		-- (said once the rows are sorted: a first look sums up its own few while this pauses, and says its own count)
+		local firstOf = (#spec.wheres == 0 and spec.matched) or #rows
+		if A.Summing(spec) then rows = ns.UI.SortAndTrim(rows, spec.first, overBudget) end
+		spec.firstOf = firstOf
 		if #rows > spec.first then
 			local kept = {}
 			for i = 1, spec.first do kept[i] = rows[i] end
@@ -733,10 +778,14 @@ function A.Apply(spec, res, base)
 			return #spec.wheres > 0 and ns.UI.SortAndTrim(rows) or rows
 		end
 	end
-	if not s then return ns.UI.SortAndTrim(rows) end
+	if not s then return ns.UI.SortAndTrim(rows, nil, overBudget) end
 	local n = #rows
+	-- (a filter met rows whose data the game hasn't sent: not counted, said so; asked after the rows are read)
+	local function Loading()
+		return ns.Filters and (ns.Filters.loading or ns.Filters.bonusLoading) and ns.UI.DataSays() or nil
+	end
 	if s.op == "count" then
-		local r = Row(ResultsN(n), base or "", "aggregate:count:" .. n, L["count"])
+		local r = Row(ResultsN(n), ns.Detail(base or "", Loading()), "aggregate:count:" .. n, L["count"])
 		Said(r)
 		return { r }
 	end
@@ -749,7 +798,8 @@ function A.Apply(spec, res, base)
 	if s.by then -- (by raid: the raids' rows alone, no "no raid" group; by slot: what has one)
 		local kept = {}
 		texts = {}
-		for _, e in ipairs(rows) do
+		for i, e in ipairs(rows) do
+			if i % 64 == 0 then pause() end
 			local t
 			if many then
 				t = many(e, A.FIELDS[s.by])
@@ -772,6 +822,7 @@ function A.Apply(spec, res, base)
 		if v then g.sum, g.have = g.sum + v, g.have + 1 end
 	end
 	for i, e in ipairs(rows) do
+		if i % 64 == 0 then pause() end
 		local v = f and f.num(e)
 		if v then total, have = total + v, have + 1 end
 		if s.by then
@@ -791,14 +842,14 @@ function A.Apply(spec, res, base)
 		if f and got < cnt then parts[#parts + 1] = L["%d with no %s"]:format(cnt - got, f.label) end
 		return table.concat(parts, ns.DETAIL_SEP)
 	end
-	local loading = ns.Filters and (ns.Filters.loading or ns.Filters.bonusLoading)
+	local loading = Loading()
 	local opLabel = s.op == "avg" and L["average"] or s.op == "sum" and L["sum"] or L["group"]
 	if not s.by then
 		local v = Value(total, have)
 		local name, plain = L["nothing to %s"]:format(opLabel), nil
 		if v then name, plain = Shown(s.field, v) end
 		local detail = (s.op == "avg" and L["average %s of %s"] or L["%s of %s"]):format(f.label, Detail(n, have))
-		if loading then detail = detail .. ns.DETAIL_SEP .. L["item data still coming in"] end
+		if loading then detail = detail .. ns.DETAIL_SEP .. loading end
 		local r = Row(name, detail, "aggregate:" .. s.op .. ":" .. tostring(v) .. ":" .. n, opLabel)
 		r.copyName = plain
 		Said(r)
@@ -846,6 +897,6 @@ function A.Apply(spec, res, base)
 		end
 		out[#out + 1] = r
 	end
-	if loading and out[1] then out[1].detail = out[1].detail .. ns.DETAIL_SEP .. L["item data still coming in"] end
+	if loading and out[1] then out[1].detail = out[1].detail .. ns.DETAIL_SEP .. loading end
 	return out
 end

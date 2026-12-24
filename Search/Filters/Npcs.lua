@@ -94,10 +94,12 @@ end
 -- sells: the Questie NPCs selling an item. Questie keeps vendors per item (its item field "vendors": NPC ids).
 -- The value is an item name (or id): items you carry are matched by name first (no scan); else Questie's item
 -- names, read once per session into one lowercase text (one cold read per item, ~15k on WoW Forever: tens of
--- ms the first time sells: is used, timed in .debug log). An exact name wins; else every item whose name holds
--- the words (sells:copper: Copper Rod, Copper Bar...), at most MAX_SOLD items. Unknown item: no NPC passes.
+-- ms, timed in .debug log; read ahead a slice a frame once Questie's quests are in, F.WarmItemNames, what's left of it
+-- at once when asked sooner). An exact name wins; else every item whose name holds the words (sells:copper: Copper Rod,
+-- Copper Bar...), at most MAX_SOLD items. Unknown item: no NPC passes.
 local MAX_SOLD = 200
 local itemNames -- "\n<lowercase name>\t<id>" per Questie item
+local reading -- the read under way: { db, ids, parts, at (the next item), started }
 local soldBy, soldCount = {}, 0 -- value -> { [npc id] = true }
 
 -- Questie's data: the QuestieDB addon alone, or through Questie (QuestieData.lua)
@@ -106,25 +108,50 @@ local function QuestieDB()
 	return DB and DB.QueryItemSingle and DB or nil
 end
 
-local function ItemNames(DB)
-	if itemNames then return itemNames end
-	local started = _G.debugprofilestop and _G.debugprofilestop()
-	local parts, n = {}, 0
-	local function add(id)
-		local ok, name = pcall(DB.QueryItemSingle, id, "name")
-		if ok and type(name) == "string" and name ~= "" then
-			n = n + 1
-			parts[n] = "\n" .. Lower(name) .. "\t" .. id
-		end
-	end
-	local ids = DB.ItemIds and DB.ItemIds() or {}
-	for i = 1, #ids do add(ids[i]) end
-	itemNames = table.concat(parts) .. "\n"
-	ns:Trace(("filters: %d Questie item names read for sells:%s"):format(n,
-		started and (" in %.0f ms"):format(_G.debugprofilestop() - started) or ""))
+local function NamesStart(DB)
+	reading = { db = DB, ids = DB.ItemIds and DB.ItemIds() or {}, parts = {}, at = 1,
+		started = _G.debugprofilestop and _G.debugprofilestop() }
+	return reading
+end
+local function NamesNext(b)
+	local id = b.ids[b.at]
+	b.at = b.at + 1
+	local ok, name = pcall(b.db.QueryItemSingle, id, "name")
+	if ok and type(name) == "string" and name ~= "" then b.parts[#b.parts + 1] = "\n" .. Lower(name) .. "\t" .. id end
+end
+local function NamesDone(b, how)
+	itemNames, reading = table.concat(b.parts) .. "\n", nil
+	ns:Trace(("filters: %d Questie item names read%s%s"):format(#b.parts,
+		b.started and (" in %.0f ms"):format(_G.debugprofilestop() - b.started) or "", how or ""))
 	return itemNames
 end
-F.ClearSold = function() itemNames, soldBy, soldCount = nil, {}, 0; ClearStanding() end
+-- pause: called between items by a search that may go on in the next frame (never from inside a filter: a pcall)
+local function ItemNames(DB, pause)
+	while not itemNames do
+		local b = reading or NamesStart(DB)
+		if #b.ids == 0 then reading = nil return "\n" end -- (its items not in yet: asked again, not kept as none)
+		while reading == b and b.at <= #b.ids do
+			NamesNext(b)
+			if pause and b.at % 64 == 0 then pause() end
+		end
+		if reading == b then NamesDone(b) end -- (else read to the end, or forgotten, by another while this paused)
+	end
+	return itemNames
+end
+--- The read-ahead, a slice a frame (Core's warm-up runs it once Questie's quests are in).
+function F.WarmItemNames()
+	local I, DB = ns.Integrations, QuestieDB()
+	if itemNames or reading or not DB or not (I and I.RunSliced) then return end
+	local b = NamesStart(DB)
+	if #b.ids == 0 then reading = nil return end -- (its items not in yet: read when asked)
+	I.RunSliced("filters: Questie item names", #b.ids, function()
+		if reading == b and b.at <= #b.ids then NamesNext(b) end
+	end, function()
+		if reading == b then NamesDone(b, " (read ahead)") end
+	end)
+end
+ns:AfterWarm("questie", F.WarmItemNames)
+F.ClearSold = function() itemNames, reading, soldBy, soldCount = nil, nil, {}, 0; ClearStanding() end
 
 --- The item ids a sells: value names.
 local function SoldItems(v, DB)
@@ -153,13 +180,42 @@ local function SoldItems(v, DB)
 end
 
 --- Questie's items with exactly this (lowercase) name: their ids ({} when none, or without Questie). (Chains.lua: a
---- chain started from an item you don't carry, "where to get copper ore".)
-function F.QuestieItemIds(lname)
+--- chain started from an item you don't carry, "where to get copper ore".) pause: ItemNames'.
+function F.QuestieItemIds(lname, pause)
 	local DB = QuestieDB()
 	if not DB or type(lname) ~= "string" or lname == "" then return {} end
 	local ids = {}
-	for found in ItemNames(DB):gmatch("\n" .. lname:gsub("%p", "%%%0") .. "\t(%d+)") do ids[#ids + 1] = tonumber(found) end
+	for found in ItemNames(DB, pause):gmatch("\n" .. lname:gsub("%p", "%%%0") .. "\t(%d+)") do ids[#ids + 1] = tonumber(found) end
 	return ids
+end
+
+--- Questie's items whose names have each of these (lowercase) words, at most MAX_SOLD: { { id, name, lname } ... }
+--- ({} when none), or nil without Questie. The longest word found in the text, the others looked for on its line.
+function F.QuestieItemsWith(words, pause)
+	local DB = QuestieDB()
+	if not DB then return nil end
+	local lead = words[1]
+	for _, w in ipairs(words) do if #w > #lead then lead = w end end
+	local out = {}
+	if not lead or lead == "" then return out end
+	local text, from = ItemNames(DB, pause), 1
+	while #out < MAX_SOLD do
+		local at = text:find(lead, from, true)
+		if not at then break end
+		local tab, lineEnd = text:find("\t", at, true), text:find("\n", at, true)
+		if tab and tab < lineEnd then -- (in the name, not in the id after it)
+			local start = at
+			while text:sub(start - 1, start - 1) ~= "\n" do start = start - 1 end
+			local lname, all = text:sub(start, tab - 1), true
+			for _, w in ipairs(words) do if not lname:find(w, 1, true) then all = false break end end
+			local id = all and tonumber(text:sub(tab + 1, lineEnd - 1))
+			local ok, name = false, nil
+			if id then ok, name = pcall(DB.QueryItemSingle, id, "name") end
+			if ok and type(name) == "string" and name ~= "" then out[#out + 1] = { id = id, name = name, lname = lname } end
+		end
+		from = lineEnd
+	end
+	return out
 end
 
 --- The NPC ids selling what the value names, or nil while Questie isn't there (asked again then).
@@ -508,6 +564,7 @@ KEYS.near = function(v)
 	end
 end
 KEYS.within, KEYS.dist = KEYS.near, KEYS.near
+P.VOLATILE[KEYS.near] = true -- (where you are)
 
 -- sort:distance: not a filter (every row stays); SearchText reads it and puts Questie NPCs closest first, with how far.
 -- sort:plan: your recipes that still give skill, by how many times your materials make each (Search/Questions/Plan.lua)

@@ -742,6 +742,7 @@ KEYS.bonus = function(v)
 end
 KEYS.bonuses = KEYS.bonus
 KEYS.biome = KEYS.bonus
+P.VOLATILE[KEYS.bonus] = { here = true } -- (where you are: a letter more doesn't narrow the last one's rows)
 
 -- stat: words for gear effects (KEYS.stat asks first): "expertise" (not "dodgeparry": your own dodge and parry, the
 -- other way round; review), "weaponskill" or "skill" (any), a weapon's skill ("daggerskill", "swordsskill",
