@@ -3960,4 +3960,11 @@ L["You're at the level cap: quests give no experience (\"quests that pay the mos
 L["You're at the level cap: quests give no experience (sort:pays: the money they pay)"] = "Du hast die Höchststufe: Quests geben keine Erfahrung (sort:pays: das Geld, das sie zahlen)"
 L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:pays: the money it pays, when the game knows it"] = "Quests (deine und die von Questie): die Erfahrung, die jede dir jetzt gibt (die Zahl des Spiels, sonst die von QuestieDB für deine Stufe); sort:xp die meiste zuerst, jede Zeile nennt sie; pays:>1g und sort:pays: das Geld, das sie zahlt, wenn das Spiel es kennt"
 L["refused Terminal (contract %d): %s"] = "hat Terminal abgelehnt (Vertrag %d): %s"
+L["Check that the game gives Terminal what it needs: every list and window, for a problem report"] = "Prüft, ob das Spiel Terminal alles gibt, was es braucht: jede Liste und jedes Fenster, für einen Problembericht"
+L["Checking what Terminal needs from the game: a few seconds..."] = "Prüfe, was Terminal vom Spiel braucht: ein paar Sekunden..."
+L["Self-test: %d of %d checks failed. They're in the window (Ctrl+C copies them), and .report adds them."] = "Selbsttest: %d von %d Prüfungen fehlgeschlagen. Sie stehen im Fenster (Strg+C kopiert sie), und .report fügt sie hinzu."
+L["Self-test: everything Terminal needs from the game is there (%d checks)."] = "Selbsttest: Alles, was Terminal vom Spiel braucht, ist da (%d Prüfungen)."
+L["Terminal self-test"] = "Terminal-Selbsttest"
+L["The self-test doesn't run in combat; try .selftest again after."] = "Der Selbsttest läuft nicht im Kampf; danach noch einmal .selftest."
+L["The self-test is still running."] = "Der Selbsttest läuft noch."
 --@end-do-not-package@

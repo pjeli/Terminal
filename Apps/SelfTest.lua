@@ -1,0 +1,251 @@
+local ns = select(2, ...)
+local L = ns.L
+
+-- .selftest: what Terminal takes for granted about this client, asked of the game itself (1.14.2; tabled in October until
+-- the game was live). The tests run against stand-ins, so what only the client can tell stayed "unverified in game": the
+-- shape a statistic comes in, a font file, a window's button, each list's own reading. It only reads: nothing is opened,
+-- pressed, sent or changed. One check at a time, a moment apart, never in a fight. The answers go in the copy window, what
+-- failed first, and .report carries the failures. Written in English like .report (the author reads it); names of people
+-- are never in it (a list says how many rows it has, not which).
+
+local SE = {}
+ns.SelfTest = SE
+SE.GAP = 0.03 -- (s between two checks: a list built is a frame's work)
+SE.SLOW = 50 -- (ms: a list slower than this is said)
+
+local Safe, Str, Num = ns.Safe, ns.Str, ns.Num
+
+--- A check answers true or false (nil: can't be told now, and why), and a few words.
+SE.CHECKS = {}
+local function Check(name, run) SE.CHECKS[#SE.CHECKS + 1] = { name = name, run = run } end
+
+-- codes spelled out, so they can be read in the window
+local function Raw(s) return (tostring(s):gsub("|", "||")) end
+local function Entries(id)
+	local p = ns.providers[id]
+	return p and ns:GetEntries(p) or {}
+end
+
+Check("statistics: the game's counts read", function()
+	local list, counted, bad = Entries("statistics"), 0, nil
+	if #list == 0 then return false, "no statistics listed" end
+	local ST = ns.Statistics
+	for _, e in ipairs(list) do
+		local v = ST.Value(e.key)
+		if v then
+			counted = counted + 1
+			-- (a coin icon or a colour code ST.Plain doesn't know would be left in the text)
+			if not bad and tostring(ST.Plain(v)):find("|", 1, true) then bad = Raw(v) end
+		end
+	end
+	if bad then return false, "a code not understood: " .. bad end
+	if counted == 0 then return nil, #list .. " listed, nothing counted yet" end
+	return true, counted .. " of " .. #list .. " counted"
+end)
+Check("statistics: money", function()
+	-- (Gold looted: the raw text, to see how this client writes coins)
+	local raw = _G.GetStatistic and Str((Safe(_G.GetStatistic, 328)))
+	if not raw or raw == "--" or raw == "0" then return nil, "no gold looted yet" end
+	local plain = ns.Statistics.Plain(raw)
+	return ns.Statistics.Parse(plain) ~= nil and not plain:find("|", 1, true), Raw(raw) .. " read as " .. Raw(plain)
+end)
+Check("your spells", function()
+	local n = #Entries("spells")
+	return n > 0, n .. " spells"
+end)
+Check("your pet's spells", function()
+	local SB = C_SpellBook
+	local n = SB and SB.HasPetSpells and Num((Safe(SB.HasPetSpells)))
+	if not n or n == 0 then return nil, "no pet out" end
+	local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
+	local name = bank and SB.GetSpellBookItemName and Str((Safe(SB.GetSpellBookItemName, 1, bank)))
+	return name ~= nil, n .. " spells, the first " .. (name and "named" or "without a name")
+end)
+Check("quests: your log", function()
+	local Q = C_QuestLog
+	local n = Q and Q.GetNumQuestLogEntries and Num((Safe(Q.GetNumQuestLogEntries)))
+	if not n then return false, "GetNumQuestLogEntries gave no number" end
+	for i = 1, n do
+		local q = Safe(Q.GetInfo, i)
+		if type(q) == "table" and not q.isHeader and Num(q.questID) then
+			local id = q.questID
+			local xp = _G.GetQuestLogRewardXP and Num((Safe(_G.GetQuestLogRewardXP, id)))
+			return Str(q.title) ~= nil, ("%d lines; a title %s, its experience %s, CanAbandonQuest %s"):format(n, Str(q.title) and "read" or "not read",
+				xp and "read" or "not read", type(Q.CanAbandonQuest) == "function" and tostring((Safe(Q.CanAbandonQuest, id))) or "not on this client")
+		end
+	end
+	return nil, "no quests in your log"
+end)
+Check("items: a worn item's stats and tooltip", function()
+	for slot = 1, 18 do
+		local link = Str((Safe(_G.GetInventoryItemLink, "player", slot)))
+		if link then
+			local get = (C_Item and C_Item.GetItemStats) or _G.GetItemStats
+			local stats = get and Safe(get, link)
+			local tip = C_TooltipInfo and C_TooltipInfo.GetInventoryItem and Safe(C_TooltipInfo.GetInventoryItem, "player", slot)
+			local lines = type(tip) == "table" and type(tip.lines) == "table" and #tip.lines or 0
+			return type(stats) == "table" and lines > 0, ("slot %d: stats %s, %d tooltip lines"):format(slot, type(stats) == "table" and "read" or "not read", lines)
+		end
+	end
+	return nil, "nothing worn"
+end)
+Check("items: the game's names for the stats", function()
+	local F, missing = ns.Filters, {}
+	-- (these three have no name of the game's: read from tooltips, or no stat at all)
+	local none = { weapondamage = true, expertise = true, weaponskill = true }
+	for _, w in ipairs(F.STATS) do
+		if not none[w] and #F.StatGameNames(w) == 0 then missing[#missing + 1] = w end
+	end
+	return #missing == 0, #missing == 0 and (#F.STATS - 3) .. " found" or "none for " .. table.concat(missing, ", ")
+end)
+Check("keys: bindings and action buttons", function()
+	local act = _G.GetBindingAction and Str((Safe(_G.GetBindingAction, "ESCAPE")))
+	local n = #(ns.Keybinds.Buttons() or {})
+	return act ~= nil and n >= 12, ("GetBindingAction %s, %d action buttons"):format(act and "answers" or "doesn't answer", n)
+end)
+Check("map: where you are", function()
+	local map = C_Map and C_Map.GetBestMapForUnit and Num((Safe(C_Map.GetBestMapForUnit, "player")))
+	if not map then return nil, "no map here" end
+	local at = Safe(C_Map.GetPlayerMapPosition, map, "player")
+	if not at then return nil, "map " .. map .. " gives no place (a dungeon?)" end
+	local here = ns.Integrations.Here and Safe(ns.Integrations.Here)
+	return type(here) == "table", ("map %d, %s; zone name %s"):format(map, type(here) == "table" and "in yards" or "no yards",
+		_G.GetRealZoneText and Str((Safe(_G.GetRealZoneText))) and "read" or "not read")
+end)
+Check("map: flight points", function()
+	local nodes, n = ns.Integrations.Flights and Safe(ns.Integrations.Flights.MapNodes), 0
+	for _ in pairs(type(nodes) == "table" and nodes or {}) do n = n + 1 end
+	return n > 0, n .. " matched by place"
+end)
+Check("Legacy: rank, tree, a challenge", function()
+	local LG = ns.Legacy
+	local mf, T = C_MajorFactions, C_Traits
+	local rank = mf and mf.GetCurrentRenownLevel and Num((Safe(mf.GetCurrentRenownLevel, LG.LEGACY_FACTION)))
+	local config = T and (T.GetConfigIDByTreeID and Num((Safe(T.GetConfigIDByTreeID, LG.TREES[1]))) or T.GetConfigIDBySystemID and Num((Safe(T.GetConfigIDBySystemID, LG.TREE_SYSTEM))))
+	local id = LG.CHALLENGES[1][1]
+	local _, name = Safe(_G.GetAchievementInfo, id)
+	return rank ~= nil and Str(name) ~= nil, ("rank %s, tree config %s, challenge %d %s"):format(tostring(rank), config and "found" or "not found", id, Str(name) and "named" or "not known")
+end)
+Check("fonts: each choice's file", function()
+	local TH, missing = ns.Theme, {}
+	SE.fs = SE.fs or CreateFrame("Frame"):CreateFontString()
+	for _, id in ipairs(TH.FONT_ORDER) do
+		local ok, set = pcall(SE.fs.SetFont, SE.fs, TH.FONTS[id], 12, "")
+		if not ok or set == false then missing[#missing + 1] = id .. " (" .. tostring(TH.FONTS[id]) .. ")" end
+	end
+	return #missing == 0, #missing == 0 and #TH.FONT_ORDER .. " there" or "not there: " .. table.concat(missing, ", ")
+end)
+Check("QuestieDB", function()
+	local QD = ns.QuestieData
+	if QD.Refused() then return false, "refused: " .. tostring(QD.Refused()) end
+	if not QD.DB() then return nil, "not installed (or not ready yet)" end
+	local n = #Entries("npc")
+	return n > 0, ("%s, %d NPCs, zone tables %s"):format(tostring(QD.Source()), n, QD.Zones() and "read" or "not read")
+end)
+Check("Terminal's window isn't protected", function()
+	-- (a secure button anchored to it would make it so, and keys silently stop reaching the game)
+	local f = ns.UI and ns.UI.frame
+	if not (f and f.IsProtected) then return nil, "not made yet" end
+	return not f:IsProtected(), f:IsProtected() and "it is: Enter can't press keys" or "fine"
+end)
+Check("sound: whether a track still plays", function()
+	return type(C_Sound and C_Sound.IsPlaying) == "function", "C_Sound.IsPlaying (.wowamp goes by its own clock without it)"
+end)
+
+-- each list: read without an error, how many rows, how long; the button or key its rows' Enter needs is there
+local function List(p)
+	return { name = "list @" .. tostring(p.aliases and p.aliases[1] or p.id), run = function()
+		local clock = _G.debugprofilestop
+		local t0 = clock and clock()
+		local list = ns:GetEntries(p)
+		local ms = t0 and clock() - t0 or 0
+		if p._warned then return false, "couldn't be read: " .. tostring(p._error or "?") end
+		local nopress
+		for i = 1, math.min(#list, 40) do
+			local spec = list[i].secure
+			-- (a macro built for its row is left alone: some count what they were built for)
+			if type(spec) == "table" and not spec.macro and not spec.spell and (spec.binding or spec.buttons) and not ns.Secure.Resolve(spec, list[i]) then
+				nopress = tostring(spec.binding or spec.buttons[1])
+				break
+			end
+		end
+		local busy = p.busy and Safe(p.busy, p)
+		local said = #list .. " rows" .. (busy and ", still loading" or "") .. (ms >= SE.SLOW and (", %.0f ms"):format(ms) or "")
+		if nopress then return false, said .. "; Enter has nothing to press (" .. nopress .. ")" end
+		return true, said
+	end }
+end
+
+--- Every check, the lists' after the game's.
+function SE.All()
+	local out = {}
+	for _, c in ipairs(SE.CHECKS) do out[#out + 1] = c end
+	for _, id in ipairs(ns.providerOrder) do out[#out + 1] = List(ns.providers[id]) end
+	return out
+end
+
+--- One check's line: { name, ok (true, false, nil), said }. An error inside it is a failure, with its text.
+function SE.Run(c)
+	local ran, ok, said = pcall(c.run)
+	if not ran then ok, said = false, "error: " .. tostring(ok) end
+	return { name = c.name, ok = ok, said = tostring(said or "") }
+end
+
+local function Line(r) return ("%s  %s: %s"):format(r.ok and "ok    " or r.ok == nil and "-     " or "FAILED", r.name, r.said) end
+
+--- The results as lines: what failed first, then the rest as they ran.
+function SE.Lines(res)
+	local bad, skipped, rest = {}, 0, {}
+	for _, r in ipairs(res) do
+		if r.ok == false then bad[#bad + 1] = Line(r) else rest[#rest + 1] = Line(r) end
+		if r.ok == nil then skipped = skipped + 1 end
+	end
+	local v, b = "?", "?"
+	local ok, gv, gb = pcall(_G.GetBuildInfo)
+	if ok then v, b = tostring(gv), tostring(gb) end
+	local lines = { ("Terminal %s self-test · game %s (%s) · %s"):format(tostring(ns.version or "?"), v, b, tostring(ns.LOCALE or "?")),
+		("%d checks: %d failed, %d couldn't be told now"):format(#res, #bad, skipped), "" }
+	for _, l in ipairs(bad) do lines[#lines + 1] = l end
+	if #bad > 0 then lines[#lines + 1] = "" end
+	for _, l in ipairs(rest) do lines[#lines + 1] = l end
+	return lines, #bad
+end
+
+--- What .report says of it: the last run's failures ({} when none was run).
+function SE.ForReport()
+	local last = SE.last
+	if not last then return {} end
+	local out = { ("Self-test this session: %d checks, %d failed"):format(#last.res, last.bad) }
+	for _, r in ipairs(last.res) do if r.ok == false then out[#out + 1] = "  " .. r.name .. ": " .. r.said end end
+	return out
+end
+
+function SE.Start()
+	if SE.running then return { L["The self-test is still running."] } end
+	if InCombatLockdown() then return { L["The self-test doesn't run in combat; try .selftest again after."] } end
+	local checks, res, i = SE.All(), {}, 0
+	SE.running = true
+	local function Step()
+		-- (a fight started: the rest once it's over)
+		if InCombatLockdown() then return C_Timer.After(2, Step) end
+		i = i + 1
+		if checks[i] then
+			res[i] = SE.Run(checks[i])
+			return C_Timer.After(SE.GAP, Step)
+		end
+		SE.running = nil
+		local lines, bad = SE.Lines(res)
+		SE.last = { res = res, bad = bad }
+		ns:Trace(("selftest: %d checks, %d failed"):format(#res, bad))
+		ns:Print(bad == 0 and L["Self-test: everything Terminal needs from the game is there (%d checks)."]:format(#res)
+			or L["Self-test: %d of %d checks failed. They're in the window (Ctrl+C copies them), and .report adds them."]:format(bad, #res))
+		if ns.ShowText then ns:ShowText(L["Terminal self-test"], lines) end
+	end
+	C_Timer.After(0, Step)
+	return { L["Checking what Terminal needs from the game: a few seconds..."] }
+end
+
+ns:RegisterCommand("selftest", {
+	desc = L["Check that the game gives Terminal what it needs: every list and window, for a problem report"],
+	run = SE.Start,
+})

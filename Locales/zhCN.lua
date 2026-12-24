@@ -3960,4 +3960,11 @@ L["You're at the level cap: quests give no experience (\"quests that pay the mos
 L["You're at the level cap: quests give no experience (sort:pays: the money they pay)"] = "你已满级：任务不给经验（sort:pays：它们给的金钱）"
 L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:pays: the money it pays, when the game knows it"] = "任务（你的和 Questie 的）：每个现在给你的经验（游戏的数值，否则用 QuestieDB 按你等级的）；sort:xp 最多的在前，每行都显示；pays:>1g 和 sort:pays：它给的金钱（游戏知道时）"
 L["refused Terminal (contract %d): %s"] = "拒绝了 Terminal（约定 %d）：%s"
+L["Check that the game gives Terminal what it needs: every list and window, for a problem report"] = "检查游戏是否提供 Terminal 所需的一切：每个列表和窗口，用于问题报告"
+L["Checking what Terminal needs from the game: a few seconds..."] = "正在检查 Terminal 需要从游戏获得的内容：几秒钟..."
+L["Self-test: %d of %d checks failed. They're in the window (Ctrl+C copies them), and .report adds them."] = "自检：%d 项未通过，共 %d 项检查。详情见窗口（Ctrl+C 复制），.report 也会附上。"
+L["Self-test: everything Terminal needs from the game is there (%d checks)."] = "自检：Terminal 需要的一切都在（%d 项检查）。"
+L["Terminal self-test"] = "Terminal 自检"
+L["The self-test doesn't run in combat; try .selftest again after."] = "战斗中无法自检；战斗结束后再输入 .selftest。"
+L["The self-test is still running."] = "自检仍在进行。"
 --@end-do-not-package@

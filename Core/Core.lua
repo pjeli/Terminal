@@ -375,6 +375,7 @@ function ns:GetEntries(p)
 			p._entries = p._entries or {}
 			if not p._warned then
 				p._warned = true
+				p._error = tostring(res) -- (.selftest says it)
 				self:Print(ns.L["%s: couldn't read the list: %s"]:format(p.label, tostring(res)))
 			end
 		end

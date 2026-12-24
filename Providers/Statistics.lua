@@ -34,6 +34,8 @@ local numbers = {} -- statistic id -> ST.Number's answer, forgotten with the val
 function ST.Plain(s)
 	if type(s) ~= "string" then return nil end
 	s = s:gsub("|T[^|]-GoldIcon[^|]-|t", "g"):gsub("|T[^|]-SilverIcon[^|]-|t", "s"):gsub("|T[^|]-CopperIcon[^|]-|t", "c")
+	-- (the same coins as atlas icons, "|A:coin-gold:...|a", as other windows of this client write them; 1.14.2)
+	s = s:gsub("|A[^|]-[Gg]old[^|]-|a", "g"):gsub("|A[^|]-[Ss]ilver[^|]-|a", "s"):gsub("|A[^|]-[Cc]opper[^|]-|a", "c"):gsub("|A.-|a", "")
 	s = s:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 	s = s:gsub("(%d)%s+([gsc])%f[%A]", "%1%2"):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
 	return s ~= "" and s or nil

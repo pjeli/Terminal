@@ -53,6 +53,8 @@ local ok, err = pcall(function()
 		check(r[107].color ~= nil and r[60].color == nil, "never counted: greyed")
 		check(r[60].count == 42 and r[328].count == 123405 and r[107].count == 0, "count: the number, money in copper: " .. tostring(r[328].count))
 		check(ST.Plain(GOLD) == "12g 34s 5c", "money as plain text: " .. tostring(ST.Plain(GOLD)))
+		check(ST.Plain("12 |A:coin-gold:12:12|a 34 |A:coin-silver:12:12|a 5 |A:coin-copper:12:12|a |A:other:1:1|a") == "12g 34s 5c",
+			"coins as atlas icons too: " .. tostring(ST.Plain("12 |A:coin-gold:12:12|a 34 |A:coin-silver:12:12|a")))
 		check(ns.Detail ~= nil and r[328].tip:find("Character", 1, true), "its tooltip: its category")
 		local n = 0
 		for _ in pairs(rawget(r[60], "_compact") and r[60] or {}) do n = n + 1 end

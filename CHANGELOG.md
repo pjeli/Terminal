@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.14.2 (in testing)
+
+- `.selftest` checks, in the game, what Terminal takes for granted about it: how statistics and money read, your
+  spells and quest log, a worn item's stats and tooltip, the game's names for the stats, your place on the map, the
+  flight points, Legacy, each font's file, QuestieDB, and every list Terminal has (that it reads, how many rows, how
+  long it took, and that its Enter has a button or key to press). It only reads: nothing is opened, pressed or sent.
+  The result is in a window to copy, what failed first. New file: restart the game.
+- `@statistic`: coins the game writes as atlas icons read as g, s and c too.
+
 ## 1.14.1 (in testing)
 
 **The game's data read again from the current client** (the player: "Fix all of the findings", from the whole-codebase

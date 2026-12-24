@@ -3960,4 +3960,11 @@ L["You're at the level cap: quests give no experience (\"quests that pay the mos
 L["You're at the level cap: quests give no experience (sort:pays: the money they pay)"] = "У вас максимальный уровень: задания не дают опыта (sort:pays: деньги, которые они платят)"
 L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:pays: the money it pays, when the game knows it"] = "задания (ваши и из Questie): опыт, который каждое даёт вам сейчас (число игры, иначе QuestieDB для вашего уровня); sort:xp сначала больше, каждая строка его показывает; pays:>1g и sort:pays: деньги, которые оно платит, если игра это знает"
 L["refused Terminal (contract %d): %s"] = "отказал Terminal (контракт %d): %s"
+L["Check that the game gives Terminal what it needs: every list and window, for a problem report"] = "Проверяет, даёт ли игра Terminal всё нужное: каждый список и каждое окно, для отчёта о проблеме"
+L["Checking what Terminal needs from the game: a few seconds..."] = "Проверяю, что Terminal нужно от игры: несколько секунд..."
+L["Self-test: %d of %d checks failed. They're in the window (Ctrl+C copies them), and .report adds them."] = "Самопроверка: не пройдено %d из %d проверок. Они в окне (Ctrl+C копирует), и .report их добавит."
+L["Self-test: everything Terminal needs from the game is there (%d checks)."] = "Самопроверка: всё, что Terminal нужно от игры, на месте (проверок: %d)."
+L["Terminal self-test"] = "Самопроверка Terminal"
+L["The self-test doesn't run in combat; try .selftest again after."] = "Самопроверка не запускается в бою; повторите .selftest после него."
+L["The self-test is still running."] = "Самопроверка ещё идёт."
 --@end-do-not-package@
