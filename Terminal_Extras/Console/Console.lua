@@ -1201,7 +1201,11 @@ end
 function C.PagerFind(p, dir)
 	local pg = p.pager
 	if not (pg and pg.search and pg.search ~= "") then return false end
-	local match = SH.Matcher(pg.search)
+	local match, why = SH.Matcher(pg.search)
+	if not match then
+		pg.note, p.dirty = why, true
+		return false
+	end
 	local i = pg.top + dir
 	while i >= 1 and i <= #pg.lines do
 		if match(FS.Strip(pg.lines[i])) then

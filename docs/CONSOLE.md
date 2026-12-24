@@ -23,7 +23,8 @@ has stand-ins for `.console` and `.atop` (Apps/Extras.lua) that load it the firs
   alias unalias whoami hostname uname date uptime ping free sleep true false sudo touch rm mkdir vim search link pin
   font fortune murlocsay neofetch split exit layout ps kill. Any Terminal command runs too, with or without the dot
   (`top` is `.atop`); its chat output is caught into the pane. grep: smart case, a small regular-expression subset
-  turned into Lua patterns (`a|b`, `\d \w \s \b`, sets), `-ivclnrwFhHm`; `-A/-B/-C N` the lines around each match as GNU
+  turned into Lua patterns (`a|b`, `\d \w \s \b`, sets, `{n,m}`, groups; what Lua's patterns can't say, a group repeated
+  without end as `(ab)+`, is refused with a line saying so, in sed, awk and less too), `-ivclnrwFhHm`; `-A/-B/-C N` the lines around each match as GNU
   grep prints them ("file-N-" around, "file:N:" a match, "--" between groups apart; 1.0.74), `-H` the file's name on every
   line (one file, or "(standard input)" for what was piped in).
 - `Terminal_Extras/Console/Commands.lua` (0.69.8, split from Shell.lua as they were): the looking-around commands (ls,
@@ -114,7 +115,7 @@ xargs.
 ## awk
 
 `Terminal_Extras/Console/Awk.lua` (`SH.Awk`): the real awk's everyday part, compiled to closures (`AWK.Compile`) and run per line
-inside a pcall (`AWK.Run`; next, exit, break and continue are errors caught there; every loop's passes count together toward `AWK.LOOP_MAX`, the count starting again at each check between input lines, so nested loops in BEGIN or END stop too; a string stops growing past `AWK.STRING_MAX`, a run's output past `AWK.OUTPUT_MAX`, a partial printf line is written out at `AWK.LINE_MAX`).
+inside a pcall (`AWK.Run`; next, exit, break and continue are errors caught there; every loop's passes count together toward `AWK.LOOP_MAX`, the count starting again at each check between input lines, so nested loops in BEGIN or END stop too, as does a program running longer than `AWK.TIME_MAX` ms between checks; a string stops growing past `AWK.STRING_MAX`, a run's output past `AWK.OUTPUT_MAX`, a partial printf line is written out at `AWK.LINE_MAX`).
 Rules, BEGIN/END, $0 $1 $NF, NR NF, variables and arrays (for-in, in, delete), arithmetic, comparisons, ~ !~ /regex/
 (SH.Matcher, case as typed), && || !, ?:, concatenation, assignments, ++ --, if/else, while, for, print, printf,
 length substr index split tolower toupper int sprintf; -F, -v. tsh's own: an ls -l line's columns are variables

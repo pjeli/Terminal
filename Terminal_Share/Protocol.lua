@@ -143,7 +143,10 @@ local function Clean(who) return (tostring(who or ""):gsub("[,;|/!]", "")) end
 function SSH.EncodeParts(snap)
 	snap = snap or {}
 	local places = {}
-	for i, pl in ipairs(snap.places or {}) do places[i] = Clean(pl.who) .. "/" .. tostring(pl.where) end
+	for i, pl in ipairs(snap.places or {}) do
+		if i > SSH.MAX_PLACES then break end -- (a friend reads no more)
+		places[i] = Clean(pl.who) .. "/" .. tostring(pl.where)
+	end
 	local ids, entries = {}, {}
 	for id, at in pairs(snap.items or {}) do
 		if type(id) == "number" and id > 0 and type(at) == "table" then
@@ -171,6 +174,32 @@ function SSH.Join(parts)
 	local items = {}
 	for i, id in ipairs(parts.ids) do items[i] = To36(id) .. ":" .. parts.entries[id] end
 	return parts.places .. "!" .. concat(items, ";") .. "!" .. parts.gold .. "!" .. parts.mode
+end
+
+--- The parts and their text, cut to what a friend can be sent and reads: MAX_ITEMS items, MAX_PIECES messages. What's in
+--- the first place (this character's bags) is kept first, then the lowest item numbers: the same ones from one change
+--- to the next, so a change is still sent as what changed. `kept` and `of` on the parts when some were left out.
+--- (They were cut from the text alone: the friend's list then began again whole, 150 messages, at every bag change.)
+function SSH.Fit(parts)
+	local text = SSH.Join(parts)
+	local most = (SSH.CHUNK - 3) * SSH.MAX_PIECES -- (a piece may end up to 3 short: E:Share)
+	if #text <= most and #parts.ids <= SSH.MAX_ITEMS then return parts, text end
+	local left = most - #parts.places - 32 -- (room for the gold and the mode, whatever they become)
+	local entries, n = {}, 0
+	for pass = 1, 2 do
+		for _, id in ipairs(parts.ids) do
+			local e = parts.entries[id]
+			if (e:sub(1, 2) == "0.") == (pass == 1) then
+				local size = #To36(id) + #e + 2
+				if n >= SSH.MAX_ITEMS or size > left then break end
+				entries[id], n, left = e, n + 1, left - size
+			end
+		end
+	end
+	local ids = {}
+	for _, id in ipairs(parts.ids) do if entries[id] then ids[#ids + 1] = id end end
+	local cut = { places = parts.places, entries = entries, ids = ids, gold = parts.gold, mode = parts.mode, kept = n, of = #parts.ids }
+	return cut, SSH.Join(cut)
 end
 
 --- A snapshot as text (SSH.EncodeParts, SSH.Join).
@@ -250,12 +279,13 @@ end
 --- What changed from `old` to `new` (SSH.EncodeParts), as a delta's text; nil when nothing did.
 function SSH.Delta(old, new)
 	local out = {}
+	-- (those gone first: a friend holding MAX_ITEMS takes a new one only once there's room)
+	for id in pairs(old.entries) do
+		if not new.entries[id] then out[#out + 1] = To36(id) .. ":x" end
+	end
 	for _, id in ipairs(new.ids) do
 		local e = new.entries[id]
 		if old.entries[id] ~= e then out[#out + 1] = To36(id) .. ":" .. e end
-	end
-	for id in pairs(old.entries) do
-		if not new.entries[id] then out[#out + 1] = To36(id) .. ":x" end
 	end
 	if #out == 0 and old.gold == new.gold then return nil end
 	return concat(out, ";") .. "!" .. new.gold
@@ -416,6 +446,8 @@ function SSH.KeyOfCode(code) return C.HMAC(SSH.CODE_SALT, code) end
 --   nonce                   16 hex characters, never the same twice
 --   broadcast               { routes } a hello goes to: the guild channel, friends, Battle.net friends' characters
 --   proven(claim, route)      (optional) a way just proven for that claim
+--   online(route, claim)      (optional) whether they're online, as the friend list, guild roster and Battle.net say:
+--                             true, false, or nil when none of them says
 --   offered                 (optional) an invite came in, or went (the badge, the prompt's suggestion)
 --   joined(name, key, mode, code)  (optional) a group joined by an invite: remember it
 --   where()                 (optional) where you are: a zone's uiMapID and x, y on it (0-1), and your class's file name
@@ -429,7 +461,7 @@ E.__index = E
 function SSH.Endpoint(env)
 	return setmetatable({ env = env, peers = {}, friends = {}, waiting = {}, queue = {}, tokens = SSH.BURST, refillAt = 0,
 		defaultMode = "limited", outVer = 0, recheckAt = 0, hellos = {}, tried = {}, groups = {}, snaps = {}, groupGen = 0,
-		markCache = {}, invites = {}, offers = {} }, E)
+		markCache = {}, invites = {}, offers = {}, quietTill = {} }, E)
 end
 
 -- Two records:
@@ -634,6 +666,7 @@ end
 
 SSH.INVITE_KEEP = 600 -- s an invite waits for a yes
 SSH.INVITE_SAY_GAP = 60 -- s: the same person's invite again isn't said again before this
+SSH.INVITE_NO_GAP = 600 -- s: ...nor before this once you've said no thanks to them (it still waits for a yes: .share)
 
 --- A group's secret as an invite sends it: "c:<code>" (nil: a group with no code, the tests' keys).
 local function SecretOf(g)
@@ -726,6 +759,7 @@ end
 function E:Decline(o, key)
 	if not o then return false end
 	self.offers[key] = nil
+	self.quietTill[key] = self:Now() + SSH.INVITE_NO_GAP
 	self:Send(o.route, SSH.V .. "X " .. o.id)
 	if self.env.offered then pcall(self.env.offered) end
 	return true
@@ -996,8 +1030,8 @@ function E:Snapshot(mode, fresh)
 		local snap = self.env.items(mode) or {}
 		snap.mode = mode
 		if mode ~= "all" then snap.gold = nil end -- (gold only with all, whatever items gave)
-		local parts = SSH.EncodeParts(snap)
-		s = { text = SSH.Join(parts), parts = parts }
+		local parts, text = SSH.Fit(SSH.EncodeParts(snap))
+		s = { text = text, parts = parts }
 		self.snaps[mode] = s
 	end
 	return s.text, s.parts
@@ -1035,14 +1069,11 @@ function E:Share(f, force)
 	local ver = self:Session() .. To36(self.outVer)
 	f.sentText, f.sentParts, f.sentVer, f.sentAt, f.owed, f.pingAt, f.sentMode = text, parts, ver, now, nil, now, mode
 	if letter == "D" then f.wholeAt = now end
-	-- (pieces of CHUNK characters, put back together as they were; a snapshot past MAX_PIECES is cut at its last whole
-	-- item, so it still reads, and the next goes whole)
-	local max = (SSH.CHUNK - 3) * SSH.MAX_PIECES -- (a piece may end up to 3 short: below)
-	if #payload > max then
-		local cut = payload:sub(1, max - 1):match("^(.*);") or ""
-		payload = cut .. "!!" .. mode
-		f.sentParts = nil
+	if parts and parts.kept and not self.cutSaid then
+		self.cutSaid = true -- (once a session)
+		self.env.say(L["Share: sharing %d of your %d items, the most a friend can be sent (this character's bags first)"]:format(parts.kept, parts.of))
 	end
+	-- (pieces of CHUNK characters, put back together as they were; never more than MAX_PIECES: SSH.Fit)
 	local pieces = {}
 	-- (each piece ends on a whole character: a name's "á" isn't cut in two, which the game may not send.)
 	local at, len = 1, #payload
@@ -1304,19 +1335,19 @@ function E:Receive(route, text)
 			self.env.changed()
 		end
 	elseif letter == "N" then
-		-- (an invite: said, kept until you answer or it's too old; the same person's again said once a minute at most)
+		-- (an invite: said, kept until you answer or it's too old; the same person's again said once a minute at most.
+		-- .share settings invites off: not taken; whoever sent it hears nothing, as from someone without Share)
+		if self.invitesOff then return end
 		local id, label = rest:match("^(%x+),(.+)$")
 		label = label and SSH.GroupName(label)
 		if not (ValidNonce(id) and label) then return end
 		local k = self:Key(route)
-		local old = self.offers[k]
 		self.offers[k] = { id = id, group = label, name = name, route = Reply(route), at = now }
-		-- (once a minute per person whatever the group: a new name each time said one line a second)
-		if not (old and now - (old.saidAt or 0) < SSH.INVITE_SAY_GAP) then
-			self.offers[k].saidAt = now
+		-- (once a minute per person whatever the group: a new name each time said one line a second. Kept apart from
+		-- the invite: a no thanks, which forgets that, let the next one be said at once)
+		if now >= (self.quietTill[k] or 0) then
+			self.quietTill[k] = now + SSH.INVITE_SAY_GAP
 			self.env.say(L["Share: %s invites you to share bags in the group %s. Type .share accept %s to join (or .share decline %s)"]:format(name, label, name, name))
-		else
-			self.offers[k].saidAt = old.saidAt
 		end
 		if self.env.offered then pcall(self.env.offered) end
 	elseif letter == "J" or letter == "X" then
@@ -1354,6 +1385,7 @@ function E:Receive(route, text)
 			self:JoinSecret(label, key, code)
 			self.env.say(label == o.group and L["Share: joined %s with %s; connecting"]:format(label, name)
 				or L["Share: joined %s's group %s as %s (you have a group called %s already); connecting"]:format(name, o.group, label, o.group))
+			if SSH.SharedLine then self.env.say(SSH.SharedLine(self, label)) end
 		end
 		if self.env.offered then pcall(self.env.offered) end
 	elseif letter == "P" then
@@ -1455,7 +1487,18 @@ function E:Tick()
 	local recheck = now >= self.recheckAt
 	if recheck then self.recheckAt = now + SSH.RECHECK end
 	for _, f in pairs(self.friends) do
-		if now - (f.last or now) >= SSH.IDLE_DROP then
+		-- (gone with no goodbye, a crash, or a logout whose goodbyes the game didn't take: seen online since they
+		-- connected, now offline at two looks in a row. Never seen online here, a guild roster read before they came:
+		-- left to IDLE_DROP)
+		if recheck and self.env.online then
+			local online = self.env.online(f.route, f.claim)
+			if online then f.seenOn, f.offLooks = true, 0
+			elseif online == false and f.seenOn then f.offLooks = (f.offLooks or 0) + 1
+			else f.offLooks = 0 end
+		end
+		if (f.offLooks or 0) >= 2 then
+			self:Drop(f, L["offline"])
+		elseif now - (f.last or now) >= SSH.IDLE_DROP then
 			self:Drop(f, L["no word for 30 minutes"])
 		elseif recheck and not self.env.eligible(f.route, self.peers[f.key]) then
 			self:Drop(f, L["no longer a friend or guild member"])

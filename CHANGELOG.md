@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.14.5 (in testing)
+
+- **Share, what's sent:** each place keeps its number for the session, so an item moved is sent as that item, not as your
+  whole list again. With more items than a friend can be sent, what's in your bags goes first, then the lowest item
+  numbers; it says "sharing 2954 of your 3501 items" once, and a change is still a message or two.
+- **Share, what you give:** making, joining or inviting to a group says what you share there, your location too when it's
+  on, and how to change it, by the group's final name.
+- **Share, friends gone:** one who crashes or logs out without a goodbye is dropped within about two minutes, not thirty.
+- **Share, invites:** after `.share decline`, the same person's invite isn't said again for ten minutes.
+  `.share settings invites off` ignores invites; they're on unless you turn them off.
+- **Console:** `grep`, `sed`, `awk` and `less` read `\b` at both ends of a word and `{2}`, `{2,}`, `{2,3}`; `grep -w` works
+  with `^` and `$`; a group repeated without end, `(ab)+`, says it isn't supported instead of finding nothing. An `awk`
+  program stops after a second, and the pipe commands (`sort`, `uniq`, `rev`...) work over several frames.
+- `.atop`: Backspace removes a whole letter, not part of an accented one.
+
 ## 1.14.4 (in testing)
 
 - **Quality:** `q:` and `| group by quality` ask for a colour the game or Terminal already knows before the item itself,

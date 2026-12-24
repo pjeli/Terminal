@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.14.4", when = "in testing",
+		v = "1.14.5", when = "in testing",
 		items = {
 			"The game's data is read from the current client: a beta-only Legacy challenge is no longer listed as to do, Duskwood no longer counts as a swamp for area bonuses, and @cvar lists each setting once.",
 			"New: .selftest checks that the game gives Terminal everything it needs, for when something seems broken.",
@@ -28,6 +28,10 @@ CL.LOG = {
 			"Searching by quality knows an item's colour before the game has sent the item, \"not rare\" leaves out what it can't judge yet, and the footer says when item data is still missing.",
 			"\"How do i get timbermaw rep\", or a quest like \"Gathering Materials\", is searched instead of ending at \"Nothing called ...\".",
 			"Fixed: type:bow listed crossbows; within:, dist: and bonus:here didn't follow you as you typed on; grouping or summing a very long list held the game for a moment.",
+			"Share: moving one item no longer sends your friends your whole list again, and a friend who logs out or crashes goes within two minutes, not thirty.",
+			"Share: making, joining or inviting to a group says what you share there, your location too, and how to change it.",
+			"Share: a declined invite stays quiet for ten minutes, and \".share settings invites off\" ignores them all.",
+			"Console: grep, sed and awk read \\b and {2,3} right, and awk, sort and the other pipe commands no longer hold the game on long lists.",
 		},
 	},
 	{

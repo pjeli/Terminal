@@ -368,7 +368,7 @@ function SH.Opts(args, spec, long, numbers)
 end
 
 ----------------------------------------------------------------------
--- Patterns (grep, sed): the regular expressions people type, as Lua patterns
+-- Patterns (grep, sed, awk): the regular expressions people type, as Lua patterns
 ----------------------------------------------------------------------
 
 --- A pattern's letters lower case (not a %-class's letter: %S stays %S).
@@ -384,33 +384,67 @@ end
 
 local CLASSES = { d = "%d", D = "%D", w = "[%w_]", W = "[^%w_]", s = "%s", S = "%S" }
 
---- One alternative of a regular expression as a Lua pattern.
-local function RegexToLua(re)
-	local out, i, n, inSet = {}, 1, #re, false
-	while i <= n do
-		local c = re:sub(i, i)
-		if c == "\\" and i < n then
-			local x = re:sub(i + 1, i + 1)
-			if CLASSES[x] then
-				local cls = CLASSES[x]
-				if inSet then cls = cls:gsub("^%[(.*)%]$", "%1") end
-				out[#out + 1] = cls
-			elseif x == "b" then out[#out + 1] = inSet and "" or "%f[%w_]"
-			elseif x:match("%p") then out[#out + 1] = "%" .. x
-			else out[#out + 1] = x end
-			i = i + 2
-		else
-			if inSet then
-				if c == "]" then inSet = false; out[#out + 1] = c
-				elseif c == "%" then out[#out + 1] = "%%"
-				else out[#out + 1] = c end
-			elseif c == "[" then inSet = true; out[#out + 1] = c
-				if re:sub(i + 1, i + 1) == "^" then out[#out + 1] = "^"; i = i + 1 end
-			elseif c == "%" or c == "-" then out[#out + 1] = "%" .. c
-			elseif c == "{" or c == "}" then out[#out + 1] = "%" .. c
-			else out[#out + 1] = c end
-			i = i + 1
+--- Where the piece of a regular expression starting at `i` ends: an escape, a [set], a (group), else one character. A
+--- "(" or "[" never closed: that character alone.
+local function AtomEnd(re, i)
+	local c = re:sub(i, i)
+	if c == "\\" then return math.min(i + 1, #re) end
+	if c == "[" then
+		local j = i + 1
+		if re:sub(j, j) == "^" then j = j + 1 end
+		while j <= #re do
+			local x = re:sub(j, j)
+			if x == "\\" then j = j + 1 elseif x == "]" then return j end
+			j = j + 1
 		end
+	elseif c == "(" then
+		local j = i + 1
+		while j <= #re do
+			if re:sub(j, j) == ")" then return j end
+			j = AtomEnd(re, j) + 1
+		end
+	end
+	return i
+end
+
+--- Whether a piece stands for a word's characters: true, false, or nil (a set, a dot: either).
+local function Wordish(atom)
+	if atom == "" or atom == "^" or atom == "$" then return false end
+	if atom:match("^[%w_]$") or atom == "\\w" or atom == "\\d" then return true end
+	if atom == "." or atom:sub(1, 1) == "[" and #atom > 1 or atom == "\\S" or atom == "\\D" then return nil end
+	return false
+end
+
+--- One alternative of a regular expression as a Lua pattern (its groups and {n,m} spelled out: Alternatives).
+local function RegexToLua(re)
+	local out, i, last = {}, 1, ""
+	while i <= #re do
+		local e = AtomEnd(re, i)
+		local atom = re:sub(i, e)
+		local c, x = atom:sub(1, 1), atom:sub(2, 2)
+		if atom == "\\b" then
+			-- (a word's end or its start, whichever fits what's before and after it; Lua's %f says which)
+			local before, after = Wordish(last), ""
+			if e < #re then after = re:sub(e + 1, AtomEnd(re, e + 1)) end
+			local ends
+			if before then ends = true
+			elseif Wordish(after) then ends = false
+			elseif before == nil then ends = true
+			else ends = after ~= "" and Wordish(after) == false end
+			out[#out + 1] = ends and "%f[^%w_]" or "%f[%w_]"
+		elseif c == "\\" and x ~= "" then
+			out[#out + 1] = CLASSES[x] or (x:match("%p") and "%" .. x) or x
+		elseif c == "[" and #atom > 1 then
+			-- (a set: the same in Lua, but for its classes and %)
+			out[#out + 1] = (atom:gsub("%%", "%%%%"):gsub("\\(.)", function(y)
+				if CLASSES[y] then return (CLASSES[y]:gsub("^%[(.*)%]$", "%1")) end
+				return y == "b" and "" or y:match("%p") and "%" .. y or y
+			end))
+		elseif c:match("[%%%-{}()]") then out[#out + 1] = "%" .. c
+		else out[#out + 1] = c end
+		-- (a repeat is part of what it repeats, for a \b after it)
+		if not atom:match("^[%*%+%?]$") then last = atom end
+		i = e + 1
 	end
 	return table.concat(out)
 end
@@ -435,44 +469,66 @@ local function SplitTop(re)
 	parts[#parts + 1] = table.concat(buf)
 	return parts
 end
---- The first "(...)" group outside brackets with a "|" in it: where it starts and ends, else nil.
-local function GroupOfAlternatives(re)
-	local depth, i, open, paren = 0, 1, nil, 0
+local SPELL_MAX = 100   -- patterns one regular expression is spelled out into, beside its own alternatives
+local REPEAT_MAX = 255  -- {n,m}'s most
+local LENGTH_MAX = 2000 -- characters a pattern grows to
+
+--- The first group, or {n,m}, of one alternative spelled out: what it can be instead, longest first ("lin(en|t)":
+--- "linen", "lint"; "a{2,3}": "aaa", "aa"). nil when it has none; false and why when Lua's patterns can't say it.
+local function Spell(re)
+	local i, prev = 1, nil
 	while i <= #re do
-		local c = re:sub(i, i)
-		if c == "\\" then i = i + 1
-		elseif c == "[" then depth = depth + 1 elseif c == "]" and depth > 0 then depth = depth - 1
-		elseif depth == 0 and c == "(" then
-			if paren == 0 then open = i end
-			paren = paren + 1
-		elseif depth == 0 and c == ")" and paren > 0 then
-			paren = paren - 1
-			if paren == 0 and #SplitTop(re:sub(open + 1, i - 1)) > 1 then return open, i end
+		local e = AtomEnd(re, i)
+		local atom, before = re:sub(i, e), re:sub(1, i - 1)
+		local group = e > i and atom:sub(1, 1) == "("
+		local lo, hi, close = re:match("^{(%d*),?(%d*)()}", e + 1)
+		local comma = lo and re:sub(e + 2, close - 1):find(",", 1, true)
+		if lo == "" and not (comma and hi ~= "") then lo = nil end -- ({}, {,}: as typed)
+		if lo and (atom == "^" or atom == "$" or atom == "\\b" or atom:match("^[%*%+%?|]$")) then lo = nil end
+		local rest = re:sub(lo and close + 1 or e + 1)
+		if lo then
+			lo = tonumber(lo) or 0
+			hi = not comma and lo or tonumber(hi)
+			if group and not hi then return false, L["a group repeated without end, (...)+ (...)* or (...){2,}, isn't supported here"] end
+			if lo > REPEAT_MAX or (hi or 0) > REPEAT_MAX or (hi and hi < lo) then return false, L["can't read the repeat in '%s'"]:format(re) end
+			if not hi then return { before .. atom:rep(lo) .. atom .. "*" .. rest } end
+		elseif group then
+			local q = re:sub(e + 1, e + 1)
+			if q == "*" or q == "+" then return false, L["a group repeated without end, (...)+ (...)* or (...){2,}, isn't supported here"] end
+			if q == "?" then lo, hi, rest = 0, 1, re:sub(e + 2) end
 		end
-		i = i + 1
+		if lo then
+			if hi - lo >= SPELL_MAX or #before + #atom * hi + #rest > LENGTH_MAX then return false, L["too many ways to match '%s'"]:format(re) end
+			local out = {}
+			for n = hi, lo, -1 do out[#out + 1] = before .. atom:rep(n) .. rest end
+			return out
+		elseif group then
+			local out = SplitTop(atom:sub(2, -2))
+			for k, inner in ipairs(out) do out[k] = before .. inner .. rest end
+			return out
+		end
+		i = e + 1
 	end
 	return nil
 end
+--- A regular expression's alternatives, each without a group or a {n,m}; nil and why when it can't be spelled out.
 local function Alternatives(re)
-	local out, todo = {}, SplitTop(re)
-	while #todo > 0 and #out + #todo <= 32 do
-		local alt = table.remove(todo, 1)
-		local s, e = GroupOfAlternatives(alt)
-		if s then
-			for _, inner in ipairs(SplitTop(alt:sub(s + 1, e - 1))) do
-				todo[#todo + 1] = alt:sub(1, s - 1) .. inner .. alt:sub(e + 1)
-			end
-		else
-			out[#out + 1] = alt
-		end
+	local tops, out, todo = SplitTop(re), {}, {}
+	for i = #tops, 1, -1 do todo[#todo + 1] = tops[i] end
+	while #todo > 0 do
+		local alt = table.remove(todo)
+		local ways, why = Spell(alt)
+		if ways == false then return nil, why end
+		if ways then for i = #ways, 1, -1 do todo[#todo + 1] = ways[i] end
+		else out[#out + 1] = alt end
+		if #out + #todo > #tops + SPELL_MAX then return nil, L["too many ways to match '%s'"]:format(re) end
 	end
-	for _, alt in ipairs(todo) do out[#out + 1] = alt end
 	return out
 end
 
 --- A matcher for `pattern`: function(text) -> start, end (in the text) or nil. `how`: fixed (no regular expression),
 --- ignore (case), case (match case even without a capital: else a pattern with no capital ignores case, "smart case"),
---- word (whole words).
+--- word (whole words). nil and why when the pattern asks for something that can't be done here.
 function SH.Matcher(pattern, how)
 	how = how or {}
 	local ignore = how.ignore or (not how.case and not pattern:find("%u"))
@@ -481,7 +537,9 @@ function SH.Matcher(pattern, how)
 		local p = pattern:gsub("%p", "%%%0")
 		pats[1] = p
 	else
-		for _, alt in ipairs(Alternatives(pattern)) do
+		local alts, why = Alternatives(pattern)
+		if not alts then return nil, why end
+		for _, alt in ipairs(alts) do
 			local p = RegexToLua(alt)
 			if not pcall(string.find, "", p) then p = alt:gsub("%p", "%%%0") end -- (not one: its letters as typed)
 			pats[#pats + 1] = p
@@ -489,7 +547,13 @@ function SH.Matcher(pattern, how)
 	end
 	for i, p in ipairs(pats) do
 		if ignore then p = LowerPattern(p) end
-		if how.word then p = "%f[%w_]" .. p .. "%f[^%w_]" end
+		if how.word then
+			-- (^ and $ stay outermost: only there are they the line's start and end)
+			local from, to = "", ""
+			if not how.fixed and p:sub(1, 1) == "^" then from, p = "^", p:sub(2) end
+			if not how.fixed and p:match("(%%*)%$$") and #p:match("(%%*)%$$") % 2 == 0 then to, p = "$", p:sub(1, -2) end
+			p = from .. "%f[%w_]" .. p .. "%f[^%w_]" .. to
+		end
 		pats[i] = p
 	end
 	-- (init: where in the text to look from, the text before it still the text's: an anchored ^ only at its start)

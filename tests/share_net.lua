@@ -11,7 +11,8 @@ function H.Key(pw)
 end
 
 
---- A pretend network: endpoints by lowercase name, messages delivered in order on Run().
+--- A pretend network: endpoints by lowercase name, messages delivered in order on Run(). net.online: { bob = true or
+--- false }, what the friend list says (none: nothing says). opts.ssh: another Protocol.lua's table (an older version's).
 function H.Net()
 	local net = { t = 1000, eps = {}, inbox = {}, sent = {}, says = {}, locked = false, throttle = 0, changed = 0,
 		suffix = "" } -- (suffix: how a whisper's sender is written, "-Realm"; the guild channel's never has it)
@@ -47,6 +48,7 @@ function H.Net()
 				return nil
 			end,
 			matches = function(claim, route) return SSH.ClaimIs(claim, route.target) end,
+			online = function(route) return net.online and net.online[Who(route.target)] end,
 			-- (here: ids under 1000 are consumables, 1000-1999 crafting mats; me.alt: an alt's bank, me.gold: all gold)
 			items = function(mode)
 				local keep = ({ limited = function(id) return id < 2000 end, consumables = function(id) return id < 1000 end,
@@ -80,7 +82,7 @@ function H.Net()
 				return out
 			end,
 		}
-		local ep = SSH.Endpoint(env)
+		local ep = (opts.ssh or SSH).Endpoint(env)
 		ep.me = me
 		ep.defaultMode = opts.mode or "all"
 		net.eps[name:lower()] = ep

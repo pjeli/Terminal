@@ -460,7 +460,10 @@ local function HeadTail(tail)
 		if not lines then io.err(L["no input"]) return 1 end
 		local from, to = 1, math.min(n, #lines)
 		if tail then from, to = math.max(1, #lines - n + 1), #lines end
-		for i = from, to do io.out(lines[i]) end
+		for i = from, to do
+			io.out(lines[i])
+			if i % 128 == 0 then io.sh:Check() end
+		end
 		return 0
 	end
 end
@@ -567,7 +570,8 @@ SH.Command("grep", {
 		local pattern = table.remove(rest, 1)
 		if not pattern then io.err(L["usage: grep [options] pattern [path...]"]) return 2 end
 		local recursive = opts.r or opts.R
-		local match = SH.Matcher(pattern, { ignore = opts.i, fixed = opts.F, word = opts.w })
+		local match, why = SH.Matcher(pattern, { ignore = opts.i, fixed = opts.F, word = opts.w })
+		if not match then io.err(SH.Literal(why)) return 2 end
 		local max = tonumber(opts.m)
 		local found = 0
 		-- (label: the file, said before each line only when several are read or -H; -l always says it. path false: what
@@ -660,6 +664,11 @@ SH.Command("grep", {
 -- Pipes: what was piped in, made into something else
 ----------------------------------------------------------------------
 
+--- Every 128 lines (`i`: this one's number): the pane's frame may end there, and Ctrl+C stops the line.
+local function Step(io, i)
+	if i % 128 == 0 then io.sh:Check() end
+end
+
 local function NeedInput(io, files)
 	local lines = InputLines(io, files)
 	if not lines then io.err(L["no input: pipe something in (ls | %s)"]:format(io.name)) end
@@ -676,10 +685,13 @@ SH.Command("wc", {
 		local lines = NeedInput(io, rest)
 		if not lines then return 1 end
 		local w, c = 0, 0
-		for _, l in ipairs(lines) do
-			local p = Strip(l)
-			c = c + #p + 1
-			for _ in p:gmatch("%S+") do w = w + 1 end
+		if not opts.l or opts.w or opts.c or opts.m then -- (-l alone: nothing to read in them)
+			for i, l in ipairs(lines) do
+				local p = Strip(l)
+				c = c + #p + 1
+				for _ in p:gmatch("%S+") do w = w + 1 end
+				Step(io, i)
+			end
 		end
 		if opts.l and not (opts.w or opts.c or opts.m) then io.out(Count(#lines))
 		elseif opts.w and not (opts.l or opts.c) then io.out(Count(w))
@@ -725,6 +737,33 @@ local function Number(s)
 	return tonumber(s:match("%-?%d+%.?%d*"))
 end
 
+--- A list sorted, `less` telling any two apart: in short runs, then put together, the frame ending between lines (all in
+--- one table.sort, 13,000 lines took one frame of 60 ms, and nothing can yield inside it).
+local function SortSliced(io, list, less)
+	local RUN, n = 256, #list
+	for from = 1, n, RUN do
+		local run = {}
+		for i = from, math.min(n, from + RUN - 1) do run[#run + 1] = list[i] end
+		table.sort(run, less)
+		for i, v in ipairs(run) do list[from + i - 1] = v end
+		io.sh:Check()
+	end
+	local width = RUN
+	while width < n do
+		local out = {}
+		for from = 1, n, 2 * width do
+			local a, mid, b, to = from, math.min(n, from + width - 1), from + width, math.min(n, from + 2 * width - 1)
+			while a <= mid or b <= to do
+				if b > to or (a <= mid and not less(list[b], list[a])) then out[#out + 1] = list[a] a = a + 1
+				else out[#out + 1] = list[b] b = b + 1 end
+				Step(io, #out)
+			end
+		end
+		list, width = out, width * 2
+	end
+	return list
+end
+
 SH.Command("sort", {
 	desc = L["sort lines (-r reverse, -n by number, -u once each, -k N by the Nth word or an ls -l column: -k dist)"],
 	usage = "sort [-rnuf] [-k N|column] [-t delim] [file...]",
@@ -755,10 +794,11 @@ SH.Command("sort", {
 			end
 			keys[i] = Lower(f)
 			if numeric then nums[i] = Number(f) end
+			Step(io, i)
 		end
 		local rev = opts.r
 		-- (lines with no number go last, either way round; equal lines keep their order)
-		table.sort(copy, function(a, b)
+		copy = SortSliced(io, copy, function(a, b)
 			if numeric then
 				local x, y = nums[a], nums[b]
 				if x and not y then return true end
@@ -769,9 +809,10 @@ SH.Command("sort", {
 			return a < b
 		end)
 		local last
-		for _, i in ipairs(copy) do
+		for n, i in ipairs(copy) do
 			if not (opts.u and last and keys[last] == keys[i]) then io.out(lines[i]) end
 			last = i
+			Step(io, n)
 		end
 		return 0
 	end,
@@ -788,10 +829,18 @@ SH.Command("uniq", {
 		if not lines then return 1 end
 		local function Key(l) local p = Strip(l) return opts.i and Lower(p) or p end
 		local i = 1
+		local key = lines[1] and Key(lines[1])
 		while i <= #lines do
 			local j = i
-			local key = Key(lines[i])
-			while j < #lines and Key(lines[j + 1]) == key do j = j + 1 end
+			local following -- (the line after them: read once, compared and then the next one's own)
+			while j < #lines do
+				following = Key(lines[j + 1])
+				if following ~= key then break end
+				j = j + 1
+				Step(io, j)
+			end
+			key = following
+			Step(io, i)
 			local n = j - i + 1
 			if (not opts.d or n > 1) and (not opts.u or n == 1) then
 				io.out(opts.c and (Paint("orange", ("%7d "):format(n)) .. lines[i]) or lines[i])
@@ -827,7 +876,8 @@ SH.Command("cut", {
 		local lines = NeedInput(io, rest)
 		if not lines then return 1 end
 		local ranges = Ranges(opts.f or opts.c)
-		for _, l in ipairs(lines) do
+		for n, l in ipairs(lines) do
+			Step(io, n)
 			local p = Strip(l)
 			local out = {}
 			if opts.c then
@@ -990,7 +1040,10 @@ SH.Command("nl", {
 	run = function(io)
 		local lines = NeedInput(io, io.args)
 		if not lines then return 1 end
-		for i, l in ipairs(lines) do io.out(Paint("dim", ("%6d  "):format(i)) .. l) end
+		for i, l in ipairs(lines) do
+			io.out(Paint("dim", ("%6d  "):format(i)) .. l)
+			Step(io, i)
+		end
 		return 0
 	end,
 })
@@ -1002,7 +1055,10 @@ SH.Command("tac", {
 	run = function(io)
 		local lines = NeedInput(io, io.args)
 		if not lines then return 1 end
-		for i = #lines, 1, -1 do io.out(lines[i]) end
+		for i = #lines, 1, -1 do
+			io.out(lines[i])
+			Step(io, i)
+		end
 		return 0
 	end,
 })
@@ -1014,10 +1070,12 @@ SH.Command("rev", {
 	run = function(io)
 		local lines = NeedInput(io, io.args)
 		if not lines then return 1 end
-		for _, l in ipairs(lines) do
-			local chars = {}
-			for ch in Strip(l):gmatch("[%z\1-\127\194-\244][\128-\191]*") do table.insert(chars, 1, ch) end
-			io.out(SH.Literal(table.concat(chars)))
+		for n, l in ipairs(lines) do
+			local chars, back = {}, {}
+			for ch in Strip(l):gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
+			for i = #chars, 1, -1 do back[#back + 1] = chars[i] end
+			io.out(SH.Literal(table.concat(back)))
+			Step(io, n)
 		end
 		return 0
 	end,
@@ -1039,7 +1097,10 @@ SH.Command("shuf", {
 			copy[i], copy[j] = copy[j], copy[i]
 		end
 		local n = math.min(#copy, tonumber(opts.n) or #copy)
-		for i = 1, n do io.out(copy[i]) end
+		for i = 1, n do
+			io.out(copy[i])
+			Step(io, i)
+		end
 		return 0
 	end,
 })
@@ -1072,8 +1133,9 @@ SH.Command("tr", {
 		local to = TrSet(rest[2] or "")
 		local map = {}
 		for i, c in ipairs(from) do map[c] = opts.d and "" or (to[i] or to[#to] or c) end
-		for _, l in ipairs(io.stdin) do
-			io.out(SH.Literal((Strip(l):gsub(".", function(c) return map[c] end))))
+		for i, l in ipairs(io.stdin) do
+			io.out(SH.Literal((Strip(l):gsub(".", map))))
+			Step(io, i)
 		end
 		return 0
 	end,
@@ -1092,10 +1154,12 @@ SH.Command("sed", {
 		local esep = sep:gsub("%p", "%%%0")
 		local pat, rep, flags = script:match("^s" .. esep .. "(.-)" .. esep .. "(.-)" .. esep .. "(%a*)$")
 		if not pat then io.err(L["unterminated `s' command"]) return 1 end
-		local match = SH.Matcher(pat, { ignore = flags:find("i") ~= nil, case = not flags:find("i") })
+		local match, why = SH.Matcher(pat, { ignore = flags:find("i") ~= nil, case = not flags:find("i") })
+		if not match then io.err(SH.Literal(why)) return 1 end
 		local global = flags:find("g") ~= nil
 		rep = rep:gsub("&", "\2")
-		for _, l in ipairs(lines) do
+		for n, l in ipairs(lines) do
+			Step(io, n)
 			local p = Strip(l)
 			local out, pos = {}, 1
 			while pos <= #p do
@@ -1126,7 +1190,8 @@ SH.Command("sum", {
 		local lines = NeedInput(io, rest)
 		if not lines then return 1 end
 		local total, n, lo, hi = 0, 0, nil, nil
-		for _, l in ipairs(lines) do
+		for i, l in ipairs(lines) do
+			Step(io, i)
 			local v = Number(Field(Strip(l), tonumber(opts.f)))
 			if v then
 				total, n = total + v, n + 1
@@ -1195,7 +1260,10 @@ SH.Command("tee", {
 		local opts, rest = SH.Opts(io.args, "a")
 		if not opts then io.err(rest) return 2 end
 		local lines = io.stdin or {}
-		for _, l in ipairs(lines) do io.out(l) end
+		for i, l in ipairs(lines) do
+			io.out(l)
+			Step(io, i)
+		end
 		if rest[1] then
 			local target = WriteTarget(io.sh, rest[1])
 			if not target then io.err(SH.Literal(rest[1]) .. ": " .. L["Read-only file system (write to /tmp)"]) return 1 end

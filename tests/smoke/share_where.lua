@@ -131,14 +131,15 @@ do
 	out = SSH.SettingsCmd("bogus on")
 	check(out and out[1]:find("bogus"), ".share settings bogus: said there's none: " .. tostring(out and out[1]))
 	out = SSH.SettingsCmd("list")
-	check(out and #out == 3 and out[2]:find("location = off") and out[3]:find("openmap = off"), ".share settings list: each in chat: " .. tostring(out and out[2]))
+	check(out and #out == 4 and out[2]:find("location = off") and out[3]:find("invites = on") and out[4]:find("openmap = off"), ".share settings list: each in chat: " .. tostring(out and out[2]))
 	out = SSH.SettingsCmd("location maybe")
 	check(out and out[1]:find("on or off"), "a value that's neither: said how")
 	check(SSH.RESERVED.settings, "a group can't be called settings")
 	-- its row: Enter turns it on
 	local rows = {}
 	SSH.SettingRows(rows)
-	check(#rows == 2 and rows[1].name == "Share your location" and rows[1].staysOpen and rows[2].shareSetting == "openmap", "its row: Share your location (and OpenMap's after it, 1.2.7)")
+	check(#rows == 3 and rows[1].name == "Share your location" and rows[1].staysOpen and rows[2].shareSetting == "invites" and rows[3].shareSetting == "openmap",
+		"its row: Share your location (invites' and OpenMap's after it, 1.2.7)")
 	local printWas = ns.Print
 	ns.Print = function() end
 	rows[1].activate(rows[1])

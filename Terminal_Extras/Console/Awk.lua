@@ -20,6 +20,8 @@ SH.Awk = AWK
 -- own and began again each pass of the loop around it: two nested loops ran 10^10 times, the game frozen)
 AWK.LOOP_MAX = 100000     -- loop passes, every loop's together, in BEGIN, END or between the shell's checks (every
                           -- 128 lines, where it may yield): one that never ends stops here
+AWK.TIME_MAX = 1000       -- ms a program runs between those checks: a loop's passes joining an ever longer string, or
+                          -- filling a line's thousands of fields, took 15 s without reaching the others' limits
 AWK.STRING_MAX = 1000000  -- characters a string grows to by joining (s = s s doubles it)
 AWK.OUTPUT_MAX = 4000000  -- characters a run puts out
 AWK.LINE_MAX = 10000      -- printf without a newline: a line put out once it's this long, not grown without end
@@ -80,6 +82,13 @@ local OPS2 = { ["&&"] = true, ["||"] = true, ["=="] = true, ["!="] = true, ["<="
 local ESCAPES = { n = "\n", t = "\t", ['"'] = '"', ["\\"] = "\\", ["/"] = "/", r = "\r" }
 
 local function Oops(msg) error({ awk = msg }, 0) end
+
+--- How long, in ms, since the run last could stop (R.since). A clock begun again by someone else: from now.
+local function Since(R)
+	local now = debugprofilestop and debugprofilestop() or 0
+	if not R.since or now < R.since then R.since = now end
+	return now - R.since
+end
 
 --- The program's tokens: { t = "num" | "str" | "regex" | "name" | "kw" | "op" | "nl" | "eof", v }.
 function AWK.Lex(src)
@@ -191,7 +200,8 @@ function AWK.Compile(src)
 			return { f = function() return v end }
 		end
 		if Accept("regex") then
-			local m = SH.Matcher(k.v, { case = true })
+			local m, why = SH.Matcher(k.v, { case = true })
+			if not m then Oops(why) end
 			return { f = function(R) return m(Str(R.Field(0))) and 1 or 0 end, regex = m }
 		end
 		if Accept("op", "(") then
@@ -358,7 +368,11 @@ function AWK.Compile(src)
 			local a, b = e, Compare_()
 			local fixed = b.regex
 			e = { f = function(R)
-				local m = fixed or SH.Matcher(Str(b.f(R)), { case = true })
+				local m, why = fixed, nil
+				if not m then
+					m, why = SH.Matcher(Str(b.f(R)), { case = true })
+					if not m then Oops(why) end
+				end
 				local hit = m(Str(a.f(R))) ~= nil
 				if negate then hit = not hit end
 				return hit and 1 or 0
@@ -473,6 +487,7 @@ function AWK.Compile(src)
 		local n = (R.steps or 0) + 1
 		R.steps = n
 		if n > AWK.LOOP_MAX then Oops(L["a loop that never ended"]) end
+		if n % 16 == 0 and Since(R) > AWK.TIME_MAX then Oops(L["it took too long"]) end
 		local ok, e = pcall(body, R)
 		if ok then return true end
 		if e == BREAK then return false end
@@ -767,6 +782,7 @@ function AWK.Run(prog, lines, opts)
 
 	local stop
 	for _, b in ipairs(prog.begins) do
+		R.since = nil
 		local ok, why = Guard(b)
 		if not ok then
 			if why ~= "exit" then opts.err(why) return 2 end
@@ -774,6 +790,7 @@ function AWK.Run(prog, lines, opts)
 			break
 		end
 	end
+	R.since = nil
 	if not stop and (#prog.rules > 0 or #prog.ends > 0) then
 		for i, raw in ipairs(lines or {}) do
 			R.NR, R.raw, R.line, R.parts, R.modified = i, raw, FS.Strip(raw), nil, false
@@ -790,11 +807,15 @@ function AWK.Run(prog, lines, opts)
 				break
 			end
 			-- (the shell may yield there, and Ctrl+C stops it: the loops' count begins again)
-			if opts.check and i % 128 == 0 then opts.check() R.steps = 0 end
+			if opts.check and (i % 128 == 0 or Since(R) > 4) then
+				opts.check()
+				R.steps, R.since = 0, nil
+			end
 		end
 	end
 	R.line, R.parts, R.long = R.line or "", nil, nil
 	for _, e in ipairs(prog.ends) do
+		R.since = nil
 		local ok, why = Guard(e)
 		if not ok then
 			if why ~= "exit" then opts.err(why) return 2 end

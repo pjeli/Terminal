@@ -90,7 +90,10 @@ A -> B   5G id,c:<code>     the code (only a code: a key sent bare, "k:<hex>", a
 
 - The code goes only to the character the invite went to (the server's word for who said yes), only after their yes,
   within 10 minutes (`INVITE_KEEP`). A code is taken only from who you said yes to, for that invite; no code
-  pushed to a group is taken (there's no such message: an earlier build's "W" is ignored). The same invite again within a minute isn't said again. One unanswered is
+  pushed to a group is taken (there's no such message: an earlier build's "W" is ignored). The same person's invite again within a minute isn't said again, nor within ten of your no thanks
+  (`INVITE_NO_GAP`; it still waits for a yes). `.share settings invites off`: none are taken, and the sender isn't told.
+  Making, joining or inviting to a group says what you share there, by the name it has here, and how to change it
+  (`SSH.SharedLine`). One unanswered is
   said when it runs out ("they may need a newer Terminal": 0.69 speaks protocol 4 and ignores them). A group with no
   code (the tests' keys) isn't invited to.
 - A goodbye heard during a handshake leaves the handshake going (it was for the connection before it).
@@ -182,7 +185,8 @@ friend, or every 2 s per message for a big snapshot; what didn't change isn't se
                            gold    copper in base 36, or empty
                            mode    what they share (limited, all, ...)
 5U ver,base,i,n,payload  what changed since snapshot `base`: "id:entry;id:x;...!gold" (x: gone). Sent when the
-                         friend has `base` whole, the places and mode are the same, and it's under half the size
+                         friend has `base` whole, the places and mode are the same, and it's under half the size.
+                         What's gone comes first (a friend holding 3000 items has room for the new ones then)
 5R                       I don't have your `base`: the next goes whole
 5R n                     (0.60.0) I've just connected to you as a new friend: whole, unless you already sent it whole
                          since this way came up (you may still have had me, the same session, and sent only changes:
@@ -211,10 +215,18 @@ joined later; `.share share <mode>` too). A friend gets the modes of the groups 
 | `none` | connect and see, share nothing |
 
 - The bank is a place of its own in a snapshot (`k`), the bags another (`b`): a friend's row says them apart.
+- A place keeps its number for the session, whatever order @stored gives them in, one with nothing left in it too, and a
+  new one comes last (`SSH.Snapshot`): another order was another snapshot, sent whole for one item moved.
+- More than goes in a snapshot (3000 items, 150 messages, 64 places): what's in this character's bags first, then the
+  lowest item numbers (`SSH.Fit`), said once a session ("sharing 2954 of your 3501 items"). What was sent is what the next
+  change is worked out from, so a change is still a message or two.
 - One snapshot is made per mode in use among your groups (at most four), once a bag change, for every friend it goes
   to; the delta from the last one is worked out once for every friend who had it (`E:DeltaOf`).
-- A friend's items are dropped after 30 minutes without a word, on goodbye, and within a minute of their no
-  longer being a friend or guild member. What was still queued for them goes with them.
+- A friend's items are dropped after 30 minutes without a word, on goodbye, within a minute of their no
+  longer being a friend or guild member, and within two of their going offline with no goodbye (a crash, or a logout: the
+  game takes ten messages at once, so with more friends some goodbyes never go). `env.online` says it, from the friend
+  list, the guild roster and Battle.net: online on any is online, and one never seen online here isn't believed offline.
+  A roster the game says changed is asked for again (every 30 s at most) while someone's connected. What was still queued for them goes with them.
 - Data or a ping from a friend you aren't connected to (you /reloaded) makes
   you say hello to them again (at most every 30 s).
 - Sends go through a queue: six at once, then one a second (the game allows ten, then one a second); a
@@ -271,7 +283,8 @@ search for their name or zone finds it. The question (`ns.SharePlaces`, Question
 friends", "friends location" (`@shared where`), and "where is bob" only when Bob shares his (else it's a search).
 
 `.share settings` (`SSH.SETTINGS`, in `TerminalShareDB.settings`): alone, the settings as rows (`@shared setting`);
-`.share settings list` in chat; `.share settings <name> on|off|toggle`. `.share` says which groups share your location.
+`.share settings list` in chat; `.share settings <name> on|off|toggle`. They are `location`, `invites` (hearing invites:
+on unless turned off) and `openmap`. `.share` says which groups share your location.
 The words these take (on, off, toggle, global...) can't be a group's name.
 
 **On the world map** (1.2.3, `Terminal_Share/Dots.lua`, the player: "a regular class-colored dot"): each friend's place
@@ -347,7 +360,7 @@ tooltip, fade), which any addon can use for its own.
 | `.share connect [name]` | say hello again: to one friend, or to everyone |
 | `.share limited \| all \| mats \| consumables \| none` | what you share in every group (`.share share <mode>` too) |
 | `.share off` | leave every group, say goodbye, drop everything |
-| `.share settings` | Share's settings as rows (`list`: in chat); `.share settings location on` shares where you are |
+| `.share settings` | Share's settings as rows (`list`: in chat); `.share settings location on` shares where you are, `.share settings invites off` ignores invites |
 
 ## Code
 
@@ -366,7 +379,9 @@ tooltip, fade), which any addon can use for its own.
   `tests/smoke/share_groups.lua` (groups: what each sees, a code not matching, joining and leaving, five at once,
   the review's cases), `tests/smoke/share_game.lua` (the game's events and calls, the prompt, searches, nothing saved),
   `tests/smoke/share_perf.lua` (bursts of events, the queue's order, roster events), `tests/smoke/share_review.lua`
-  (0.60.0 review: the ticker after a login, reconnecting after a drop, the guild channel, pings, pieces) and
+  (0.60.0 review: the ticker after a login, reconnecting after a drop, the guild channel, pings, pieces),
+  `tests/smoke/share_steady.lua` (places' numbers, more items than fit, friends gone offline, invites said and turned off,
+  1.14.0's messages read) and
   `tests/smoke/share_mask.lua` (a code or password typed: the tab strip and completions).
   The pretend network they share is `tests/share_net.lua`.
 - `@shared` rows are compact (Terminal's lazy rows: an item's quality, icon, link and tooltip lines made when shown),

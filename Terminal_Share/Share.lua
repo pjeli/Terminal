@@ -430,7 +430,7 @@ SSH.Saved = Saved
 -- opens them, "@shared setting"; Enter turns one on or off), and .share settings <name> on|off.
 ----------------------------------------------------------------------
 
-SSH.SETTINGS_ORDER = { "location" }
+SSH.SETTINGS_ORDER = { "location", "invites" }
 SSH.SETTINGS = {
 	location = {
 		default = false,
@@ -438,6 +438,13 @@ SSH.SETTINGS = {
 		desc = L["Friends you're connected to by Share see where you are: a class-coloured dot on their world map, and a row in their searches (Enter: a waypoint on you). Sent as you move, every 15 s or more with many friends (every minute standing still), never from a dungeon, raid or battleground. A group's own setting (.share <group> location on or off) wins over this one."],
 		words = "location position coordinates map waypoint gps", -- (no "where...": "@shared where" is friends' places)
 		apply = function(on) if SSH.game then SSH.game:SetWhere(on) end end,
+	},
+	invites = {
+		default = true,
+		name = L["Hear invites to share"],
+		desc = L["Friends and guild members can invite you to a group of theirs: a line in chat, and nothing is shared until you say yes. Off: their invites are ignored, and they aren't told. Yours to others work either way."],
+		words = "invites invitations",
+		apply = function(on) if SSH.game then SSH.game.invitesOff = not on end end,
 	},
 }
 
@@ -880,6 +887,18 @@ function SSH.NewGroup(ep, name)
 	return ep.groups[name]
 end
 
+--- What you share in a group, said as you make it, join it or invite to it: the mode in plain words, your location when
+--- it goes there too, and how to change them.
+function SSH.SharedLine(ep, group)
+	local g = ep.groups[group]
+	if not g then return nil end
+	local said = MODE_SAID[g.mode] or g.mode
+	if ep:GroupWhere(g) then
+		return L["Share: you share %s in %s, and your location; .share %s all (or limited, mats, consumables, none) and .share %s location off change it"]:format(said, group, group, group)
+	end
+	return L["Share: you share %s in %s; .share %s all (or limited, mats, consumables, none) changes it"]:format(said, group, group)
+end
+
 --- `.share join <group> <code>`: a code a friend gave you (typed, or pasted from the copy box).
 function SSH.JoinWithCode(ep, group, code)
 	local n = 0
@@ -896,7 +915,7 @@ function SSH.JoinWithCode(ep, group, code)
 	SSH.StartTicker()
 	SSH.Badge()
 	ns:Changed("shared") -- (its own location row)
-	return { L["Share: joined %s with its code; saying hello to your friends and guild"]:format(group) }
+	return { L["Share: joined %s with its code; saying hello to your friends and guild"]:format(group), SSH.SharedLine(ep, group) }
 end
 
 --- `.share invite <name> [group]`. `list`: who you can invite (SSH.Invitable's; the tests give their own).
@@ -948,8 +967,7 @@ function SSH.InviteCmd(ep, rest, list)
 	end
 	ep:Invite(person.route, person.name, group)
 	lines[#lines + 1] = L["Share: invited %s to %s. Once they type .share accept, you're connected (the invite waits 10 minutes)"]:format(person.name, group)
-	local mode = ep.groups[group].mode
-	lines[#lines + 1] = L["Share: you share %s in %s; .share %s all (or limited, mats, consumables, none) changes it"]:format(MODE_SAID[mode] or mode, group, group)
+	lines[#lines + 1] = SSH.SharedLine(ep, group)
 	SSH.StartTicker()
 	SSH.Badge()
 	return lines
@@ -972,10 +990,9 @@ function SSH.AnswerCmd(ep, rest, no)
 	if o.accepted then return { L["Share: you said yes to %s already; the code is on its way"]:format(o.name) } end
 	ep:Accept(o)
 	SSH.StartTicker()
-	local db = Saved()
-	local mode = MODES[db.mode] and db.mode or ep.defaultMode
-	return { L["Share: yes to %s's invite to %s; joining in a moment"]:format(o.name, o.group),
-		L["Share: you'll share %s there; .share %s all (or limited, mats, consumables, none) changes it"]:format(MODE_SAID[mode] or mode, o.group) }
+	-- (what you share there is said once it's joined, by the name it has then: yours may have that one already, and the
+	-- command said here changed the other group)
+	return { L["Share: yes to %s's invite to %s; joining in a moment"]:format(o.name, o.group) }
 end
 
 --- The group a command names (`rest`), or the only one you're in: the group's name, or nil and a line saying why.
@@ -1009,7 +1026,7 @@ function SSH.NewCmd(ep, rest)
 	if ep.groups[group] then return { L["Share: you're in %s already; .share invite <name> %s invites a friend to it"]:format(group, group) } end
 	local g, why = SSH.NewGroup(ep, group)
 	if not g then return { why } end
-	return { L["Share: made %s, with a code nobody can guess. Invite friends: .share invite <name> %s"]:format(group, group) }
+	return { L["Share: made %s, with a code nobody can guess. Invite friends: .share invite <name> %s"]:format(group, group), SSH.SharedLine(ep, group) }
 end
 
 --- `.share rename <group> <new name>`: what you call a group (yours alone: a friend's name for it stays theirs).
@@ -1099,7 +1116,7 @@ ns:RegisterCommand("share", {
 		out[#out + 1] = { "new", L["make a group with a code: .share new <group>"] }
 		if ep and ep:On() then out[#out + 1] = { "rename", L["call a group something else (only for you): .share rename <group> <new name>"] } end
 		out[#out + 1] = { "connect", L["say hello to one friend again: .share connect <name>"] }
-		out[#out + 1] = { "settings", L["Share's settings: sharing your location with friends (off unless you turn it on)"] }
+		out[#out + 1] = { "settings", L["Share's settings: sharing your location with friends (off unless you turn it on), hearing their invites"] }
 		for _, m in ipairs(MODE_ORDER) do out[#out + 1] = { m, L["share %s"]:format(MODE_SAID[m]) } end
 		local names = {}
 		for n in pairs(ep and ep.groups or {}) do names[#names + 1] = n end
@@ -1375,6 +1392,12 @@ local function Ambig(name)
 	return name
 end
 
+--- A name as Canon writes it, your own realm left off ("bob-realm", as the roster has it: "bob", as the friend list).
+local function Bare(c, realm)
+	if realm ~= "" and #c > #realm + 1 and c:sub(-#realm - 1) == "-" .. realm then return c:sub(1, -#realm - 2) end
+	return c
+end
+
 -- friends, guild members and Battle.net friends' characters, read at most every 10 s; after their events (peopleStale)
 -- at most every 2 s
 local people, peopleAt, peopleStale = nil, -100, nil
@@ -1384,6 +1407,14 @@ local function People()
 	peopleStale = nil
 	local realm = MyRealm()
 	local names, bn, guild, guids, bnNames = {}, {}, {}, {}, {}
+	-- (whether each is online: true when the friend list, the roster or Battle.net says so, false when one says they
+	-- aren't and none that they are)
+	local on, bnFriends = {}, {}
+	local function online(name, v)
+		if ns.Secret(v) then return end
+		local c = Bare(Canon(name), realm)
+		if c ~= "" then on[c] = on[c] or (v and true or false) end
+	end
 	local function add(set, name, shown)
 		local c = Canon(name)
 		if c == "" then return end
@@ -1396,15 +1427,17 @@ local function People()
 		local n = type(f) == "table" and Str(f.name)
 		if n then
 			add(names, n, Ambig(n))
+			online(n, f.connected)
 			local guid = Str(f.guid)
 			if guid then add(guids, n, guid) end
 		end
 	end
 	for i = 1, (_G.IsInGuild and Safe(_G.IsInGuild) and Num(Safe(_G.GetNumGuildMembers)) or 0) do
-		local n, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, g17 = Safe(_G.GetGuildRosterInfo, i)
+		local n, _, _, _, _, _, _, _, here, _, _, _, _, _, _, _, g17 = Safe(_G.GetGuildRosterInfo, i)
 		n = Str(n)
 		if n then
 			add(names, n, Ambig(n)); add(guild, n, true)
+			online(n, here)
 			-- (the roster's 17th answer: the character's GUID)
 			local guid = Str(g17)
 			if guid then add(guids, n, guid) end
@@ -1418,6 +1451,8 @@ local function People()
 	for i = 1, (Num(Safe(_G.BNGetNumFriends)) or 0) do
 		local a = B and B.GetFriendAccountInfo and Safe(B.GetFriendAccountInfo, i)
 		if type(a) == "table" then
+			local bnetID = Num(a.bnetAccountID)
+			if bnetID then bnFriends[bnetID] = true end
 			local accounts = {}
 			local nGames = B.GetFriendNumGameAccounts and Num(Safe(B.GetFriendNumGameAccounts, i)) or 0
 			for j = 1, nGames do accounts[#accounts + 1] = Safe(B.GetFriendGameAccountInfo, i, j) end
@@ -1448,12 +1483,14 @@ local function People()
 					if not names[Canon(char)] then add(bnNames, char, true) end
 					add(names, char, char)
 					add(names, full, char)
+					online(char, true)
+					online(full, true)
 				end
 			end
 		end
 	end
 	people, peopleAt = { names = names, bn = bn, guild = guild, guids = guids, bnNames = bnNames, guildN = Num(Safe(_G.GetNumGuildMembers)) or 0,
-		skipped = skipped, realm = realm }, now
+		skipped = skipped, realm = realm, on = on, bnFriends = bnFriends }, now
 	return people
 end
 SSH.People = People
@@ -1484,6 +1521,20 @@ local function Eligible(route, peer)
 	local inGuild = _G.IsInGuild and Safe(_G.IsInGuild)
 	if peer and peer.viaGuild and P.guildN == 0 and inGuild then return peer.name or Ambig(sender) end
 	return nil
+end
+
+--- Whether a friend is online: true, false (offline, or their Battle.net friend on another character), or nil when
+--- nothing here says.
+local function Online(route, claim)
+	local P = People()
+	if route.kind == "bn" then
+		local b = P.bn[route.id]
+		local name, c = tostring(claim or ""):match("^(.-)@") or "", b and Canon(b.name)
+		if b and (name == c or name:sub(1, #c + 1) == c .. "-") then return true end -- (else on another character)
+		if not (route.bnetID and P.bnFriends[route.bnetID]) then return nil end -- (no longer a friend, or not read)
+		return P.on[name] or false
+	end
+	return P.on[Bare(Canon(route.target), P.realm)]
 end
 
 -- A name claimed over Battle.net, with a surname Battle.net didn't give, kept by the Battle.net account first proven
@@ -1647,15 +1698,28 @@ function SSH.StoredMoved(ep)
 	return false
 end
 
-function SSH.Snapshot(mode)
+-- (each mode's places keep their number for the session, one with nothing in it left now too, and a new one comes last:
+-- items are sent by their place's number, and numbered afresh each time, in the order pairs() gave @stored's holders,
+-- one item more or less in a bag sent every friend everything again)
+local placesOf = {}
+SSH.placesOf = placesOf
+
+function SSH.Snapshot(mode, again)
 	local me = ns.CharacterName and ns.CharacterName() or "?"
-	local places, index, items = {}, {}, {}
+	local known = placesOf[mode]
+	if not known or known.me ~= me then
+		known = { me = me, places = {}, index = {} }
+		placesOf[mode] = known
+	end
+	local places, index, items = known.places, known.index, {}
+	local used, nUsed = {}, 0
 	local function place(who, where)
 		local k = who .. "/" .. where
 		if not index[k] then
 			places[#places + 1] = { who = who, where = where }
 			index[k] = #places
 		end
+		if not used[k] then used[k], nUsed = true, nUsed + 1 end
 		return index[k]
 	end
 	local function add(id, pi, n)
@@ -1688,6 +1752,11 @@ function SSH.Snapshot(mode)
 				if h.mine and h.where == "bank" and (h.count or 0) > 0 and want(id) then add(id, place(me, "k"), h.count) end
 			end
 		end
+	end
+	-- (more than a friend reads, some of them empty by now: numbered again, those left out)
+	if #places > SSH.MAX_PLACES and nUsed < #places and not again then
+		placesOf[mode] = nil
+		return SSH.Snapshot(mode, true)
 	end
 	return { places = places, items = items, gold = gold }
 end
@@ -1865,6 +1934,7 @@ SSH.game = SSH.Endpoint({
 	send = Send,
 	eligible = Eligible,
 	matches = Matches,
+	online = Online,
 	items = SSH.Snapshot,
 	locked = function() return ns.ChatLocked and ns.ChatLocked() or false end,
 	changed = function() ns:Changed("shared"); SSH.Badge() end,
@@ -1929,6 +1999,12 @@ function SSH.OnEvent(event, ...)
 	elseif event == "FRIENDLIST_UPDATE" or event == "GUILD_ROSTER_UPDATE" or event == "BN_FRIEND_INFO_CHANGED"
 		or event == "BN_FRIEND_LIST_SIZE_CHANGED" or event == "BN_FRIEND_ACCOUNT_ONLINE" or event == "BN_FRIEND_ACCOUNT_OFFLINE" then
 		peopleStale = true
+		-- (the roster changed: asked for again, or a guildmate gone would show online until something else reads it)
+		if event == "GUILD_ROSTER_UPDATE" and (...) == true and next(ep.friends) and GetTime() - (SSH.rosterAsked or -100) >= 30 then
+			SSH.rosterAsked = GetTime()
+			local ask = C_GuildInfo and C_GuildInfo.GuildRoster or _G.GuildRoster
+			if ask then Safe(ask) end
+		end
 	elseif event == "PLAYER_LOGOUT" then
 		ep:Bye()
 	elseif event == "PLAYER_LOGIN" then
@@ -1940,6 +2016,7 @@ function SSH.OnEvent(event, ...)
 		if ns.db then ns.db.sshShare = nil end
 		ep.defaultMode = MODES[db.mode] and db.mode or "limited"
 		ep.whereOn = SSH.Setting("location") == true -- (said to friends as they connect)
+		ep.invitesOff = SSH.Setting("invites") == false
 		SSH.Restore(ep) -- (the groups remembered: connected again by itself)
 	end
 end

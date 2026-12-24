@@ -715,7 +715,7 @@ function B.Key(key)
 	elseif key == "DOWN" then state.sel = state.sel + 1
 	elseif key == "PAGEUP" then state.sel = state.sel - fit
 	elseif key == "PAGEDOWN" then state.sel = state.sel + fit
-	elseif key == "BACKSPACE" then state.filter = state.filter:sub(1, -2); state.sel, state.fresh = 1, true
+	elseif key == "BACKSPACE" then state.filter = state.filter:gsub("[%z\1-\127\194-\244][\128-\191]*$", ""); state.sel, state.fresh = 1, true
 	else return end
 	B.Refilter(); B.DrawText(); B.DrawBars(1)
 end
