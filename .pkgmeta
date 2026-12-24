@@ -9,6 +9,7 @@ ignore:
   - CHANGELOG.md
   - CLAUDE.md
   - CURSEFORGE.md
+  - README.md
   - Locales/enUS.lua
   - RELEASE_NOTES.md
 

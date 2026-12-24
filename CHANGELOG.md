@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.8 (in testing)
+
+- The repository has a README: what Terminal is, how to install it, how to report a problem, and how to work on it. (Not
+  in the package.)
+
 ## 1.14.7 (in testing)
 
 - `.theme reset` resets the look only: colours, font, size, animations, fuzzy finding's glow. Your other settings stay. The
