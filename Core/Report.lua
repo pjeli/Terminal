@@ -5,7 +5,7 @@ local L = ns.L
 -- can't open a page, write the clipboard or send anything, so it's text in the copy window, selected: Ctrl+C, then
 -- paste. What it holds: what you say happened, the result it's about (the row menu's "Report a problem"), the last
 -- searches that found nothing, Terminal's and the game's versions, the addons Terminal found, blocked actions,
--- Terminal's errors BugSack caught, and Terminal's last steps. Your characters', alts' and guild's names become "you",
+-- Terminal's errors (those it caught itself, those BugSack caught), and Terminal's last steps. Your characters', alts' and guild's names become "you",
 -- "alt 1", "your guild"; nothing leaves the game unless you paste it. Pointed to where a report helps: a search that
 -- found nothing (Simple mode's row, Advanced's footer), an action the game blocked, an error of Terminal's (BugSack),
 -- and the row menu. Written in English like .debug log (the author reads it), what the player is told through L[].
@@ -38,10 +38,8 @@ function R.Names()
 	Add(ns.CharacterName and ns.CharacterName(), "you")
 	Add(_G.UnitName and (ns.Safe(_G.UnitName, "player")), "you")
 	local n = 0
-	for _, m in ipairs({ ns.Mail, ns.Experience, ns.Lockouts }) do
-		for _, alt in ipairs(m and m.AltNames and m.AltNames() or {}) do
-			if not seen[alt] then n = n + 1; Add(alt, "alt " .. n) end
-		end
+	for _, alt in ipairs(ns.Saved.AltNames()) do
+		if not seen[alt] then n = n + 1; Add(alt, "alt " .. n) end
 	end
 	Add(_G.GetGuildInfo and (ns.Safe(_G.GetGuildInfo, "player")), "your guild")
 	table.sort(out, function(a, b) return #a[1] > #b[1] end)
@@ -130,11 +128,18 @@ function R.Lines(opts)
 	end
 	local D = ns.Debug
 	if D and (D.count or 0) > 0 then
-		local last = D.events and D.events[#D.events]
+		local last = D.Newest() -- (Terminal's own: the list holds other addons' blocks too)
 		lines[#lines + 1] = ("Blocked actions this session: %d (newest: %s)"):format(D.count, tostring(last and last.func or "?"))
 	end
 	local calls = D and D.BlockedCalls and D.BlockedCalls() or {}
 	if #calls > 0 then lines[#lines + 1] = "Calls not tried again: " .. table.concat(calls, ", ") end
+	local caught = D and D.ErrorLines and D.ErrorLines() or {}
+	if #caught > 0 then
+		lines[#lines + 1] = "Errors Terminal caught, newest first:"
+		for _, m in ipairs(caught) do lines[#lines + 1] = Plain(m) end
+	end
+	-- (.selftest, when it was run: what failed)
+	for _, l in ipairs(ns.SelfTest and ns.SelfTest.ForReport() or {}) do lines[#lines + 1] = Plain(l) end
 	local errs = BugErrors()
 	if #errs > 0 then
 		lines[#lines + 1] = "Errors (BugSack), newest first:"

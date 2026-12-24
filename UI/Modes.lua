@@ -245,7 +245,8 @@ function UI:FuzzyPop(e, advanced)
 		local cat = E and E.CategoryOf and E.CategoryOf(e)
 		self.category, self.categoryAuto = cat, nil -- (straight into its category: no list of categories first)
 	end
-	ns:Trace(("fuzzy find: %s -> %s %q"):format(tostring(e.name), advanced and "Advanced" or "Simple", ns.MaskSecret(text)))
+	ns:Trace(("fuzzy find: %s -> %s %s"):format(UI.TraceName(e), advanced and "Advanced" or "Simple",
+		UI.IsPerson(e) and "" or ("%q"):format(ns.MaskSecret(text))))
 	self.popTarget = e
 	self:SetOrResearch(text .. " ")
 	self:SetStatus()

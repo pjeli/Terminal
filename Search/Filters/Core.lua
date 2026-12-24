@@ -333,7 +333,7 @@ function F.Pass(e, filters)
 		if not ok then
 			if not traced then
 				traced = true
-				ns:Trace("filter error: " .. tostring(yes) .. " (row " .. tostring(rawget(e, "name") or e.name) .. ")")
+				ns:Trace("filter error: " .. tostring(yes) .. " (row " .. (ns.UI and ns.UI.TraceName and ns.UI.TraceName(e) or tostring(e.name)) .. ")")
 			end
 			return false
 		end

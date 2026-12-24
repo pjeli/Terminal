@@ -25,6 +25,8 @@ local ok, err = pcall(function()
 		check(#said == 1 and said[1]:find("2 of 4", 1, true), "chat: how many failed: " .. tostring(said[1]))
 		local r = table.concat(SE.ForReport(), "\n")
 		check(r:find("4 checks, 2 failed", 1, true) and r:find("bad: gone", 1, true) and not r:find("good", 1, true), "for .report: the failures alone: " .. r)
+		local rep = table.concat(ns.Report.Lines({}), "\n")
+		check(rep:find("Self-test this session: 4 checks, 2 failed", 1, true) and rep:find("bad: gone", 1, true), ".report has them")
 	end
 	do -- a fight: not started; one begun meanwhile: the rest after it
 		_G.InCombatLockdown = function() return true end

@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.14.6", when = "in testing",
+		v = "1.14.7", when = "in testing",
 		items = {
 			"The game's data is read from the current client: a beta-only Legacy challenge is no longer listed as to do, Duskwood no longer counts as a swamp for area bonuses, and @cvar lists each setting once.",
 			"New: .selftest checks that the game gives Terminal everything it needs, for when something seems broken.",
@@ -36,6 +36,12 @@ CL.LOG = {
 			"When a search needs another addon, the footer names every one that would do, and says when the one you have can't be used.",
 			"An AtlasLoot module that couldn't be read is said in .integrations and tried again at your next login, and drop chances are there right after login.",
 			"When a new version of QuestieDB or OneForAll moves something Terminal reads, Terminal says what's unavailable instead of finding nothing.",
+			"Fixed: \".forget\" with your own character's name dropped its mail and auctions. It never touches the character you're on now, and drops everything kept of an alt.",
+			"\".theme reset\" resets the look only and keeps your other settings; the options panel's reset asks first.",
+			"\".bind\" says what a key already does before taking it: run the line again to bind it anyway.",
+			"\".report\" holds the errors Terminal caught, and never another player's name.",
+			"\".help advanced\" and \".filters\" open in a window you can scroll.",
+			"New players: Enter on the first hint starts the tour. A character with its own key bindings gets Terminal's key too, when it's free.",
 		},
 	},
 	{

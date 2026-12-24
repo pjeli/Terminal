@@ -871,7 +871,7 @@ local function SendLines(rows, to, query, send)
 		if not ok then break end
 		n = n + 1
 	end
-	ns:Trace(("share: sent %d of %d lines to %s"):format(n, #lines, tostring(to.label or to.chat)))
+	ns:Trace(("share: sent %d of %d lines to %s"):format(n, #lines, tostring(to.chat))) -- (not its label: a whisper's names the person)
 	if n == 0 then return nil, L["Couldn't send to %s."]:format(tostring(to.label or to.chat)) end
 	return n
 end

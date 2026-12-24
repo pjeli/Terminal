@@ -523,9 +523,23 @@ function T.ApplyPreset(name)
 	return true, id
 end
 
+--- Every setting back to its default (the options panel's button, asked twice).
 function T.Reset()
 	if ns.db then ns.db.theme = nil end
 	T.Get()
+	T.Changed()
+end
+
+--- The look back to the defaults (.theme reset): the style, the window's size and fuzzy finding's glow. What Terminal
+--- does (key hints, the session kept, buffs thanked...) stays as you set it.
+local LOOK = { "width", "rows", "scale", "fzfGlow", "fzfColor" } -- (and T.STYLE_KEYS)
+function T.ResetLook()
+	local t = T.Get()
+	CopyPreset(t, T.DEFAULTS.preset)
+	for _, list in ipairs({ T.STYLE_KEYS, LOOK }) do
+		for _, k in ipairs(list) do t[k] = T.DEFAULTS[k] end
+	end
+	t.preset = T.DEFAULTS.preset
 	T.Changed()
 end
 
@@ -642,14 +656,14 @@ ns:RegisterCommand("theme", {
 		for _, id in ipairs(T.PRESET_ORDER) do
 			out[#out + 1] = { id, T.PRESETS[id].label .. (id == cur and ("  " .. L["(current)"]) or "") }
 		end
-		out[#out + 1] = { "reset", L["back to the defaults"] }
+		out[#out + 1] = { "reset", L["the look back to the defaults"] }
 		return out
 	end,
 	run = function(args)
 		args = strtrim(args or "")
 		if args == "reset" then
-			T.Reset()
-			return { L["Theme reset to defaults."] }
+			T.ResetLook()
+			return { L["The look is back to the defaults; your other settings stay as they are."] }
 		end
 		if args ~= "" then
 			local ok, id = T.ApplyPreset(args)

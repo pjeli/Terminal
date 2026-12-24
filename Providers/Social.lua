@@ -54,28 +54,28 @@ function SO.Whisper(e)
 	local bn = (e.bnetID or e.bnetTag) and AccountName(e)
 	local sendBN = ChatFrame_SendBNetTell or (ChatFrameUtil and ChatFrameUtil.SendBNetTell)
 	if bn and sendBN then
-		ns:Trace("social: Battle.net whisper to " .. tostring(e.name))
+		ns:Trace("social: a Battle.net whisper opened") -- (never whom to: .report copies the trace)
 		sendBN(bn)
 		return
 	end
 	local who = e.whisperTo or (not e.bnetID and not e.bnetTag and e.name)
 	if not who then ns:Print(L["Can't whisper %s from here right now."]:format(tostring(e.name))) return end
 	local tell = ChatFrame_SendTell or (ChatFrameUtil and ChatFrameUtil.SendTell)
-	ns:Trace("social: whisper to " .. tostring(who))
+	ns:Trace("social: a whisper opened")
 	if tell then tell(who) else ns.LinkInChat("/w " .. who .. " ") end
 end
 
 --- Shift+Enter: invite them to your group (C calls, no window touched).
 function SO.Invite(e)
 	if e.bnetGame and BNInviteFriend then
-		ns:Trace("social: Battle.net invite to " .. tostring(e.name))
+		ns:Trace("social: a Battle.net friend invited")
 		BNInviteFriend(e.bnetGame)
 		return
 	end
 	if not e.whisperTo then ns:Print(L["%s isn't playing World of Warcraft right now."]:format(tostring(e.name))) return end
 	local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
 	if not invite then ns:Print(L["Can't invite %s from here right now."]:format(tostring(e.name))) return end
-	ns:Trace("social: invite " .. tostring(e.whisperTo))
+	ns:Trace("social: someone invited")
 	invite(e.whisperTo)
 end
 
@@ -596,7 +596,7 @@ end
 local function WhoAsked(e)
 	local t = GetTime()
 	who.waiting, who.asked = t, e.whoFilter
-	ns:Trace("who: asked the server: /who " .. tostring(e.whoFilter))
+	ns:Trace("who: asked the server") -- (not what: often someone's name)
 	C_Timer.After(SO.WHO_WAIT, function() if who.waiting == t then SO.WhoDone() end end)
 	if ns.UI and ns.UI.UpdateBusy then ns.UI:UpdateBusy() end
 end
@@ -661,7 +661,7 @@ ns:RegisterProvider("who", {
 	events = { "WHO_LIST_UPDATE" },
 	collect = function()
 		local rows = SO.WhoRows()
-		ns:Trace(("who: %d results (/who %s)"):format(#rows, tostring(who.asked or "")))
+		ns:Trace(("who: %d results"):format(#rows))
 		return rows
 	end,
 	busy = function() -- (only reads: the answer or the timer ends the wait, SO.WhoDone)

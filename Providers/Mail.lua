@@ -228,7 +228,8 @@ function MA.OnSend(to, subject)
 	end
 	pendingSend = { to = to, at = Now(), mail = { from = ns.CharacterName() or Str(Safe(UnitName, "player")), subject = subject,
 		money = money > 0 and money or nil, cod = cod > 0 and cod or nil, items = #items > 0 and items or nil } }
-	ns:Trace(("mail: sending to %s (%d items, %s): waiting for the game to say it went"):format(to, #items, Money(money, true)))
+	-- (no trace says whom to: .report copies them)
+	ns:Trace(("mail: sending (%d items, %s): waiting for the game to say it went"):format(#items, Money(money, true)))
 	return pendingSend
 end
 
@@ -237,7 +238,7 @@ end
 function MA.SendConfirming()
 	if not pendingSend then return end
 	pendingSend.confirm, pendingSend.failed = true, nil
-	ns:Trace("mail: the game asks you to confirm sending to " .. pendingSend.to .. " (gold or items to someone not your own)")
+	ns:Trace("mail: the game asks you to confirm sending (gold or items to someone not your own)")
 end
 
 --- MAIL_FAILED: the send didn't go, unless a confirmation comes or came.
@@ -250,7 +251,7 @@ end
 --- The confirmation was closed without sending: the send noted for it is forgotten.
 function MA.SendCancelled()
 	if pendingSend and pendingSend.confirm then
-		ns:Trace("mail: the send to " .. pendingSend.to .. " was cancelled")
+		ns:Trace("mail: the send was cancelled")
 		pendingSend = nil
 	end
 end
@@ -262,7 +263,7 @@ function MA.SendDone()
 	if not s then ns:Trace("mail: a send went through, but none was noted before it (the game's SendMail wasn't seen)") return nil end
 	local age = Now() - s.at
 	if age > (s.confirm and MA.CONFIRM_WAIT or MA.SEND_WAIT) then
-		ns:Trace(("mail: a send went through %d s after the one noted (to %s): not taken for it"):format(age, s.to))
+		ns:Trace(("mail: a send went through %d s after the one noted: not taken for it"):format(age))
 		return nil
 	end
 	if s.failed and not s.confirm then ns:Trace("mail: the send noted had failed: not kept") return nil end
@@ -280,7 +281,7 @@ function MA.SendDone()
 	table.insert(box.mails, 1, m)
 	while #box.mails > MA.MAX_MAILS do table.remove(box.mails) end
 	Dirty()
-	ns:Trace("mail: sent to your " .. tostring(c.name) .. ": kept in its list until it opens a mailbox")
+	ns:Trace("mail: sent to an alt of yours: kept in its list until it opens a mailbox")
 	return box
 end
 
@@ -520,7 +521,7 @@ function MA.KeepSent(s)
 	table.insert(list, 1, { to = s.to, at = s.at, mail = s.mail })
 	while #list > MA.MAX_MAILS do table.remove(list) end
 	Dirty()
-	ns:Trace("mail: sent to " .. s.to .. " (not one of your characters): kept an hour as on its way")
+	ns:Trace("mail: sent to someone not one of your characters: kept an hour as on its way")
 	return list[1]
 end
 

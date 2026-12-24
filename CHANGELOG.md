@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.14.7 (in testing)
+
+- `.theme reset` resets the look only: colours, font, size, animations, fuzzy finding's glow. Your other settings stay. The
+  options panel's "Reset to defaults" still resets everything, and asks first.
+- **New players:** Enter on the first hint, "try: .tour", starts the tour, and the hint stays until you've taken it or run
+  something. A character with its own key bindings gets Terminal's keys too when they're free; one with no key for it is
+  told so once.
+- `.bind` says what a key does already, or that you type with it, before taking it: the same line again binds it. It takes
+  `ctrl+shift+f` as well, and names any other key that still opens Terminal.
+- `.report` holds the errors Terminal caught itself (the last five), names Terminal's own newest blocked action instead of
+  another addon's, and adds what `.selftest` found.
+- **Privacy:** no line `.report` or `.debug log` copies carries another player's name: whispers, invites, mail, /who and
+  shared quests are noted without one.
+- `.help advanced` and `.filters` open in a window to read, with one line in chat.
+- `.forget <alt>` drops everything Terminal kept of that character (auctions, flight paths, recipes and keybinds too), by
+  its whole name, and never of the one you're on: with your own name it dropped your mail and auctions.
+
 ## 1.14.6 (in testing)
 
 - **Flight paths** work in every language of the game: the points on a flight master's map are matched through the game's

@@ -209,7 +209,7 @@ function PQ.Learn(text, now)
 	local share = PQ.lastShare
 	now = now or (_G.time and _G.time()) or 0
 	if not share or now - share.at > (clicked and PQ.ANSWER_WAIT or PQ.RESULT_WAIT) then
-		ns:Trace("party quests: \"" .. text .. "\": no share of yours just before it")
+		ns:Trace("party quests: a reply (" .. tostring(said) .. ") with no share of yours just before it") -- (not the line: it names someone)
 		return false
 	end
 	local want = PQ.NameKey(who)
@@ -223,7 +223,7 @@ function PQ.Learn(text, now)
 			return true
 		end
 	end
-	ns:Trace("party quests: \"" .. text .. "\": nobody in your party by that name")
+	ns:Trace("party quests: a reply (" .. tostring(said) .. ") naming nobody in your party")
 	return false
 end
 

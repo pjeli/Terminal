@@ -6,7 +6,7 @@ local R = ns.Report
 
 io.write("[report: .report, its text and where it's offered]\n")
 local was = { show = ns.ShowText, char = ns.CharacterName, uname = _G.UnitName, guild = _G.GetGuildInfo, bg = _G.BugGrabber,
-	mail = ns.Mail and ns.Mail.AltNames, missed = ns.db.missed, last = UI.lastQuery, print = ns.Print, easy = ns.db.easyMode,
+	alts = ns.Saved.AltNames, missed = ns.db.missed, last = UI.lastQuery, print = ns.Print, easy = ns.db.easyMode,
 	nudged = R.nudged }
 local ok, err = pcall(function()
 	local shown
@@ -14,7 +14,7 @@ local ok, err = pcall(function()
 	ns.CharacterName = function() return "Plamen Warr" end
 	_G.UnitName = function() return "Plamen", "Warr" end
 	_G.GetGuildInfo = function() return "Knights of Elwynn" end
-	ns.Mail.AltNames = function() return { "Bobalt" } end
+	ns.Saved.AltNames = function() return { "Bobalt" } end
 	ns.db.missed = { { t = "stinging vipr" }, { t = "rumsy rum" } }
 	UI.lastQuery = "stinging vipr"
 	ns:Trace("mail: Plamen Warr sent Bobalt 5g; Plamenx stays; Knights of Elwynn read")
@@ -108,7 +108,7 @@ local ok, err = pcall(function()
 	UI:Hide(); FlushAll()
 end)
 ns.ShowText, ns.CharacterName, _G.UnitName, _G.GetGuildInfo, _G.BugGrabber = was.show, was.char, was.uname, was.guild, was.bg
-ns.Mail.AltNames, ns.db.missed, UI.lastQuery, ns.Print, R.nudged = was.mail, was.missed, was.last, was.print, was.nudged
+ns.Saved.AltNames, ns.db.missed, UI.lastQuery, ns.Print, R.nudged = was.alts, was.missed, was.last, was.print, was.nudged
 ns.db.easyMode = was.easy
 UI:EasyChanged(); UI:Hide(); FlushAll()
 check(ok, "report: " .. tostring(err))

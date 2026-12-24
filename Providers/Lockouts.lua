@@ -354,26 +354,6 @@ function LK.None(q)
 		or (q.dungeon and L["No dungeon lockouts"]) or LK.NONE) }
 end
 
---- Forget an alt's lockouts (not the character you're on): `.forget <name>`. How many were dropped.
-function LK.ForgetAlt(who)
-	local lw, chars, myKey, n = Lower(who), Chars() or {}, MyKey(), 0
-	for key, c in pairs(chars) do
-		if key ~= myKey and type(c) == "table" and c.name and (Lower(c.name) == lw
-			or Lower(c.name .. "-" .. tostring(c.realm)) == lw) then
-			chars[key] = nil
-			n = n + 1
-		end
-	end
-	if n > 0 then Dirty() end
-	return n
-end
---- The alts kept (.forget's choices).
-function LK.AltNames()
-	local out, myKey = {}, MyKey()
-	for key, c in pairs(Chars() or {}) do if key ~= myKey and type(c) == "table" and c.name then out[#out + 1] = c.name end end
-	return out
-end
-
 -- yours on every answer from the game; asked at login and after a boss dies
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "UPDATE_INSTANCE_INFO", "PLAYER_ENTERING_WORLD", "BOSS_KILL", "ENCOUNTER_END" }) do

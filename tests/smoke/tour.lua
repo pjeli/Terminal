@@ -16,7 +16,7 @@ do
 	UI:Hide(); FlushAll()
 	UI:Open("")
 	FlushAll()
-	check(UI:SuggestionText() ~= ".tour", "...once: " .. tostring(UI:SuggestionText()))
+	check(UI:SuggestionText() == ".tour", "...until it's taken or something is run: " .. tostring(UI:SuggestionText()))
 	UI:Hide(); FlushAll()
 	-- (review, 0.51.25) suggestions off: not spent unseen
 	ns.db.tourOffered = nil
@@ -30,6 +30,22 @@ do
 	UI:Open("")
 	FlushAll()
 	check(UI:SuggestionText() ~= ".tour", "lines run already: no tour offered")
+	UI:Hide(); FlushAll()
+	ns.db.history = {}
+	UI:Open(""); FlushAll()
+	check(UI:SuggestionText() ~= ".tour", "...nor once .forget history cleared them")
+	UI:Hide(); FlushAll()
+	-- the hint drawn: Enter on the empty prompt starts the tour, and only then is it spent
+	ns.db.tourOffered = nil
+	UI:Open(""); FlushAll()
+	check(ns.Easy.tourShown and not ns.db.tourOffered, "the hint drawn: not spent")
+	UI.fzf = true
+	UI:Activate()
+	check(not ns.Tour.Active(), "in fuzzy finding Enter on nothing doesn't start it")
+	UI.fzf = false
+	key("ENTER"); FlushAll()
+	check(ns.Tour.Active() and ns.db.tourOffered == true, "Enter on the hint starts the tour")
+	ns.Tour.Stop()
 	UI:Hide(); FlushAll()
 	ns.db.history = save.history
 

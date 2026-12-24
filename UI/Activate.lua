@@ -203,7 +203,8 @@ local SEND_SPEC = { macro = SendMacro }
 local function PressAllMacro() local to = UI.sendTo return to and ns.Share.PressLine(UI.groupList or UI.results, to, to.query) end
 local PRESS_ALL_SPEC = { macro = PressAllMacro }
 local NeverOpen = ns.Never -- (a chat line: always pressed)
-local function SentAfter(v) ns:Trace("share: the game sent " .. tostring(v.name) .. " to " .. tostring(UI.sendTo and UI.sendTo.label)) end
+-- (the channel's kind, never its label: a whisper's names the person)
+local function SentAfter(v) ns:Trace("share: the game sent " .. UI.TraceName(v) .. " to " .. tostring(UI.sendTo and UI.sendTo.chat)) end
 --- ">> drop": the quest in your log the selected row is (a chain's row: what it stands for), else nil.
 local function DropTarget(e)
 	local o = rawget(e, "pipeOf") or e
@@ -542,6 +543,12 @@ function UI:Activate(idx, opts)
 		ns.Changelog.Open()
 		return
 	end
+	-- (and on a new player's first hint, the tour: it starts)
+	if not e and edit:GetText() == "" and ns.Easy and ns.Easy.tourShown and not self.fzf and ns.Tour then
+		ns.Easy.tourShown = nil
+		ns.Tour.Start()
+		return
+	end
 	if not e or (e.noActivate and not copyable) then return end
 	if self.fzf then return self:FuzzyPop(e, opts.secondary) end -- (a click: as Enter / Shift+Enter)
 	-- ">>> channel": every result at once, sent by Terminal inside this press (a macro runs 255 characters at most)
@@ -589,11 +596,8 @@ function UI:Activate(idx, opts)
 	local fn = (opts.secondary and e.secondary) or e.activate
 	ns:Trace(("DIRECT (addon code) %s: %s [%s]"):format(opts.secondary and "secondary" or "activate", UI.TraceName(e), tostring(e.kind)))
 	if not fn then return end
-	local ok, ret = pcall(fn, e, args, self)
-	if not ok then
-		ns:Print(L["Error: %s"]:format(tostring(ret)))
-		return
-	end
+	local ok, ret = ns:Try(L["Error: %s"], fn, e, args, self)
+	if not ok then return end
 	-- a command's answer goes to the chat window, not into the results
 	if isCmd and type(ret) == "table" then ns:Output(ret) end
 end

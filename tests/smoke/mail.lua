@@ -302,7 +302,7 @@ do
 	MA.OnSend("Bob", "For Bob")
 	MA.OnEvent("MAIL_SEND_SUCCESS")
 	ns.Trace = traceWas
-	check(traced[#traced] == "mail: sent to Bob (not one of your characters): kept an hour as on its way", "mail to someone else: kept an hour (traced)")
+	check(traced[#traced] == "mail: sent to someone not one of your characters: kept an hour as on its way", "mail to someone else: kept an hour (traced)")
 	check(#pally.mails == 2 and ns.db.mailboxes["Player-1-BBB"] == nil, "a failed send isn't kept; mail to others isn't in a mailbox")
 	-- Pally opens a mailbox: the real inbox replaces what was sent
 	_G.UnitGUID = function() return "Player-1-CCC" end
@@ -662,7 +662,9 @@ do
 	ns.db.mailboxes["Player-1-AAA"] = { name = "Zz Main", realm = "R", mails = {} }
 	ns.db.auctionsSold = ns.db.auctionsSold or {}
 	ns.db.auctionsSold["Player-1-AAA"] = { { t = time(), name = "Linen Cloth" } }
+	_G.UnitGUID = function() return "Player-1-CCC" end -- (from another character: never the one you're on)
 	ns:FindCommand("forget").run("zz main")
+	_G.UnitGUID = function() return "Player-1-AAA" end
 	check(ns.db.auctionsPosted["Player-1-AAA"] == nil and ns.db.mailAuctions["Player-1-AAA"] == nil and ns.db.auctionBids["Player-1-AAA"] == nil
 		and ns.db.auctionsSold["Player-1-AAA"] == nil, ".forget <name>: every store of that character, its sales too (review, 0.57.7)")
 	_G.C_AuctionHouse, _G.C_Item, MA.postHooked = AHwas, Itemwas, nil

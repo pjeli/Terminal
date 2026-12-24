@@ -288,26 +288,10 @@ ns:RegisterProvider("experience", {
 	collect = function() return X.Collect() end,
 })
 
---- Forget an alt (not the character you're on): `.forget <name>`. Not listed again as unnoted while the bag addon still
---- knows it. How many were dropped.
-function X.ForgetAlt(who)
-	local lw, chars, myKey, n = ns.Lower(who), Chars() or {}, MyKey(), 0
-	for key, c in pairs(chars) do
-		if key ~= myKey and type(c) == "table" and c.name and (ns.Lower(c.name) == lw
-			or ns.Lower(c.name .. "-" .. tostring(c.realm)) == lw) then
-			chars[key] = nil
-			n = n + 1
-			Forgotten()[(Who(c.name))] = true -- (as Unnoted reads it)
-		end
-	end
-	if n > 0 then ns:Changed("experience") end
-	return n
-end
---- The alts kept (.forget's choices).
-function X.AltNames()
-	local out, myKey = {}, MyKey()
-	for key, c in pairs(Chars() or {}) do if key ~= myKey and type(c) == "table" and c.name then out[#out + 1] = c.name end end
-	return out
+--- An alt forgotten (`.forget <name>`, Saved.lua): not listed again as unnoted while the bag addon still knows it.
+function X.Forget(name)
+	Forgotten()[(Who(name))] = true -- (as Unnoted reads it)
+	ns:Changed("experience")
 end
 
 -- This session's experience: what you gained since you logged in, a level's rollover counted, kept in memory only. {

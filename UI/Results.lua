@@ -55,7 +55,7 @@ function UI:StepSearch(job)
 	job.slices = (job.slices or 0) + 1
 	if not ok then
 		self.searchJob = nil
-		ns:Print(L["Search error: %s"]:format(tostring(res)))
+		ns:Caught(L["Search error: %s"], res, debugstack and debugstack(job.co))
 		return {}, true
 	end
 	if coroutine.status(job.co) == "dead" then

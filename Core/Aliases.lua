@@ -48,9 +48,9 @@ local function RunDot(line)
 	if not c then return { L["No command .%s"]:format(tostring(word)) } end
 	if depth >= A.MAX_DEPTH then return { L["Aliases run each other too deep: stopped at .%s"]:format(word) } end
 	depth = depth + 1
-	local ok, res = pcall(c.run, rest or "", ns)
+	local ok, res = ns:Try(L["Error: %s"], c.run, rest or "", ns)
 	depth = depth - 1
-	if not ok then return { L["Error: %s"]:format(tostring(res)) } end
+	if not ok then return {} end
 	return res
 end
 

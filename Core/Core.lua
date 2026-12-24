@@ -27,9 +27,14 @@ ns.commandOrder = {}
 -- Utilities
 ----------------------------------------------------------------------
 
---- Lines in the main chat window as system text (what terminal commands answer with).
+--- Lines in the main chat window as system text (what terminal commands answer with). lines.window (a title): too many
+--- for chat, which keeps the last hundred or so: a window to read, and one line in chat saying so.
 function ns:Output(lines)
 	if type(lines) ~= "table" then return end
+	if lines.window and ns.ShowText then
+		ns:ShowText(lines.window, lines, { read = true })
+		lines = { ns.L["%s: in a window. Esc closes it."]:format(lines.window) }
+	end
 	local info = ChatTypeInfo and ChatTypeInfo.SYSTEM
 	local r, g, b = 1, 1, 0
 	if info then r, g, b = info.r or r, info.g or g, info.b or b end
@@ -465,12 +470,19 @@ end
 ----------------------------------------------------------------------
 
 --- The first run's keys: ` (or CTRL-` if ` is taken) for the terminal, Alt+` for Advanced, each only on a free key. Not
---- in combat (SetBinding is blocked then): at the fight's end.
+--- in combat (SetBinding is blocked then): at the fight's end. Once for the account's key bindings, and once for each
+--- character with its own ("Character Specific Key Bindings": the first character's keys aren't there).
 function ns.FirstBindings()
+	local guid = ns.PlayerGUID()
+	local chars = guid and ns.DbTable("bindingChars")
+	local mine = chars and chars[guid]
+	if type(mine) ~= "table" then mine = {} end
+	local done = (guid and GetCurrentBindingSet() == 2) and mine or ns.db
+	local function Keep() if chars and next(mine) then chars[guid] = mine end end
 	-- First run: bind ` (tilde key) to toggle the terminal, or CTRL-` if ` is taken.
 	-- Change it any time with:  /term .bind <KEY>
-	if not ns.db.bindingTerminal then
-		ns.db.bindingTerminal = true
+	if not done.bindingTerminal then
+		done.bindingTerminal = true
 		if not GetBindingKey("TERMINAL_TOGGLE") then
 			local chosen
 			for _, key in ipairs({ "`", "CTRL-`" }) do
@@ -486,18 +498,24 @@ function ns.FirstBindings()
 			else
 				ns:Print(ns.L["Loaded. Type /term to open. Both ` and CTRL-` are in use; bind a key with: /term .bind CTRL-SPACE"])
 			end
+			mine.told = true
 		end
+	-- (no key left, or none ever made it here: said once a character, nothing bound over what you chose)
+	elseif chars and not mine.told and not GetBindingKey("TERMINAL_TOGGLE") then
+		mine.told = true
+		ns:Print(ns.L["No key opens Terminal on this character. Type /term to open it, or bind one: /term .bind CTRL-SPACE"])
 	end
 	-- Alt+`: open, it writes the search in Advanced syntax (the terminal reads that key itself); closed, nothing (it
 	-- opened as ` did from 0.54.3). Only on a free key, never taking another action's.
-	if not ns.db.bindingAdvancedOnce then
-		ns.db.bindingAdvancedOnce = true
+	if not done.bindingAdvancedOnce then
+		done.bindingAdvancedOnce = true
 		local action = GetBindingAction("ALT-`")
 		if not GetBindingKey("TERMINAL_ADVANCED_ONCE") and (not action or action == "")
 			and SetBinding("ALT-`", "TERMINAL_ADVANCED_ONCE") then
 			SaveBindings(GetCurrentBindingSet())
 		end
 	end
+	Keep()
 end
 
 eventFrame:RegisterEvent("ADDON_LOADED")

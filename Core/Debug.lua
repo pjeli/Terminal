@@ -87,10 +87,20 @@ end
 
 D.Describe = Describe
 
--- a new record, the oldest dropped past EVENT_MAX
+-- a new record. Past EVENT_MAX the oldest of another addon's goes first (`cheap`): theirs come by the dozen, and pushed
+-- Terminal's own out of the list
 local function Push(ev)
 	events[#events + 1] = ev
-	if #events > EVENT_MAX then table.remove(events, 1) end
+	if #events <= EVENT_MAX then return end
+	for i, old in ipairs(events) do
+		if old.cheap and old ~= ev then table.remove(events, i) return end
+	end
+	table.remove(events, 1)
+end
+
+--- Terminal's own newest record (the list holds other addons' too), or nil.
+function D.Newest()
+	for i = #events, 1, -1 do if not events[i].cheap then return events[i] end end
 end
 
 D.RUN_BLAME = 3 -- seconds: a ForceTaint_Strong block this soon after one of Terminal's /run presses is Terminal's
@@ -128,8 +138,8 @@ local function OnAction(event, addon, func)
 	D.count = D.count + 1 -- (Terminal's own from here on)
 	-- the same call blocked again within a second (a loop of them when taint spreads): counted on the
 	-- first's record, which keeps its stack and trace; the chat line is printed once, not every time
-	local last = events[#events]
-	if last and not last.cheap and last.func == func and last.event == event and at - last.t <= REPEAT_S then
+	local last = D.Newest()
+	if last and last.func == func and last.event == event and at - last.t <= REPEAT_S then
 		last.times, last.t = (last.times or 1) + 1, at
 		return
 	end
@@ -150,6 +160,58 @@ local function OnAction(event, addon, func)
 		ns:Print(L["Blocked %s (%s). Type /term .debug log for what led to it."]:format(tostring(func), event == "ADDON_ACTION_FORBIDDEN" and L["forbidden"] or L["blocked"]))
 		if ns.Report then ns.Report.Nudge() end -- (where to tell the author: once a session)
 	end
+end
+
+----------------------------------------------------------------------
+-- Errors of Terminal's own that it caught
+----------------------------------------------------------------------
+
+-- a row's action, a command or a search that failed: said in chat, and kept for .report and .debug log (caught, they
+-- never reach BugSack). { t, msg, stack, times }, newest last
+local ERROR_MAX = 5
+local errors = {}
+D.errors = errors
+
+--- An error Terminal caught: `line` says it in chat (L["Error: %s"]), the last few are kept, .report pointed to once.
+function ns:Caught(line, err, stack)
+	err = ns.Str(tostring(err)) or "?"
+	local at = nil
+	for i, e in ipairs(errors) do if e.msg == err then at = i end end
+	local e = at and table.remove(errors, at) or { msg = err, times = 0 }
+	e.t, e.times, e.stack = Now(), e.times + 1, ns.Str(stack) or e.stack
+	errors[#errors + 1] = e
+	if #errors > ERROR_MAX then table.remove(errors, 1) end
+	ns:Trace("error: " .. err)
+	ns:Print(line:format(err))
+	if ns.Report then ns.Report.Nudge() end
+end
+
+--- Runs fn(a, b, c); an error is said and kept (ns:Caught), with where it came from. Returns ok and fn's first answer.
+function ns:Try(line, fn, a, b, c)
+	local stack
+	local ok, ret = xpcall(function() return (fn(a, b, c)) end, function(err)
+		local got, s = pcall(debugstack, 3, 6, 0)
+		stack = got and s or nil
+		return err
+	end)
+	if not ok then ns:Caught(line, ret, stack) end
+	return ok, ret
+end
+
+--- The errors kept, newest first, each with the first lines of where it came from (.report, .debug log).
+function D.ErrorLines()
+	local out = {}
+	for i = #errors, 1, -1 do
+		local e = errors[i]
+		out[#out + 1] = "  " .. e.msg .. (e.times > 1 and (" (x%d)"):format(e.times) or "")
+		local n = 0
+		for l in tostring(e.stack or ""):gmatch("[^\n]+") do
+			n = n + 1
+			if n > 4 then break end
+			out[#out + 1] = "    " .. l
+		end
+	end
+	return out
 end
 
 local f = CreateFrame("Frame")
@@ -253,6 +315,11 @@ function D.Report()
 	local calls = D.BlockedCalls()
 	if #calls > 0 then lines[#lines + 1] = "Calls not tried again (blocked once): " .. table.concat(calls, ", "); lines[#lines + 1] = "" end
 	for _, l in ipairs(D.Log(EVENT_MAX)) do lines[#lines + 1] = l end
+	if #errors > 0 then
+		lines[#lines + 1] = "Errors Terminal caught, newest first:"
+		for _, l in ipairs(D.ErrorLines()) do lines[#lines + 1] = l end
+		lines[#lines + 1] = ""
+	end
 	if #trace > 0 then
 		lines[#lines + 1] = "Terminal trace (latest last):"
 		for i = math.max(1, #trace - 120), #trace do
@@ -304,6 +371,7 @@ ns:RegisterCommand("debug", {
 		elseif arg == "clear" then
 			for i = #events, 1, -1 do events[i] = nil end
 			for i = #trace, 1, -1 do trace[i] = nil end
+			for i = #errors, 1, -1 do errors[i] = nil end
 			out = { L["Cleared."] }
 		elseif arg == "reset" then
 			-- (a call blocked once, outside combat, is never tried again on any character: a passing restriction kept

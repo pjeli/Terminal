@@ -196,7 +196,7 @@ do
 							items[#items + 1] = { label = AllTo(n, ch.short), chatTo = { cmd = ch.cmd, chat = ch.chat, query = query, all = true } }
 						elseif ch.chat then
 							local to = { chat = ch.chat, label = ch.short, target = ch.target } -- (a whisper's: whom to)
-							items[#items + 1] = { label = AllTo(n, ch.short), run = function()
+							items[#items + 1] = { label = AllTo(n, ch.short), toChat = true, run = function()
 								if not UI:FinishSearch(UI.SEND_FINISH_MS) then ns:Print(UI.STILL_SEARCHING) return end
 								local sent, why = SH.SendAll(UI.results, to, query)
 								if not sent then ns:Print(why) return end
@@ -379,7 +379,8 @@ function UI:MenuKey(f, key)
 	-- Binding Enter to a menu line or a proxy ahead of the press never fired in the game.
 	local b = menu.lines[menu.keySel or 1]
 	local it, e, idx = b and b.item, menu.entry, menu.idx
-	ns:Trace("menu: Enter on line " .. tostring(menu.keySel) .. " (" .. tostring(b and b.fs:GetText()) .. ")")
+	-- (a line to someone reads "Whisper to target (Name)": said as what it is, never who)
+	ns:Trace("menu: Enter on line " .. tostring(menu.keySel) .. " (" .. (it and (it.chatTo or it.toChat) and "a line to chat" or tostring(b and b.fs:GetText())) .. ")")
 	if not (it and e) then self:HideRowMenu() f:SetPropagateKeyboardInput(false) return true end
 	if it.run then
 		f:SetPropagateKeyboardInput(false)

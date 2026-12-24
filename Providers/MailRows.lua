@@ -8,7 +8,7 @@ local L = ns.L
 local MA = ns.Mail
 local Safe, Num, Str, Lower = ns.Safe, ns.Num, ns.Str, ns.Lower
 local Now, MyKey, Money, NameOfLink = ns.Now, ns.PlayerGUID, ns.Money, ns.LinkName
-local Boxes, Dirty, Store, NotificationKind = MA._.Boxes, MA._.Dirty, MA._.Store, MA._.NotificationKind
+local Boxes, Store, NotificationKind = MA._.Boxes, MA._.Store, MA._.NotificationKind
 
 ----------------------------------------------------------------------
 -- Rows
@@ -734,28 +734,6 @@ function MA.Warn()
 	if not lines then return false end
 	ns:Output(lines)
 	return true
-end
-
---- Forget an alt's mailboxes (and what it sent, its auction news and the prices kept for them: review): `.forget
---- <name>`. How many were dropped.
-function MA.ForgetAlt(who)
-	local lw, n = Lower(who), 0
-	local boxes = Boxes() or {}
-	for key, box in pairs(boxes) do
-		if type(box) == "table" and box.name and (Lower(box.name) == lw or Lower(box.name .. "-" .. tostring(box.realm)) == lw) then
-			boxes[key] = nil
-			for _, store in ipairs({ "mailSent", "mailAuctions", "auctionsPosted", "auctionBids", "auctionsEnded", "auctionsSold" }) do Store(store)[key] = nil end
-			n = n + 1
-		end
-	end
-	if n > 0 then Dirty() end
-	return n
-end
---- The names of the characters whose mail is kept (.forget's choices).
-function MA.AltNames()
-	local out = {}
-	for _, box in pairs(Boxes() or {}) do if type(box) == "table" and box.name then out[#out + 1] = box.name end end
-	return out
 end
 
 ----------------------------------------------------------------------

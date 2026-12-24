@@ -52,6 +52,7 @@ ns:RegisterCommand("help", {
 		lines[#lines + 1] = L["Upgrades: @loot is:upgrade sort:best (what you can get that beats what you wear, the biggest first; the tooltip says why); @questie is:upgrade sort:best: quests whose reward is one"]
 		lines[#lines + 1] = L["F5: a list that changed while you looked at it (your bags, item data coming in) stays put, the footer saying so; F5 shows the new one"]
 		lines[#lines + 1] = L["Keys: Enter does the row's action and Shift+Enter its other one (the footer says which), Ctrl+Enter act but keep the terminal open (a window it opens still closes it), Up on an empty prompt = earlier lines (Ctrl+R searches them), Down = your recent picks, Tab completes (with nothing to complete: the next result), Shift+Left goes back a step; F1 (or .keybinds) shows every key, for each mode"]
+		lines.window = L["Every command and the Advanced syntax"] -- (too long for chat: ns:Output)
 		return Hinted(lines)
 	end,
 })
@@ -65,6 +66,7 @@ ns:RegisterCommand("filters", {
 			lines[#lines + 1] = ("  %s  -  %s"):format(h[1], h[2])
 		end
 		lines[#lines + 1] = L["Examples: @loot stat:stamina q:rare+ lvl:20-30   @stored on:plamen in:bank   @npc is:vendor in:ashenvale   @questie is:todo lvl:20-25"]
+		lines.window = L["Search filters"]
 		return lines
 	end,
 })
@@ -106,38 +108,60 @@ ns:RegisterCommand("refresh", {
 	end,
 })
 
+-- .bind's key as the game names it: "ctrl+shift+f" is CTRL-SHIFT-F, the modifiers in the game's order; and whether it
+-- types something by itself (a letter, a digit or Space, with Shift or nothing held)
+local BIND_MODS = { ALT = 1, CTRL = 2, CONTROL = 2, SHIFT = 3, META = 4, CMD = 4 }
+local BIND_ORDER = { "ALT", "CTRL", "SHIFT", "META" }
+local function BindingKey(typed)
+	local rest, held = tostring(typed or ""):upper():gsub("%s+", ""), {}
+	while true do
+		local mod, after = rest:match("^(%u+)[%-%+](.+)$")
+		if not BIND_MODS[mod or ""] then break end
+		held[BIND_MODS[mod]] = true
+		rest = after
+	end
+	local key = ""
+	for i, mod in ipairs(BIND_ORDER) do if held[i] then key = key .. mod .. "-" end end
+	return key .. rest, not (held[1] or held[2] or held[4]) and (rest == "SPACE" or rest:find("^%w$") ~= nil)
+end
+local bindAsked -- (the key .bind asked about last: the same line again binds it)
+
 ns:RegisterCommand("bind", {
 	desc = L["Bind a key to toggle the terminal, e.g. .bind CTRL-SPACE"],
 	run = function(args)
-		args = strtrim(args or ""):upper()
-		if args == "" then
+		local key, types = BindingKey(args)
+		if key == "" then
 			return { L["Usage: .bind CTRL-SPACE"], L["Current: %s"]:format(GetBindingKey("TERMINAL_TOGGLE") or L["none"]) }
 		end
 		if InCombatLockdown() then return { L["Keys can't be bound in combat; try .bind again after."] } end
-		if SetBinding(args, "TERMINAL_TOGGLE") then
-			SaveBindings(GetCurrentBindingSet())
-			return { L["Terminal toggle bound to %s"]:format(args) }
+		-- (a key that does something else, or one you type with: said first, bound when asked again)
+		local action = ns.Str(ns.Safe(GetBindingAction, key))
+		if action == "" or action == "TERMINAL_TOGGLE" then action = nil end
+		if (action or types) and bindAsked ~= key then
+			bindAsked = key
+			local name = action and (ns.Str(_G["BINDING_NAME_" .. action]) or action)
+			return { name and L["%s is the key for \"%s\", which would lose it."]:format(key, name)
+				or L["%s is a key you type with: pressed anywhere in the game, it would open Terminal."]:format(key),
+				L["To bind it anyway, run .bind %s again."]:format(key) }
 		end
-		return { L["Could not bind %s"]:format(args) }
+		bindAsked = nil
+		if SetBinding(key, "TERMINAL_TOGGLE") then
+			SaveBindings(GetCurrentBindingSet())
+			local out, others = { L["Terminal toggle bound to %s"]:format(key) }, {}
+			for _, k in ipairs(ns.ToggleBindings()) do if k ~= key then others[#others + 1] = k end end
+			if #others > 0 then out[2] = L["Still bound to it too: %s"]:format(table.concat(others, ", ")) end
+			return out
+		end
+		return { L["Could not bind %s"]:format(key) }
 	end,
 })
 
-local function AltNames()
-	local seen, out = {}, {}
-	for _, m in ipairs({ ns.Mail, ns.Experience, ns.Lockouts }) do
-		for _, n in ipairs(m and m.AltNames and m.AltNames() or {}) do
-			if not seen[ns.Lower(n)] then seen[ns.Lower(n)] = true; out[#out + 1] = n end
-		end
-	end
-	table.sort(out)
-	return out
-end
 ns:RegisterCommand("forget", {
-	desc = L["Forget what Terminal learned: .forget (your usage ranking), .forget history, .forget combatlog, .forget <alt> (its mail, experience and lockouts)"],
+	desc = L["Forget what Terminal learned: .forget (your usage ranking), .forget history, .forget combatlog, .forget <alt> (all it kept of that character: mail, auctions, experience, lockouts, flight paths, recipes, keybinds)"],
 	aliases = { "reset" },
 	complete = function()
 		local out = { { "history", L["what you ran from the prompt"] }, { "combatlog", L["what crit you and what killed you"] } }
-		for _, n in ipairs(AltNames()) do out[#out + 1] = { n, L["drop this alt: its mail, experience and lockouts"] } end
+		for _, n in ipairs(ns.Saved.AltNames()) do out[#out + 1] = { n, L["drop this alt: everything Terminal kept of it"] } end
 		return out
 	end,
 	run = function(args)
@@ -159,11 +183,7 @@ ns:RegisterCommand("forget", {
 			return { L["Combat log cleared."] }
 		end
 		-- an alt: everywhere Terminal keeps it (never the character you're on)
-		local n = 0
-		for _, m in ipairs({ ns.Mail, ns.Experience, ns.Lockouts }) do
-			if m and m.ForgetAlt then n = n + (m.ForgetAlt(a) or 0) end
-		end
-		return { n > 0 and L["Forgot %s."]:format(a) or L["No alt called %s (you can't forget the character you're on)."]:format(a) }
+		return { ns.Saved.ForgetAlt(a) and L["Forgot %s."]:format(a) or L["No alt called %s (you can't forget the character you're on)."]:format(a) }
 	end,
 })
 

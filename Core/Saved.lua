@@ -45,6 +45,10 @@ SV.GROUPS = {
 	{ name = "console", keys = { "consoleData" }, label = L["the console's history, panes and folders"] },
 	{ name = "other", keys = { "typingBest", "snakeBest", "tetrisBest", "lootrunBest" }, label = L["other records"] },
 }
+-- The records kept per character, by its GUID: what `.forget <alt>` drops (a new one: its key here). A record with a
+-- `name` (and `realm`) says who the GUID is.
+SV.BY_CHARACTER = { "xpChars", "lockouts", "flights", "recipes", "mailboxes", "mailAuctions", "mailSent", "auctionsPosted",
+	"auctionsEnded", "auctionsSold", "auctionBids", "repairVendor", "keybindsByChar", "keybindsBackup", "statsAtLogin" }
 SV.KEY = {} -- (cache key -> its group)
 SV.BY_NAME = {}
 for _, g in ipairs(SV.GROUPS) do
@@ -504,6 +508,61 @@ local function Changed(groups)
 	for _, g in ipairs(groups) do
 		for _, id in ipairs(g.lists or {}) do ns:Changed(id) end
 	end
+end
+
+--- Your other characters, as Terminal's records name them: { [GUID] = { { name, realm }, ... } } (more
+--- than one when it was renamed since a record). Never the one you're on; none while the game won't say which that is.
+function SV.Alts()
+	local me, out = ns.PlayerGUID(), {}
+	if not me then return out end
+	for _, k in ipairs(SV.BY_CHARACTER) do
+		local kept = ns.db and ns.db[k]
+		for guid, r in pairs(type(kept) == "table" and kept or {}) do
+			if guid ~= me and type(r) == "table" and type(r.name) == "string" and r.name ~= "" then
+				out[guid] = out[guid] or {}
+				table.insert(out[guid], { name = r.name, realm = r.realm })
+			end
+		end
+	end
+	return out
+end
+
+--- Their names, sorted, each once (.forget's choices; the names .report leaves out).
+function SV.AltNames()
+	local seen, out = {}, {}
+	for _, known in pairs(SV.Alts()) do
+		for _, a in ipairs(known) do
+			if not seen[a.name] then seen[a.name] = true; out[#out + 1] = a.name end
+		end
+	end
+	table.sort(out)
+	return out
+end
+
+--- Forgets the alt named so: its whole name ("Plamen Warr"; "Plamen" alone is another character), or "name-realm". Every
+--- record of it goes. True when there was one.
+function SV.ForgetAlt(who)
+	local want, found, lists = ns.Lower(who), false, {}
+	for guid, known in pairs(SV.Alts()) do
+		local name
+		for _, a in ipairs(known) do
+			if ns.Lower(a.name) == want or ns.Lower(a.name .. "-" .. tostring(a.realm)) == want then name = a.name end
+		end
+		if name then
+			found = true
+			for _, k in ipairs(SV.BY_CHARACTER) do
+				local kept = ns.db[k]
+				if type(kept) == "table" and kept[guid] ~= nil then
+					kept[guid] = nil
+					lists[SV.KEY[k]] = true
+				end
+			end
+			-- (its bag addon still knows it: not listed again as one to log in on)
+			if ns.Experience and ns.Experience.Forget then ns.Experience.Forget(name) end
+		end
+	end
+	for g in pairs(lists) do Changed({ g }) end
+	return found
 end
 
 function SV.Report()

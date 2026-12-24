@@ -11,6 +11,8 @@ local L = ns.L
 --       itself once Ctrl+C has copied it
 --   ns:ShowText(title, text, { closeOnCopy = true })   the window, closing by itself once Ctrl+C has copied it too
 --       (">> csv", ">>> text": 0.52.12, the player's ask, as the slim bar does)
+--   ns:ShowText(title, text, { read = true })   a long text to read (.help advanced, .filters): nothing selected and the
+--       keys left to the game until the text is clicked
 --
 -- The box can be scrolled and clicked into, but not edited (typing puts the text back).
 -- Esc or the Close button closes it.
@@ -268,10 +270,11 @@ function C.Show(title, text, options)
 	Build()
 	Style()
 	titleFS:SetText(tostring(title or "Terminal"))
-	hintFS:SetText(L["Ctrl+C copies everything  -  Esc closes"])
+	hintFS:SetText(opts.read and L["Esc closes"] or L["Ctrl+C copies everything  -  Esc closes"])
 	edit:SetText(current)
 	scroll:SetVerticalScroll(0)
 	frame:Show()
+	if opts.read then edit:ClearFocus() return end
 	-- a moment later, so the key that ran the command isn't typed into the box
 	C_Timer.After(0.05, function()
 		if frame:IsShown() then

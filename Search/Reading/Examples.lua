@@ -782,12 +782,13 @@ do
 	pcall(f.RegisterEvent, f, "PLAYER_REGEN_ENABLED")
 	f:SetScript("OnEvent", function() E.OnBags() end)
 end
--- a fresh install (nothing run from the prompt yet): the first suggestion is the tour, once
-E.TOUR_EXAMPLE = "try: .tour"
+-- a fresh install (nothing run from the prompt yet): the first suggestion is the tour, until it's taken (Enter starts
+-- it: Activate.lua) or something is run
+E.TOUR_EXAMPLE = "try: .tour (" .. L["Enter starts it"] .. ")"
 function E.NextExample()
 	local db = ns.db
 	pool.first, pool.fromFirst, pool.isNews = nil, nil, nil
-	E.newsShown = nil -- (said when it's drawn: E.ExampleShown)
+	E.newsShown, E.tourShown = nil, nil -- (said when it's drawn: E.ExampleShown)
 	-- (something waiting for you, Terminal: Share's invite: E.FIRST's functions, the first answer shown before anything)
 	for _, f in ipairs(E.FIRST or {}) do
 		local ok, ex = pcall(f)
@@ -803,18 +804,20 @@ function E.NextExample()
 		pool.first, pool.isNews = news, true
 		return news
 	end
-	-- (spent when it's shown, E.ExampleShown: not on an open with suggestions off or with text typed)
-	if type(db) == "table" and not db.tourOffered and #(db.history or {}) == 0 then
-		pool.first = E.TOUR_EXAMPLE
-		return pool.first
+	if type(db) == "table" and not db.tourOffered then
+		if #(db.history or {}) == 0 then
+			pool.first = E.TOUR_EXAMPLE
+			return pool.first
+		end
+		db.tourOffered = true -- (something was run: not a new player's any more, .forget history or not)
 	end
 	local list = Pool()
 	pool.at = pool.at % #list + 1
 	return list[pool.at]
 end
---- The example in the empty prompt was drawn (Completion.lua): the tour's is offered once.
+--- The example in the empty prompt was drawn (Completion.lua): what Enter on the empty prompt does.
 function E.ExampleShown(ex)
-	if ex == E.TOUR_EXAMPLE and type(ns.db) == "table" then ns.db.tourOffered = true end
+	E.tourShown = (ex == E.TOUR_EXAMPLE) or nil
 	-- (what's new shown: typing over it, or Enter on it, ends it; Results.lua, Activate.lua)
 	-- (anything else drawn, Share's invite or a suggestion: Enter on the empty prompt isn't the changelog's; release review)
 	local CL = ns.Changelog

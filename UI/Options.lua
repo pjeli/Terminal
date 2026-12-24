@@ -459,7 +459,23 @@ end
 -- (already open: left as it is. clicking again where the button was opened a fresh terminal each time, what was typed
 -- gone)
 Action(16, 130, L["Open Terminal"], function() if not ns.UI:IsShown() then ns.UI:Open() end end)
-Action(156, 130, L["Reset to defaults"], function() T.Reset() end)
+-- (every setting, not the look alone as .theme reset does: asked for twice)
+local resetAsked
+O.resetButton = Action(156, 130, L["Reset to defaults"], function(self)
+	if resetAsked then
+		resetAsked = nil
+		self:SetText(L["Reset to defaults"])
+		T.Reset()
+		ns:Print(L["Every setting on this panel is back to its default."])
+		return
+	end
+	resetAsked = {}
+	local asked = resetAsked
+	self:SetText(L["Reset all settings?"])
+	C_Timer.After(5, function()
+		if resetAsked == asked then resetAsked = nil; self:SetText(L["Reset to defaults"]) end
+	end)
+end)
 -- Sharing the look: Export opens the style string in a copy window (Ctrl+C); Import takes a pasted one
 Action(296, 110, L["Export style"], function() ns:ShowText(L["Terminal style: paste it to a friend"], T.Export(), { compact = true }) end)
 
