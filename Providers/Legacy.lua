@@ -23,8 +23,8 @@ ns.Legacy = LG
 local Safe, Num, Str, Lower = ns.Safe, ns.Num, ns.Str, ns.Lower
 
 -- generated: tests/gen_data.py legacy (do not edit by hand)
--- from Blizzard's interface code 1.60.1 (70532) (LegacyConstantsDocumentation.lua, PVPRankFrame.lua) and the
--- client's tables (wago.tools, build 1.60.1.70532): TraitCurrencySource, Achievement, TraitTree, RenownRewards, CurrencyTypes
+-- from Blizzard's interface code 1.60.1 (71619) (LegacyConstantsDocumentation.lua, PVPRankFrame.lua) and the
+-- client's tables (wago.tools, build 1.60.1.71619): TraitCurrencySource, Achievement, TraitTree, RenownRewards, CurrencyTypes
 LG.LEGACY_FACTION = 2802 -- the Legacy reward track (its renown level: the points earned)
 LG.PVP_FACTION = 2800 -- the PvP rank (its renown level: your rank, its reputation: Rank Points)
 LG.POINTS_CURRENCY = 4225 -- Legacy Points, the trait currency the Legacy Tree spends
@@ -43,7 +43,7 @@ LG.CLASS_OF = { -- a class's challenges' category (Blizzard's LEGACY_DEFAULT_CAT
 	[15585] = "WARRIOR",
 }
 LG.CLAIM = { npc = "Innkeeper Wiley", town = "Ratchet" } -- who gives the Legacy rewards (the rewards' descriptions)
--- 131 challenges: { achievement, category, Legacy Points } (some twice under two ids: the game reports one)
+-- 130 challenges: { achievement, category, Legacy Points } (some twice under two ids: the game reports one)
 LG.CHALLENGES = {
 	{ 61502, 15577, 1 }, -- Novice Druid (Druid)
 	{ 61503, 15577, 1 }, -- Experienced Druid (Druid)
@@ -151,7 +151,6 @@ LG.CHALLENGES = {
 	{ 62382, 15596, 1 }, -- Explorer (Adventure)
 	{ 64014, 15596, 1 }, -- Lord Valthalak Laid to Rest (Adventure)
 	{ 64015, 15596, 1 }, -- Explorer (Adventure)
-	{ 64283, 15596, 16 }, -- Played in the WoW: Forever Beta (Adventure)
 	{ 62041, 15597, 1 }, -- Rank 3 (Ranks)
 	{ 62042, 15597, 1 }, -- Rank 7 (Ranks)
 	{ 62043, 15597, 1 }, -- Rank 10 (Ranks)

@@ -22,11 +22,11 @@ WoW Forever has and in which zone, the zones' level ranges, which tracks each ra
 ## The game's own data
 
 Blizzard's client tables (DB2), exported per build by [wago.tools](https://wago.tools/db2). Terminal uses the
-build WoW Forever runs, **1.60.1.70532** (product `wowf`), and one classic table from WoW Classic Era
+build WoW Forever runs, **1.60.1.71619** (product `wowf`), and one classic table from WoW Classic Era
 **1.15.8.66129**. URLs take the form `https://wago.tools/db2/<Table>/csv?build=<build>`.
 
 Blizzard's interface code for the same build, [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source)
-(branch `forever`, 1.60.1 (70532)), shows which of these the game itself uses: its world map draws zone levels
+(branch `forever`, 1.60.1 (71619)), shows which of these the game itself uses: its world map draws zone levels
 with `C_Map.GetMapLevels` and its Group Finder lists activities with `C_LFGList.GetActivityInfoTable`.
 
 ## Flight points
@@ -35,7 +35,7 @@ with `C_Map.GetMapLevels` and its Group Finder lists activities with `C_LFGList.
 
 | What | Source |
 |---|---|
-| The flight masters, their names ("Ratchet, The Barrens") | `TaxiNodes` (1.60.1.70532): `Name_lang` |
+| The flight masters, their names ("Ratchet, The Barrens") | `TaxiNodes` (1.60.1.71619): `Name_lang` |
 | Who flies from each: Alliance, Horde or both | `TaxiNodes.Flags`: 1 Alliance, 2 Horde |
 | Where each stands | `TaxiNodes.Pos_0/Pos_1` on `ContinentID`, placed on the zone's map through `UiMapAssignment` (each zone map's region in world coordinates) and `UiMap` (`Type` 3: zones) |
 
@@ -56,9 +56,9 @@ What a character has learned is read in the game, from flight masters' maps (see
 |---|---|
 | Which instances WoW Forever has, their names, the zone each door is in | Terminal's own list (`I.INSTANCES`), by the game's map id (`Map.ID`) |
 | Where each door is | Read in the game from [Questie](https://github.com/Questie/Questie)'s dungeon list (`ZoneDB:GetDungeonLocation`) or, without Questie, [QuestieDB](https://github.com/Questie/QuestieDB)'s (`LibQuestieDB.Support`), through their public interfaces. Nothing of theirs is copied into Terminal |
-| ... without either | The spot the game sends your ghost to beside the entrance: `Map.Corpse_0/Corpse_1` on `CorpseMapID` (1.60.1.70532), used only when it lies in the instance's own zone (`gen_data.py instances`: `I.RUNBACK`) |
+| ... without either | The spot the game sends your ghost to beside the entrance: `Map.Corpse_0/Corpse_1` on `CorpseMapID` (1.60.1.71619), used only when it lies in the instance's own zone (`gen_data.py instances`: `I.RUNBACK`) |
 | Levels | Read in the game from its Group Finder: `C_LFGList.GetActivityInfoTable(activity)`: `minLevel` to `maxLevelSuggestion`, over the instance's activities |
-| ... as the build carries them | `GroupFinderActivity.MinLevel`, `MaxLevelSuggestion` (1.60.1.70532), `gen_data.py instances`: `I.ACTIVITY_LEVELS` |
+| ... as the build carries them | `GroupFinderActivity.MinLevel`, `MaxLevelSuggestion` (1.60.1.71619), `gen_data.py instances`: `I.ACTIVITY_LEVELS` |
 
 An instance with no door known yet (no Questie or QuestieDB, and no ghost spot in its zone) keeps its name and
 levels, so questions and lockouts still know it, but gets no row until a door is known.
@@ -70,7 +70,7 @@ levels, so questions and lockouts still know it, but gets no row until a door is
 | What | Source |
 |---|---|
 | The shorthand and its English names | Terminal's own list (`Search/Shorthand.lua`), what players call these places |
-| Each place's id | The client build's tables (1.60.1.70532), by the English name: an instance (`Map.ID`, `InstanceType` 1-3, `MapName_lang`), a zone map (`UiMap.ID`, `Type` 3, `Name_lang`), else an area (`AreaTable.ID`, `AreaName_lang`); `gen_data.py shorthand` |
+| Each place's id | The client build's tables (1.60.1.71619), by the English name: an instance (`Map.ID`, `InstanceType` 1-3, `MapName_lang`), a zone map (`UiMap.ID`, `Type` 3, `Name_lang`), else an area (`AreaTable.ID`, `AreaName_lang`); `gen_data.py shorthand` |
 | Its name in the client's language | Read in the game: `GetRealZoneText(map)`, `C_Map.GetMapInfo(ui).name`, `C_Map.GetAreaInfo(area)` |
 
 ## Zone levels
@@ -86,7 +86,7 @@ levels, so questions and lockouts still know it, but gets no row until a door is
 | Shen'dralas | No published range yet: not listed until there is one |
 
 A second view of the same zones comes from the game: its Group Finder's "Quests & Zones" activities
-(`GroupFinderActivity`, 1.60.1.70532) suggest a band for each zone, a little wider than the ranges above (about two
+(`GroupFinderActivity`, 1.60.1.71619) suggest a band for each zone, a little wider than the ranges above (about two
 levels below, up to five above). Terminal shows the ranges above.
 
 ## Fishing skill
@@ -122,7 +122,7 @@ from a server project's table. Fires WoW Forever added or changed aren't in it.
 
 | What | Source |
 |---|---|
-| Each track is a sound of the game | `SoundKitEntry.FileDataID` (1.60.1.70532); a file not there is dropped |
+| Each track is a sound of the game | `SoundKitEntry.FileDataID` (1.60.1.71619); a file not there is dropped |
 | Its length in seconds | Measured from the file itself (`https://wago.tools/api/casc/<file id>?download`), with ffprobe or mutagen |
 | Its title | Made from the file's name, as the [wowdev community listfile](https://github.com/wowdev/wow-listfile) (`verified-listfile-withcapitals.csv`) gives it: "stormwind01-moment.mp3" becomes "Stormwind 01 (moment)" |
 
@@ -136,7 +136,7 @@ each one's value: only settings this client has are shown.
 
 | What | Source |
 |---|---|
-| The settings' names | Blizzard's interface code for this build ([Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source), branch `forever`, 1.60.1 (70532)): every setting it reads or sets by name (`GetCVar`, `SetCVar`, `C_CVar.*`, `Settings.SetupCVar*`, `Settings.RegisterCVarSetting`, `CVarCallbackRegistry`, and `cvar = "..."` in its settings tables) |
+| The settings' names | Blizzard's interface code for this build ([Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source), branch `forever`, 1.60.1 (71619)): every setting it reads or sets by name (`GetCVar`, `SetCVar`, `C_CVar.*`, `Settings.SetupCVar*`, `Settings.RegisterCVarSetting`, `CVarCallbackRegistry`, and `cvar = "..."` in its settings tables) |
 | What each one is | The options panel's own label and tooltip for it, where it has them (`Settings.SetupCVarCheckbox(category, "autoLootDefault", AUTO_LOOT_DEFAULT_TEXT, OPTION_TOOLTIP_AUTO_LOOT_DEFAULT)`): Terminal keeps only the strings' global names and reads the text in the game, in its language |
 
 Settings Blizzard's own code never names aren't listed: the game would still have them, but Terminal has no source
@@ -150,7 +150,7 @@ name and text is the game's, read in the client's language when a list is made.
 
 | What | Source |
 |---|---|
-| The ids Blizzard's own windows use: the Legacy reward track (major faction 2802), Legacy Points (trait currency 4225), the Legacy Tree's three trees (1187-1189), each class's challenge category | Blizzard's interface code for this build ([Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source), branch `forever`, 1.60.1 (70532)): `Blizzard_APIDocumentationGenerated/LegacyConstantsDocumentation.lua` (`Constants.LegacyConsts`) |
+| The ids Blizzard's own windows use: the Legacy reward track (major faction 2802), Legacy Points (trait currency 4225), the Legacy Tree's three trees (1187-1189), each class's challenge category | Blizzard's interface code for this build ([Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source), branch `forever`, 1.60.1 (71619)): `Blizzard_APIDocumentationGenerated/LegacyConstantsDocumentation.lua` (`Constants.LegacyConsts`) |
 | The PvP rank (major faction 2800) | The same code's `Blizzard_UIPanels_Game/Camelot/PVPRankFrame.lua` (`PVP_RANK_POINTS_FACTION_ID`) |
 | The challenges: which achievements, their category, the points each gives | DB2 `TraitCurrencySource`: every row of trait currency 4225 with an `AchievementID` (131 rows), each checked against its `Achievement` row (its `Reward_lang` says "Earn N Legacy Point(s)." for the same N; no other achievement says it gives Legacy Points) and given its `Category` (all in `Achievement_Category` 15577-15620: classes, professions, dungeons, raids, adventure, PvP ranks, reputations, season journey) |
 | The tree's system | DB2 `TraitTree`: the three trees' `TraitSystemID` (45) |
@@ -173,7 +173,7 @@ client's language with `C_Map.GetAreaInfo`.
 
 | What | Source |
 |---|---|
-| Which spells work only inside a list of areas | DB2 `SpellCastingRequirements` (1.60.1.70532): `RequiredAreasID`, an area group |
+| Which spells work only inside a list of areas | DB2 `SpellCastingRequirements` (1.60.1.71619): `RequiredAreasID`, an area group |
 | The areas of each list | DB2 `AreaGroupMember`: `AreaID` by `AreaGroupID` |
 | Which area type a list is | The text of the spells needing it, DB2 `Spell` (`Description_lang`, `AuraDescription_lang`): "This effect is doubled in Marsh and Swamp areas.", "In a Stronghold or City, ..."; only area words right after "in" count (not "in Stormwind City"). A list two area types name stops the script. Nine lists are named: Forest and Grassland (9161), Swamp (9162), Wasteland (9163), Haunted (9202), Mountainous (9165), Snowy (9164), Desert (9097), Strongholds and Cities (9326), Cavernous or Underground (9324). No spell of the Volcanic type needs a list. |
 | The area each area is in (Goldshire in Elwynn Forest) | DB2 `AreaTable`: `ParentAreaID` of every named area |
@@ -190,7 +190,7 @@ same zones: its counts of named and unnamed areas per type were compared and agr
 
 | What | Source |
 |---|---|
-| The lock Pick Lock opens | DB2 `LockType` (1.60.1.70532): the one whose `CursorName` is `PickLock` (1, "Pick Lock") |
+| The lock Pick Lock opens | DB2 `LockType` (1.60.1.71619): the one whose `CursorName` is `PickLock` (1, "Pick Lock") |
 | Pick Lock, and its skill | DB2 `SpellEffect`: the spell whose Open Lock effect (33) names that lock type (1804); DB2 `SkillLineAbility`: the skill line teaching it (633, `SkillLine` "Lockpicking"). The script stops unless there is exactly one of each. |
 | The items, and the skill each needs | DB2 `ItemSparse`: `LockID`; DB2 `Lock`: the `Skill_N` of the slot whose `Type_N` is 2 (a lock type) and `_Index_N` that lock type. Items named "Deprecated...", "Test...", "[DNT]..." and locks past 300 (no character reaches them: Rogue's Diary's 5000) are left out. |
 | Your Lockpicking | the game, live: `C_SkillInfo.GetSkillLineInfoByID(633)` (its rank, and with gear's bonus) |

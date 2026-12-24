@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.14.1 (in testing)
+
+**The game's data read again from the current client** (the player: "Fix all of the findings", from the whole-codebase
+review of December 24)
+- Terminal's own tables were made from the client build 1.60.1.70532; they're from 1.60.1.71619 now (flight points,
+  instances, fishing, cooking fires, music, shorthand and lockboxes came out the same):
+  - "Played in the WoW: Forever Beta" (16 Legacy Points) is no longer listed as a challenge to do: it gives nothing now.
+  - Duskwood no longer counts as a swamp for area bonuses, and the last areas without a name have one (a subzone's
+    zone is told more often: "what biome is ...", `bonus:here`).
+  - `@cvar`: the settings' words as the new build's options panel has them.
+- `@cvar` listed five settings twice (`useUIScale` and `useUiScale`...), one copy going stale: one row each.
+- `tests/gen_data.py` keeps Blizzard's interface code per build, so a new build no longer needs the old copy deleted.
+
 ## 1.14.0
 
 Terminal 1.14: your statistics (`@statistic`) and what moved since you logged in; a keybinding helper (free keys,

@@ -5,14 +5,13 @@ local ns = select(2, ...)
 -- code for this client reads or sets; "words" are the global names of the options panel's label and tooltip for it,
 -- read in the game (in its language). Made by `python tests/gen_data.py cvars` (docs/DATA_SOURCES.md), never by hand.
 -- generated: tests/gen_data.py cvars (do not edit by hand)
--- 572 settings, from Blizzard's interface code 1.60.1 (70532)
+-- 567 settings, from Blizzard's interface code 1.60.1 (71619)
 ns.CVAR_LIST = [==[
 accessibilityScreenNarrationEnabled		ENABLE_SCREEN_NARRATOR OPTION_TOOLTIP_ENABLE_SCREEN_NARRATOR
 accessibilityScreenNarrationSpeechRate		SCREEN_NARRATOR_SPEECH_RATE
 accessibilityScreenNarrationSpeechVolume		SCREEN_NARRATOR_SPEECH_VOLUME
 accessibilityScreenNarrationVoice		SCREEN_NARRATOR_VOICE OPTION_TOOLTIP_SCREEN_NARRATOR_VOICE
 ActionButtonUseKeyDown		
-ActionButtonUseKeydown		
 ActionButtonUseKeyHeldSpell		PRESS_AND_HOLD_CASTING_OPTION
 addFriendInfoShown		
 addonPerformanceMsgWarning		
@@ -272,7 +271,6 @@ MacUseCommandLeftClickAsRightClick		MAC_USE_COMMAND_LEFT_CLICK_AS_RIGHT_CLICK
 mapFade		
 maxFPS		
 maxFPSBk		
-maxfpsbk		
 maxLevelSpecsUsed		
 miniDressUpFrame		
 minimapShowPlayerCoords		SETTINGS_MINIMAP_PLAYER_COORDS
@@ -363,11 +361,10 @@ pvpFramesHealthText		PVP_COMPACT_UNIT_FRAME_PROFILE_HEALTHTEXT OPTION_TOOLTIP_PV
 pvpOptionDisplayPets		PVP_COMPACT_UNIT_FRAME_PROFILE_DISPLAYPETS OPTION_TOOLTIP_PVP_COMPACT_UNIT_FRAME_PROFILE_DISPLAYPETS
 questHelper		
 questLogOpen		
-questPOI		
+questPOI		OPTIONS_MENU_QUEST_POIS_TEXT
 questPOILocalStory		
 questPOIWQ		
 QuestTextContrast		
-questTextContrast		
 raidFramesCenterBigDefensive		COMPACT_UNIT_FRAME_PROFILE_SHOW_BIG_DEFENSIVES OPTION_TOOLTIP_COMPACT_UNIT_FRAME_PROFILE_SHOW_BIG_DEFENSIVES
 raidFramesDispelIndicatorAnimatedBorder		COMPACT_UNIT_FRAME_PROFILE_DISPLAY_DISPEL_OVERLAY_ANIMATED_BORDER OPTION_TOOLTIP_COMPACT_UNIT_FRAME_PROFILE_DISPLAY_DISPEL_OVERLAY_ANIMATED_BORDER
 raidFramesDispelIndicatorOverlay		COMPACT_UNIT_FRAME_PROFILE_DISPLAY_DISPEL_OVERLAY OPTION_TOOLTIP_COMPACT_UNIT_FRAME_PROFILE_DISPLAY_DISPEL_OVERLAY
@@ -444,7 +441,6 @@ showTargetCastbar
 showTargetOfTarget		SHOW_TARGET_OF_TARGET_TEXT OPTION_TOOLTIP_SHOW_TARGET_OF_TARGET
 showTempMaxHealthLoss		
 showTimestamps		TIMESTAMPS_LABEL OPTION_TOOLTIP_TIMESTAMPS
-showToastBroadcast		SHOW_TOAST_BROADCAST_TEXT OPTION_TOOLTIP_SHOW_TOAST_BROADCAST
 showToastFriendRequest		SHOW_TOAST_FRIEND_REQUEST_TEXT OPTION_TOOLTIP_SHOW_TOAST_FRIEND_REQUEST
 showToastOffline		SHOW_TOAST_OFFLINE_TEXT OPTION_TOOLTIP_SHOW_TOAST_OFFLINE
 showToastOnline		SHOW_TOAST_ONLINE_TEXT OPTION_TOOLTIP_SHOW_TOAST_ONLINE
@@ -461,7 +457,6 @@ SoftTargetIconEnemy
 SoftTargetIconGameObject		
 SoftTargetIconInteract		
 SoftTargetInteract		
-softTargetInteract		
 SoftTargetInteractArc		
 softTargetInteractionTutorialTotalInteractions		
 SoftTargetInteractRange		
@@ -554,9 +549,9 @@ useIPv6		USEIPV6 OPTION_TOOLTIP_USEIPV6
 useMaxFPS		
 useMaxFPSBk		
 useNewConsole		
+userTCPSelection		PREFER_TCP OPTION_TOOLTIP_PREFER_TCP
 useTargetFPS		
 useUIScale		
-useUiScale		
 VoiceChatMasterVolumeScale		
 VoiceInputVolume		
 VoiceOutputVolume		

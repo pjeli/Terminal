@@ -33,7 +33,7 @@ do -- the lists, from the client's tables (tests/gen_data.py biomes)
 	for _ in pairs(BI.GROUPS) do n = n + 1 end
 	check(n == 9 and BI.GROUPS.volcanic == nil and #BI.PARENTS > 2000,
 		"nine area types (the game lists no Volcanic areas), every named area's parent: " .. n)
-	check(Types("duskwood") == "forest,swamp,haunted", "Duskwood: " .. Types("duskwood"))
+	check(Types("duskwood") == "forest,haunted", "Duskwood: " .. Types("duskwood"))
 	check(Types("Goldshire") == "forest", "a subzone: its zone's (Goldshire is in Elwynn Forest): " .. Types("Goldshire"))
 	check(Types("barrens") == "wasteland,mountainous,desert", "The Barrens without its \"The\": " .. Types("barrens"))
 	-- (1.9.4) the dungeon and the building outside it share a name; the dungeon is no Wasteland
@@ -49,7 +49,7 @@ do -- where you stand
 	check(place == "Goldshire, Elwynn Forest" and table.concat(keys, ",") == "forest", "here: " .. tostring(place))
 	zone, sub = "Duskwood", "Goldshire" -- (a subzone named like another zone's: not this zone's, the zone's own)
 	keys, place = BI.Here()
-	check(place == "Duskwood" and table.concat(keys, ",") == "forest,swamp,haunted", "a subzone not inside the zone: the zone's: " .. tostring(place))
+	check(place == "Duskwood" and table.concat(keys, ",") == "forest,haunted", "a subzone not inside the zone: the zone's: " .. tostring(place))
 	zone, sub = "Shadowfang Keep", "" -- (1.9.4: inside the dungeon, not the building in Silverpine Forest)
 	keys, place = BI.Here()
 	check(table.concat(keys, ",") == "forest,haunted,stronghold", "in a dungeon named as a building outside: the dungeon's: " .. table.concat(keys, ","))
@@ -71,7 +71,7 @@ do -- the question
 	rows = Ask("my biome")
 	check(rows:find("^Forest and Grassland"), "my biome: " .. rows)
 	rows, note = Ask("what biome is duskwood")
-	check(rows == "Forest and Grassland; Swamp; Haunted" and tostring(note):find("Duskwood", 1, true), "what biome is duskwood: " .. rows)
+	check(rows == "Forest and Grassland; Haunted" and tostring(note):find("Duskwood", 1, true), "what biome is duskwood: " .. rows)
 	rows = Ask("goldshire biome")
 	check(rows == "Forest and Grassland", "goldshire biome: " .. rows)
 	rows = Ask("what biome is the barrens in")
@@ -112,7 +112,7 @@ do -- bonus:here: gear with a bonus where you stand
 	zone, sub = "Duskwood", ""
 	check(Pass("bonus:here") == "1,2", "in Duskwood: forest and haunted: " .. Pass("bonus:here"))
 	-- (1.9.6) the filter's line says which area types it took, or that there's none where you stand
-	check(BN.Say("here"):find("(Forest and Grassland, Swamp, Haunted)", 1, true), "bonus:here says Duskwood's: " .. BN.Say("here"))
+	check(BN.Say("here"):find("(Forest and Grassland, Haunted)", 1, true), "bonus:here says Duskwood's: " .. BN.Say("here"))
 	zone, sub = "Xyzzy", ""
 	check(BN.Say("here"):find("no area type", 1, true), "bonus:here where no list has you: says so: " .. BN.Say("here"))
 	zone, sub = "Elwynn Forest", "Goldshire"

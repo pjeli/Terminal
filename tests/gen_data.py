@@ -36,7 +36,7 @@ Needs: Python 3; for music, ffprobe on the PATH or `pip install mutagen`.
 """
 import csv, io, json, os, re, subprocess, sys, urllib.request
 
-BUILD = "1.60.1.70532"     # WoW Forever, the client the addon is for
+BUILD = "1.60.1.71619"     # WoW Forever, the client the addon is for
 ERA_BUILD = "1.15.8.66129" # WoW Classic Era: the classic area ids Mangos Zero's table is keyed by
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.environ.get("TERMINAL_GAMEDATA") or os.path.join(os.path.expanduser("~"), ".cache", "terminal-gamedata")
@@ -326,8 +326,8 @@ UI_SOURCE = "https://github.com/Gethe/wow-ui-source.git"
 
 def ui_source():
     """Blizzard's interface code for this build (Gethe/wow-ui-source, branch forever: only its .lua files), checked out
-    into the cache once; its commit must be this build's ("1.60.1 (70532)")."""
-    path = os.path.join(CACHE, "wow-ui-source-forever")
+    into the cache once a build; its commit must be this build's ("1.60.1 (71619)")."""
+    path = os.path.join(CACHE, "wow-ui-source-forever-" + BUILD.rsplit(".", 1)[1])
     if not os.path.isdir(os.path.join(path, ".git")):
         print("  fetching", UI_SOURCE, "(forever, .lua files only)")
         subprocess.run(["git", "clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", "--branch", "forever",
@@ -374,7 +374,12 @@ def cvars(check):
                 if got and len(got) > len(words.get(name, [])):
                     words[name] = got
     names = {n for n in names if not n.isupper()} # ("ENABLE_TEXT_TO_SPEECH": a constant's name, not a setting's)
-    lines = [f"{n}\t\t{' '.join(words.get(n, []))}\n" for n in sorted(names, key=lambda n: (n.lower(), n))]  # (a tie-break: names differing only in case came out in set order)
+    # one name a setting: Blizzard's code writes some two ways ("useUIScale", "useUiScale") and the game takes any case, so
+    # both were rows of @cvar (1.14.1): the spelling with the panel's words, else the first
+    one = {}
+    for n in sorted(names, key=lambda n: (n.lower(), n not in words, n)):
+        one.setdefault(n.lower(), n)
+    lines = [f"{n}\t\t{' '.join(words.get(n, []))}\n" for _, n in sorted(one.items())]
     rel = "Providers/CVarList.lua"
     old = read(rel)
     body = f"-- {len(lines)} settings, from Blizzard's interface code {version}\nns.CVAR_LIST = [==[\n" + "".join(lines) + "]==]\n"
@@ -478,6 +483,9 @@ def legacy(check):
     challenges = []
     for s in db2("TraitCurrencySource"):
         if int(s["TraitCurrencyID"]) != currency or int(s["AchievementID"]) == 0:
+            continue
+        if int(s["Amount"]) == 0: # (gives nothing any more: build 71619 took the beta's "Played in the WoW: Forever Beta" away)
+            print(f"  left out: achievement {s['AchievementID']}, 0 Legacy Points")
             continue
         a = ach.get(int(s["AchievementID"]))
         said = a and re.match(r"Earn (\d+) Legacy Points?\.$", a["Reward_lang"])

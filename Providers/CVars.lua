@@ -147,10 +147,12 @@ ns:RegisterProvider("cvars", {
 		local names, from, ok, kn = CVarNames()
 		for _, n in ipairs(names) do
 			local name = n[1]
+			local key = ns.Lower(name)
 			-- a setting is whatever has a value: the command type isn't trusted (ClassicUIForever doesn't
 			-- either), and console commands (reloadui...) have none
 			local value, default, readOnly, secure = Read(name)
-			if value ~= nil then
+			-- (one row a setting: the game takes a name in any case, and one spelled two ways was two rows; 1.14.1)
+			if value ~= nil and not byName[key] then
 				local k = kn[name]
 				local help = (n[3] and n[3] ~= "" and n[3]) or (k and Words(k[2])) or ""
 				local e = {
@@ -165,7 +167,7 @@ ns:RegisterProvider("cvars", {
 				}
 				Fill(e, value, default)
 				out[#out + 1] = e
-				byName[ns.Lower(name)] = e -- (a CVar's name is any case: CVAR_UPDATE may spell it otherwise)
+				byName[key] = e -- (a CVar's name is any case: CVAR_UPDATE may spell it otherwise)
 			end
 		end
 		ns:Trace(("cvars: %s: %d names (the game's own call %s), %d settings this client has"):format(from, #names, ok and "ok" or "failed", #out))

@@ -2112,6 +2112,36 @@ do
 	CVARS_EMPTY = true
 	ns.providers.cvars._dirty = true
 	check(names(UI:Search("@cvar")).autoLootDefault, "an empty list from the game: Terminal's own list instead")
+	-- (1.14.1) a setting in two spellings is one row (the game takes any case), and a change shows on it
+	do
+		local get, info = C_CVar.GetCVar, C_CVar.GetCVarInfo
+		local v = "1"
+		C_CVar.GetCVarInfo = function(n, ...) if tostring(n):lower() == "useuiscale" then return v, "0" end return info(n, ...) end
+		local all, was = _G.ConsoleGetAllCommands, C_Console and C_Console.GetAllCommands
+		local list = function() return { { command = "useUIScale", category = 1 }, { command = "useUiScale", category = 1 } } end
+		if C_Console then C_Console.GetAllCommands = list end
+		_G.ConsoleGetAllCommands = list
+		ns.providers.cvars._dirty = true
+		local rows = ns:GetEntries(ns.providers.cvars)
+		check(#rows == 1 and rows[1].name == "useUIScale", "one setting spelled two ways: one row, not " .. #rows)
+		v = "0"
+		ns.CVars.watch:GetScript("OnEvent")(ns.CVars.watch, "CVAR_UPDATE", "useUiScale")
+		check(rows[1] and rows[1].value == "0", "and a change under the other spelling is on it: " .. tostring(rows[1] and rows[1].value))
+		C_CVar.GetCVar, C_CVar.GetCVarInfo = get, info
+		if C_Console then C_Console.GetAllCommands = was end
+		_G.ConsoleGetAllCommands = all
+		ns.providers.cvars._dirty = true
+	end
+	do -- the shipped list has each setting once
+		local seen, twice = {}, nil
+		local f = assert(io.open("Terminal/Providers/CVarList.lua", "r"))
+		for line in f:lines() do
+			local n = line:match("^(%w+)\t[^\t]*\t")
+			if n then n = n:lower(); if seen[n] then twice = n end; seen[n] = true end
+		end
+		f:close()
+		check(next(seen) and not twice, "CVarList.lua: each setting once, not " .. tostring(twice))
+	end
 	CVARS_EMPTY = nil
 	-- nothing readable at all: a row says so, and it's asked for again
 	local getInfo, getCVar = C_CVar.GetCVarInfo, C_CVar.GetCVar

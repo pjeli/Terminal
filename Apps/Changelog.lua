@@ -14,6 +14,12 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.14.1", when = "in testing",
+		items = {
+			"The game's data is read from the current client: a beta-only Legacy challenge is no longer listed as to do, Duskwood no longer counts as a swamp for area bonuses, and @cvar lists each setting once.",
+		},
+	},
+	{
 		v = "1.14.0", when = "released December 2026",
 		items = {
 			"Your statistics, as the Statistics tab of your character window counts them (@stat): \"how many times have i died\", \"how much gold have i looted\"; Enter points at the tab. And what moved since you logged in: \"today's stats\", \"what have i done today\" (\"Creatures killed: +212 since login\").",
@@ -44,18 +50,6 @@ CL.LOG = {
 			"\"Where to learn ...\" and \"where to get ...\" list a quest that rewards it before the random chests it's found in.",
 			"A list's other names work typed in part too: @conv is @convergence (the Ley Lines and Convergences), as @ley already was.",
 			"Fixed: a recipe's chests, quests and mobs no longer say \"always in stock\"; and the fixes of a review.",
-		},
-	},
-	{
-		v = "1.11.0", when = "released December 2026",
-		items = {
-			"Lockboxes: \"lockboxes i can open\", \"lockpicking skill ups\", \"my lockboxes\" (@lockbox): every box Pick Lock opens, the skill it needs and its colour at yours; Shift+Enter picks the lock of one you carry.",
-			"\"Quest items i no longer need\": your bags' and bank's quest items whose every quest is done or shut to you (is:unneeded); hovering one you hold says whether it's still needed.",
-			"With OneForAll: \"nearest leyline\", \"leylines in ashenvale\" (@leyline): where your faction's Skyborne read Ley Lines or feel Elemental Convergences, on the map, and how long your blessing lasts.",
-			"With OneForAll: Waylaid Crates (@crate): what fills each and whether your bags do, \"cheapest crate for favor\", and \"plan for 1000 favor\" from its planner.",
-			"\"Hide all minimap buttons\" (or .minimap hide): every addon's minimap button hidden by its own setting, so it stays hidden; \"show all minimap buttons\" brings them back.",
-			"The empty prompt's \"try:\" hints know the new things, for your character: a rogue's lockboxes, a Skyborne's nearest leyline, crates you can fill, quest items you no longer need, a crowded minimap.",
-			"Fixed: a mouse resting where the list opens no longer picks the row under it (Enter takes the first row until you move the mouse); and the fixes of a review.",
 		},
 	},
 }

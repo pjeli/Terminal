@@ -20,12 +20,19 @@ do
 		for i = 1, 8 do if type(r[i]) ~= "number" then shaped = false end end
 		tracks[r[2]] = (tracks[r[2]] or 0) + 1
 	end
+	local gone = true
+	for _, c in ipairs(LG.CHALLENGES) do if c[1] == 64283 then gone = false end end
+	check(gone, "\"Played in the WoW: Forever Beta\" gives nothing any more: not a challenge to do (1.14.1)")
 	check(shaped and tracks[LG.LEGACY_TRACK] == 4 and (tracks[LG.PVP_TRACK] or 0) >= 14, "rewards: 8 numbers each, both tracks")
 	check(LG.CLASS_OF[15579] == "MAGE" and LG.LEGACY_FACTION == 2802 and LG.PVP_FACTION == 2800 and LG.POINTS_CURRENCY == 4225
 		and #LG.TREES == 3 and type(LG.CLAIM.npc) == "string" and LG.CURRENCY.rankPoints == 3468,
 		"the ids Blizzard's windows use, and who gives the rewards: " .. tostring(LG.CLAIM.npc))
 end
 
+-- (one worth more than a point: every challenge gives 1 since the client's build 71619, the beta's 16 taken away)
+local worth
+for _, c in ipairs(LG.CHALLENGES) do if c[1] == 62382 then worth = c end end
+worth[3] = 16
 -- the game, as far as these lists read it
 local was = { info = _G.GetAchievementInfo, num = _G.GetCategoryNumAchievements, cat = _G.GetCategoryInfo, mf = _G.C_MajorFactions,
 	traits = _G.C_Traits, cur = C_CurrencyInfo.GetCurrencyInfo, item = C_Item.GetItemNameByID, spell = C_Spell.GetSpellName,
@@ -37,9 +44,9 @@ local ACH = { -- id = { name, completed, description }
 	[63979] = { "Experienced Mage", false, "Reach Level 45 for the first time on a Mage" },
 	[62015] = { "Journeyman Blacksmith", false, "Reach 75 skill in Blacksmithing" },
 	[684] = { "Conqueror of the Lair", true, "Defeat Onyxia" },
-	[64283] = { "Played in the WoW: Forever Beta", false, "Played in the beta" },
+	[62382] = { "Explorer", false, "Explore the world" },
 }
-local LISTED = { [15579] = { 63978, 63979 }, [15588] = { 62015 }, [15594] = { 684 }, [15596] = { 64283 } }
+local LISTED = { [15579] = { 63978, 63979 }, [15588] = { 62015 }, [15594] = { 684 }, [15596] = { 62382 } }
 local CATS = { [15579] = { "Mage", 15568 }, [15568] = { "Classes", -1 }, [15588] = { "Blacksmithing", 15586 },
 	[15586] = { "Tradeskills", -1 }, [15594] = { "Raids", -1 }, [15596] = { "Adventure", -1 } }
 _G.GetAchievementInfo = function(a, i)
@@ -118,7 +125,7 @@ do
 	local exp = ByName(rows, "Experienced Mage")
 	check(exp and exp.isDone == false and tostring(exp.detail) == "Mage" and exp.classFile == "MAGE"
 		and ByName(rows, "Journeyman Blacksmith").detail == "Blacksmithing", "its group is the category's name: " .. tostring(exp and exp.detail))
-	check(tostring(ByName(rows, "Played in the WoW: Forever Beta").detail):find("16 pts", 1, true), "16 points: said")
+	check(tostring(ByName(rows, "Explorer").detail):find("16 pts", 1, true), "16 points: said")
 	check(#rows == 6, "only the achievements the game has: " .. #rows)
 	check(exp.secure == LG.SECURE and LG.SECURE.binding == "TOGGLEACHIEVEMENT" and exp.isOpen(exp) == false and exp.getLink
 		and exp.secondary, "Enter: the achievement key (the Legacy window on Challenges); Shift+Enter: its link")
@@ -158,7 +165,7 @@ do
 	for _, x in ipairs(SL) do has[x] = true end
 	check(has.legacy and has.legacyreward and has.legacyperk and has.pvprank, "sort:list applies to the four lists")
 	Rows("legacy")
-	check(Names(UI:Search("@legacy is:todo sort:list")) == "Experienced Mage, Journeyman Blacksmith, Played in the WoW: Forever Beta",
+	check(Names(UI:Search("@legacy is:todo sort:list")) == "Experienced Mage, Journeyman Blacksmith, Explorer",
 		"@legacy is:todo: " .. Names(UI:Search("@legacy is:todo sort:list")))
 	check(Names(UI:Search("@legacy is:done sort:list")) == "Novice Mage, Conqueror of the Lair", "@legacy is:done: " .. Names(UI:Search("@legacy is:done sort:list")))
 	check(Names(UI:Search("@legacy cat:mage sort:list")) == "Novice Mage, Experienced Mage", "cat:mage: " .. Names(UI:Search("@legacy cat:mage sort:list")))
@@ -276,7 +283,7 @@ do
 	local got, note = Ask("legacy points")
 	check(got:find("^Legacy points: 20, Novice Mage") and note == "Legacy points: 20  ·  2 of 5 done", "\"legacy points\": " .. got .. " / " .. tostring(note))
 	got = Ask("which legacy points am i missing")
-	check(got == "Experienced Mage, Journeyman Blacksmith, Played in the WoW: Forever Beta", "\"which legacy points am i missing\": " .. got)
+	check(got == "Experienced Mage, Journeyman Blacksmith, Explorer", "\"which legacy points am i missing\": " .. got)
 	got = Ask("what gives legacy points for mage")
 	check(got == "Experienced Mage", "\"what gives legacy points for mage\": " .. got)
 	got = Ask("legacy rewards")
@@ -304,3 +311,4 @@ ns.Trace, ns.Integrations.NpcIdNamed, ns.Integrations.NpcRow, ns.Integrations.Np
 _G.LegacySystemFrame = was.frame
 ns.db.easyMode = was.easy; UI:EasyChanged()
 Fresh()
+worth[3] = 1
