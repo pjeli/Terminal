@@ -1,144 +1,94 @@
 # Changelog
 
-## 1.14.13 (in testing)
+## 1.15.0
 
-- With AtlasLoot installed, the `@loot` list is read a few milliseconds a frame after login. It held one frame for 45 to
-  70 ms, about 12 seconds in.
+Terminal 1.15: a review of the whole addon and everything it found. More questions understood in more wordings, the
+game's data read from the current client, steadier sharing with friends, flight paths in every language of the game, a
+smoother start after login, and `.selftest`, which checks that the game gives Terminal what it needs.
 
-## 1.14.12 (in testing)
-
-- With Attune installed, its attunements are read a few milliseconds a frame after login. They held one frame for 65 to
-  80 ms.
-
-## 1.14.11 (in testing)
-
-- The first question about a faction's reputation or who gives a quest no longer stutters: what it reads is read ahead
-  after login.
-- What is read ahead after login is read one thing at a time, so it adds less to each frame.
-
-## 1.14.10 (in testing)
-
-- **No more stutter on a misspelled search:** when a search finds nothing, "Did you mean" looks for its suggestions a few
-  milliseconds a frame. It held a frame for up to 135 ms, on every key.
-
-## 1.14.9 (in testing)
-
-- **What you carry:** "how many iron bars do i have", "do i have any healing potions" count singular and plural names, and
-  "how much ore do i have" lists only ore. "You don't carry ..." is said only of real items; "how many auctions do i have"
-  shows your auctions.
-- **New questions:** "how do i get to hyjal" (its map, flight points and entrance) and "vendor sells refreshing" (the
-  vendors, nearest first; needs Questie).
-- **More wordings:** "what level do i learn frostbolt", "what level does priest get fortitude", "what level for deadmines",
+**Questions**
+- New: "how do i get to hyjal" (its map, flight points and entrance) and "vendor sells refreshing" (the vendors, nearest
+  first; needs Questie or QuestieDB).
+- More wordings: "what level do i learn frostbolt", "what level does priest get fortitude", "what level for deadmines",
   "how much xp do i need", "how do i raise my rep with timbermaw", "where does <quest> start", "what quests are in this
   zone", "how do i get bigger bags".
-- **The game's answer before Terminal's help:** "how do i share a quest", "how do i see my mail", "how do i learn new
-  recipes".
-- **"raid quests"** are quests for raids; "my raid's quests" and "raid quests to share" are your group's.
-- **"Did you mean"** knows every question Terminal answers, catches a slip in a short word ("free kyes"), and offers a
+- What you carry: "how many iron bars do i have", "do i have any healing potions" count singular and plural names, and
+  "how much ore do i have" lists only ore. "You don't carry ..." is said only of real items; "how many auctions do i
+  have" shows your auctions.
+- "Where to get ..." finds items only Questie knows from part of their name ("where to get black lotu"), with a pick when
+  several fit.
+- "raid quests" are quests for raids; "my raid's quests" and "raid quests to share" are your group's.
+- "how do i share a quest", "how do i see my mail", "how do i learn new recipes": the game's answer comes before
+  Terminal's help.
+- "Did you mean" knows every question Terminal answers, catches a slip in a short word ("free kyes"), and offers a
   corrected line only when it leads to something.
-- "quest upgrades" is judged over several frames and kept for two seconds, not judged again on every key.
-
-## 1.14.8 (in testing)
-
-- The repository has a README: what Terminal is, how to install it, how to report a problem, and how to work on it. (Not
-  in the package.)
-
-## 1.14.7 (in testing)
-
-- `.theme reset` resets the look only: colours, font, size, animations, fuzzy finding's glow. Your other settings stay. The
-  options panel's "Reset to defaults" still resets everything, and asks first.
-- **New players:** Enter on the first hint, "try: .tour", starts the tour, and the hint stays until you've taken it or run
-  something. A character with its own key bindings gets Terminal's keys too when they're free; one with no key for it is
-  told so once.
-- `.bind` says what a key does already, or that you type with it, before taking it: the same line again binds it. It takes
-  `ctrl+shift+f` as well, and names any other key that still opens Terminal.
-- `.report` holds the errors Terminal caught itself (the last five), names Terminal's own newest blocked action instead of
-  another addon's, and adds what `.selftest` found.
-- **Privacy:** no line `.report` or `.debug log` copies carries another player's name: whispers, invites, mail, /who and
-  shared quests are noted without one.
-- `.help advanced` and `.filters` open in a window to read, with one line in chat.
-- `.forget <alt>` drops everything Terminal kept of that character (auctions, flight paths, recipes and keybinds too), by
-  its whole name, and never of the one you're on: with your own name it dropped your mail and auctions.
-
-## 1.14.6 (in testing)
-
-- **Flight paths** work in every language of the game: the points on a flight master's map are matched through the game's
-  own names for them.
-- **"Install ... for this"** names every addon that would do ("QuestieDB or Questie"), covers crates, ley lines, BiS
-  lists and enchants too, and says when the one you have can't be used instead of asking you to install it.
-- **AtlasLoot:** a loot module that couldn't be read is said in `.integrations` and tried again at your next login. Boss
-  tooltips and drop chances are there right after login. The loot index is built once more after this update.
-- **Parts that went missing** in a new version of QuestieDB or OneForAll are said, not quietly empty.
-- The saved loot list, the towns and the English names are read a few milliseconds a frame.
-- For developers: `tests/real_addons.py` checks Terminal against the addons installed on your computer, and
-  `docs/PROVIDERS.md` covers `namesOnly`, `more`, `follows`, `idleDrop` and `secondaryStaysOpen`.
-
-## 1.14.5 (in testing)
-
-- **Share, what's sent:** each place keeps its number for the session, so an item moved is sent as that item, not as your
-  whole list again. With more items than a friend can be sent, what's in your bags goes first, then the lowest item
-  numbers; it says "sharing 2954 of your 3501 items" once, and a change is still a message or two.
-- **Share, what you give:** making, joining or inviting to a group says what you share there, your location too when it's
-  on, and how to change it, by the group's final name.
-- **Share, friends gone:** one who crashes or logs out without a goodbye is dropped within about two minutes, not thirty.
-- **Share, invites:** after `.share decline`, the same person's invite isn't said again for ten minutes.
-  `.share settings invites off` ignores invites; they're on unless you turn them off.
-- **Console:** `grep`, `sed`, `awk` and `less` read `\b` at both ends of a word and `{2}`, `{2,}`, `{2,3}`; `grep -w` works
-  with `^` and `$`; a group repeated without end, `(ab)+`, says it isn't supported instead of finding nothing. An `awk`
-  program stops after a second, and the pipe commands (`sort`, `uniq`, `rev`...) work over several frames.
-- `.atop`: Backspace removes a whole letter, not part of an accented one.
-
-## 1.14.4 (in testing)
-
-- **Quality:** `q:` and `| group by quality` ask for a colour the game or Terminal already knows before the item itself,
-  so a list is whole sooner. A "not" (`-q:rare`) leaves out items that can't be judged yet, and the footer and `| count`
-  say when item data is still coming in, or never came.
-- **"Where to get ..."** finds items only Questie knows from part of their name ("where to get black lotu"), with a pick
-  when several fit. Questie's item names are read ahead, a few a frame.
-- **Steps after a `|`** take filters: `| q:rare+`, `| q:rare|epic`, `| is:boe`, `| -q:poor`, `| standing:honored+`.
-- **Long lists:** `| group by`, `| sum`, `| except` and `| also` are worked out over several frames.
-- `type:bow` no longer lists crossbows: the game's own item types decide.
-- `within:`, `dist:` and `bonus:here` are judged again as you type on, as `near:` was.
 - Plain words that only look like a chain ("how do i get timbermaw rep", the quest "Gathering Materials") are searched
   when nothing is called that.
+
+**Searching**
+- A step after a `|` takes filters: `| q:rare+`, `| q:rare|epic`, `| is:boe`, `| -q:poor`, `| standing:honored+`.
+- Quality (`q:`, `| group by quality`) is known before the game has sent the item, so a list is whole sooner. `-q:rare`
+  leaves out items that can't be judged yet, and the footer and `| count` say when item data is still missing.
+- `type:bow` no longer lists crossbows. `within:`, `dist:` and `bonus:here` follow you as you type on.
 - **Alt+`** writes each everyday word with its own filter.
 
-## 1.14.3 (in testing)
+**Lists**
+- Quests to drop: the game is asked first whether a quest can be abandoned, and the chat line says which ones really
+  left your log and names any the game kept.
+- `@addon`: Enter opens the addon's own minimap button, never another addon's (Atlas opened AtlasLoot).
+- Spells: cast time, cost, range and cooldown are read again after a talent, another spec, a level or a new rank; they
+  stayed the first ones read, all session.
+- Statistics since login no longer count numbers the game sent late as gains. Coins the game writes as icons read as g, s
+  and c.
+- `@cvar` lists each setting once (five were listed twice), with the current client's words.
 
-- **Quests to drop:** Terminal asks the game first whether a quest can be abandoned, then looks at your log until each
-  has left it. The chat line says which ones really went, and names any the game kept.
-- **`@addon`:** Enter opens the minimap button the addon made itself, or one named exactly like it. A button that fits
-  another installed addon better is no longer taken for it (Atlas opened AtlasLoot).
-- **Spells:** cast time, cost, range and cooldown are read again after a talent, another spec, a level or a new rank;
-  they stayed the first ones read, all session.
-- **Reputation rewards** are made again only when a standing really moved or you're in another zone, not after every
-  kill that gives reputation.
-- **Keybinds:** the free keys' rows are made only when asked for, and a changed action bar redoes only its own buttons.
-- **Recipes:** a skill-up marks the lists once, not twice.
-- **Statistics since login** are read several times over the first seconds, a few a frame, each statistic's first number
-  kept: numbers the game sends late are no longer gains, and there is no single long frame after login.
+**The game's data** is made from the current client (1.60.1.71619): "Played in the WoW: Forever Beta" is no longer a
+Legacy challenge to do, Duskwood no longer counts as a swamp for area bonuses, and the last areas without a name have one.
 
-## 1.14.2 (in testing)
+**Smoother**
+- What Terminal reads after login is spread over more frames, one thing at a time: Attune's attunements held one frame for
+  65 to 80 ms, the `@loot` list for 45 to 70 ms.
+- The first question about a faction's reputation or who gives a quest no longer stutters.
+- `| group by`, `| sum`, `| except` and `| also` on a long list are worked out over several frames.
+- Reputation rewards are made again only when a standing really moved, not after every kill, and a changed action bar
+  redoes only its own keybinds.
 
-- `.selftest` checks, in the game, what Terminal takes for granted about it: how statistics and money read, your
-  spells and quest log, a worn item's stats and tooltip, the game's names for the stats, your place on the map, the
-  flight points, Legacy, each font's file, QuestieDB, and every list Terminal has (that it reads, how many rows, how
-  long it took, and that its Enter has a button or key to press). It only reads: nothing is opened, pressed or sent.
-  The result is in a window to copy, what failed first. New file: restart the game.
-- `@statistic`: coins the game writes as atlas icons read as g, s and c too.
+**Terminal: Share**
+- Each place keeps its number for the session: an item moved is sent as that item, not as your whole list again. With more
+  items than a friend can be sent, what's in your bags goes first, and it says "sharing 2954 of your 3501 items" once.
+- Making, joining or inviting to a group says what you share there, your location too when it's on, and how to change it.
+- A friend who crashes or logs out without a goodbye is dropped within about two minutes, not thirty.
+- After `.share decline`, the same person's invite stays quiet for ten minutes; `.share settings invites off` ignores
+  invites.
 
-## 1.14.1 (in testing)
+**With other addons**
+- Flight paths work in every language of the game.
+- When a search needs another addon, the footer names every one that would do ("QuestieDB or Questie"), and says when the
+  one you have can't be used.
+- AtlasLoot: a loot module that couldn't be read is said in `.integrations` and tried again at your next login. Boss
+  tooltips and drop chances are there right after login. The loot index is built once more after this update.
+- A part that moved in a new version of QuestieDB or OneForAll is said, not quietly empty.
 
-**The game's data read again from the current client** (the player: "Fix all of the findings", from the whole-codebase
-review of December 24)
-- Terminal's own tables were made from the client build 1.60.1.70532; they're from 1.60.1.71619 now (flight points,
-  instances, fishing, cooking fires, music, shorthand and lockboxes came out the same):
-  - "Played in the WoW: Forever Beta" (16 Legacy Points) is no longer listed as a challenge to do: it gives nothing now.
-  - Duskwood no longer counts as a swamp for area bonuses, and the last areas without a name have one (a subzone's
-    zone is told more often: "what biome is ...", `bonus:here`).
-  - `@cvar`: the settings' words as the new build's options panel has them.
-- `@cvar` listed five settings twice (`useUIScale` and `useUiScale`...), one copy going stale: one row each.
-- `tests/gen_data.py` keeps Blizzard's interface code per build, so a new build no longer needs the old copy deleted.
+**Commands**
+- `.selftest` checks, in the game, what Terminal takes for granted about it, and shows the result in a window to copy. It
+  only reads: nothing is opened, pressed or sent.
+- `.report` holds the errors Terminal caught itself and what `.selftest` found. No line it or `.debug log` copies carries
+  another player's name.
+- `.forget <alt>` drops everything Terminal kept of that character, and never of the one you're on: with your own name it
+  dropped your mail and auctions.
+- `.theme reset` resets the look only. The options panel's "Reset to defaults" still resets everything, and asks first.
+- `.bind` says what a key does already before taking it: the same line again binds it. It takes `ctrl+shift+f` as well.
+- `.help advanced` and `.filters` open in a window to read.
+- New players: Enter on the first hint, "try: .tour", starts the tour. A character with its own key bindings gets
+  Terminal's keys too when they're free.
+- `.console`: `grep`, `sed`, `awk` and `less` read `\b` and `{2,3}`, `grep -w` works with `^` and `$`, and `awk`, `sort`
+  and the other pipe commands no longer hold the game on long lists.
+
+**For this repository**
+- A README, `tests/real_addons.py` (Terminal checked against the addons installed on your computer), and more in
+  `docs/PROVIDERS.md`: `namesOnly`, `more`, `follows`, `idleDrop`, `secondaryStaysOpen`.
+- Translations: German, French, Spanish, Russian and Chinese for every new text.
+- A new file (SelfTest.lua) since 1.14.0: restart the game after updating (a /reload isn't enough).
 
 ## 1.14.0
 
