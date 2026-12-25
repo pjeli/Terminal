@@ -683,6 +683,17 @@ do -- (1.4.4) ns:AfterWarm: what's registered for a list runs once the idle warm
 	UI:Hide(); T.FlushAll()
 	local steps = 0
 	while steps < 400 and not ns.providers.warmhook._entries do ns:PrewarmStep(); steps = steps + 1 end
+	-- (1.14.11) one a step, each after the last one's slices: started together they shared no frame's milliseconds
+	check(calls == 0 and #W.after >= 2, "what waits on it isn't run in the frame that built it: " .. calls .. ", " .. #W.after)
+	ns.background = 1
+	ns:PrewarmStep(); ns:PrewarmStep(); ns:PrewarmStep()
+	check(calls == 0 and #W.after >= 2, "nor while another reads ahead: " .. calls)
+	ns.background = 0
+	ns:PrewarmStep()
+	local one = #W.after
+	ns:PrewarmStep()
+	check(#W.after == one - 1, "one a step: " .. one .. " -> " .. #W.after)
+	while steps < 800 and calls == 0 do ns:PrewarmStep(); steps = steps + 1 end
 	check(calls == 1 and got ~= nil and got == ns.providers.warmhook._entries and got[1].name == "Hooked thing",
 		"after the warm-up builds a list, what waits on it is run with its rows, once: " .. calls)
 	while steps < 800 and not W.done do ns:PrewarmStep(); steps = steps + 1 end

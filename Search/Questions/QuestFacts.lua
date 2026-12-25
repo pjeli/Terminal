@@ -271,20 +271,30 @@ end
 --- Questie's quests name (what they give, what they need), with the game's names: the ones you haven't met are in no
 --- reputation list. Made once, when Questie's quests are in.
 local questFactions
+local function NoteFactions(e, seen, out)
+	local id = QuestIdOf(e)
+	for _, r in ipairs(id and QR.RepRewards(id) or {}) do
+		if not seen[r[1]] then seen[r[1]] = true; out[#out + 1] = r[1] end
+	end
+	local need = id and QR.Requires(id)
+	if need and need.rep and not seen[need.rep[1]] then seen[need.rep[1]] = true; out[#out + 1] = need.rep[1] end
+end
+--- Their quests read ahead, a few milliseconds a frame, once the warm-up has @questie's list (1.14.11: the first
+--- reputation question read all of them, about 90 ms): what each gives and needs is kept, so the question only names them.
+function QR.WarmFactions(list)
+	local I = ns.Integrations
+	if questFactions or not (I and I.RunSliced and type(list) == "table" and #list > 0 and DB()) then return end
+	local seen, out = {}, {}
+	I.RunSliced("rewards: factions of quests", #list, function(i) NoteFactions(list[i], seen, out) end, function() end)
+end
+ns:AfterWarm("questie", QR.WarmFactions)
 function QR.QuestFactions()
 	if questFactions then return questFactions end
 	local qp = ns.providers.questie
 	local list = qp and rawget(qp, "_entries")
 	if not (list and DB()) then return {} end
 	local seen, out = {}, {}
-	for _, e in ipairs(list) do
-		local id = QuestIdOf(e)
-		for _, r in ipairs(id and QR.RepRewards(id) or {}) do
-			if not seen[r[1]] then seen[r[1]] = true; out[#out + 1] = r[1] end
-		end
-		local need = id and QR.Requires(id)
-		if need and need.rep and not seen[need.rep[1]] then seen[need.rep[1]] = true; out[#out + 1] = need.rep[1] end
-	end
+	for _, e in ipairs(list) do NoteFactions(e, seen, out) end
 	local named = {}
 	for _, fid in ipairs(out) do
 		local n = QR.FactionName(fid)

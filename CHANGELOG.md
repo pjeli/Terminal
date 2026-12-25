@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.11 (in testing)
+
+- The first question about a faction's reputation or who gives a quest no longer stutters: what it reads is read ahead
+  after login.
+- What is read ahead after login is read one thing at a time, so it adds less to each frame.
+
 ## 1.14.10 (in testing)
 
 - **No more stutter on a misspelled search:** when a search finds nothing, "Did you mean" looks for its suggestions a few

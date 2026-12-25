@@ -631,7 +631,28 @@ local GETS = { "^where do i get (.+)$", "^where can i get (.+)$", "^where to get
 local TAKES = { "^who takes (.+)$", "^who do i turn in (.+) to$", "^who do i turn (.+) in to$", "^where do i turn in (.+)$",
 	"^where to turn in (.+)$", "^where do i hand in (.+)$", "^who do i give (.+) to$", "^where do i turn (.+) in$" }
 local Plain = ns.Squeeze
-local byName, byNameOf -- (Questie's quests by their name as a question reads it, made once a list)
+-- Questie's quests by their name as a question reads it, made once a list: { row = its first row, more = the others' rows
+-- (a chain's parts and the other faction's twin share a name) }
+local byName, byNameOf
+local function NoteQuestName(e, by)
+	local n = type(e.name) == "string" and Plain(Lower(e.name):gsub("'", ""):gsub("%p", " ")) or nil
+	if not (n and e.qid) then return end
+	if not by.row[n] then by.row[n] = e return end
+	local l = by.more[n] or {}
+	by.more[n] = l
+	l[#l + 1] = e
+end
+--- The names made ahead, a few milliseconds a frame, once the warm-up has @questie's list (1.14.11: "where do i get ..."
+--- made them on a keystroke, about 40 ms).
+function QP.WarmNames(list)
+	local I = ns.Integrations
+	if not (I and I.RunSliced and type(list) == "table" and #list > 0) or byNameOf == list then return end
+	local by = { row = {}, more = {} }
+	I.RunSliced("questions: quest names", #list, function(i) NoteQuestName(list[i], by) end, function()
+		if byNameOf ~= list then byName, byNameOf = by, list end
+	end)
+end
+ns:AfterWarm("questie", QP.WarmNames)
 local function QuestNamed(said)
 	-- (its index, made after login: @questie's own list is made only once it's searched, so until then "who gives ..."
 	-- was no question at all)
@@ -639,20 +660,17 @@ local function QuestNamed(said)
 	local list = p and (p._entries or (I and I.qdb and I.qdb.list))
 	if not list then return nil end
 	if byNameOf ~= list then
-		byName, byNameOf = {}, list
-		for _, e in ipairs(list) do
-			local n = type(e.name) == "string" and Plain(Lower(e.name):gsub("'", ""):gsub("%p", " ")) or nil
-			local id = e.qid
-			-- (every quest of the name: a chain's parts and the other faction's twin share one)
-			if n and id then
-				local b = byName[n]
-				if not b then b = { id = id, name = e.name, ids = {} }; byName[n] = b end
-				b.ids[#b.ids + 1] = id
-			end
-		end
+		byName, byNameOf = { row = {}, more = {} }, list
+		for _, e in ipairs(list) do NoteQuestName(e, byName) end
 	end
 	local s = Plain((said:gsub("^the quest ", ""):gsub("^quest ", ""):gsub(" quest$", "")))
-	return byName[s] or byName[(s:gsub("^the ", ""))] or byName["the " .. s]
+	local n = byName.row[s] and s or (s:gsub("^the ", ""))
+	n = byName.row[n] and n or "the " .. s
+	local e = byName.row[n]
+	if not e then return nil end
+	local ids = { e.qid }
+	for _, x in ipairs(byName.more[n] or {}) do ids[#ids + 1] = x.qid end
+	return { id = e.qid, name = e.name, ids = ids }
 end
 --- A quest by its name as a question says it: { id, ids, name }, or nil (Questie's list not built, no such quest).
 QP.Named = QuestNamed

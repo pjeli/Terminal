@@ -250,6 +250,45 @@ do
 			check(said2[2] and said2[2]:find("4000/5500", 1, true) and met2[2] == false and ad and ad[529]
 				and QRr.FactionsNamed({ "s" }) == nil and QRr.FactionsNamed({ "wind" }) == nil and QRr.FactionsNamed({ "storm" }),
 				"5500 with Argent Dawn: the points said; a faction not met named by its quests: " .. tostring(said2[2]))
+			-- (1.14.11) what the quests give and need read ahead, a few a frame: the first question reads none of them
+			do
+				local I2, slicedWas, quests = ns.Integrations, ns.Integrations.RunSliced, ns.providers.questie._entries
+				local each, done, n
+				I2.RunSliced = function(_, k, e, d) n, each, done = k, e, d end
+				QRr.ForgetRequires(); QRr.ForgetRep(); QRr.ForgetQuestFactions()
+				local hooked = 0
+				for _, fn in ipairs(ns.afterWarm.questie) do if fn == QRr.WarmFactions or fn == ns.QuestPeople.WarmNames then hooked = hooked + 1 end end
+				QRr.WarmFactions(quests)
+				check(hooked == 2 and n == #quests and each, "the quests' factions read ahead, once the warm-up has the quests")
+				for i = 1, n do each(i) end
+				done()
+				local db2, reads = QD.DB(), 0
+				local one = db2.QueryQuestSingle
+				db2.QueryQuestSingle = function(...) reads = reads + 1 return one(...) end
+				local again = QRr.FactionsNamed({ "argent" })
+				db2.QueryQuestSingle = one
+				check(again and again[529] and reads == 0, "asked after it: no quest read again: " .. reads)
+				-- the quests' names too: the same answer read ahead or not
+				local QP2 = ns.QuestPeople
+				local plain = QP2.Named("wanted hogger")
+				local copy = {}
+				for i, e in ipairs(quests) do copy[i] = e end
+				copy[#copy + 1] = { name = quests[1].name, qid = 990001 }
+				each = nil
+				QP2.WarmNames(copy)
+				for i = 1, n do each(i) end
+				local named = 0
+				copy[#copy] = setmetatable({ qid = 990001 }, { __index = function(_, k) if k == "name" then named = named + 1 return quests[1].name end end })
+				each(#copy); done()
+				local at = named
+				ns.providers.questie._entries = copy
+				local ahead, twin = QP2.Named("wanted hogger"), QP2.Named(ns.Lower(quests[1].name):gsub("%p", " "):gsub("%s+", " "))
+				ns.providers.questie._entries = quests
+				check(plain and ahead and ahead.id == plain.id and ahead.name == plain.name and named == at, "the names read ahead: the same quest, none read again")
+				check(twin and twin.ids[#twin.ids] == 990001 and twin.id == quests[1].qid, "every quest of a name: " .. tostring(twin and #twin.ids))
+				I2.RunSliced = slicedWas
+				QP2.WarmNames(quests); T.FlushAll()
+			end
 			_G.C_Reputation = apiWas
 			local maxWas = QN.MAX
 			QN.MAX = 0
