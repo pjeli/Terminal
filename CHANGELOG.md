@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.2 (in testing)
+
+- `@legacyreward` and `@pvprank` had none of their rewards in game (the player's self-test), for one of two reasons:
+  what the game gives for a level is now listed under whatever id it gives it, and a reward whose item's name isn't in
+  yet is asked for and listed once it is, not left out.
+- `.selftest` checks the two reward tracks: what the game gives, and how much of it is listed.
+
 ## 1.15.1 (in testing)
 
 - `.selftest` asks again while a list is still being read, instead of counting it empty: it said "FAILED QuestieDB: 0 NPCs"

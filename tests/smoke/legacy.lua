@@ -185,6 +185,45 @@ do
 	local rows = Rows("legacyreward")
 	check(Names(rows) == "Replica Ironforge Air Rifle, Spectral Bear Cub, Spectral Bear Tabard",
 		"the game's names, else the item's; one with no name left out: " .. Names(rows))
+	do -- (1.15.2, the player's self-test: @legacyreward 0 rows, @pvprank your rank alone)
+		local mf, item, req = _G.C_MajorFactions, C_Item.GetItemNameByID, C_Item.RequestLoadItemDataByID
+		-- the game's rewards under ids Terminal doesn't know: still its rewards, the game's own words
+		_G.C_MajorFactions = setmetatable({ GetRenownRewardsForLevel = function(f, lvl)
+			if f == 2802 and lvl == 15 then return { { renownRewardID = 99001, name = "Rifle by another id", itemID = 276236 } } end
+			if f == 2800 and lvl == 4 then return { { renownRewardID = 99002, description = "Necklace" }, { description = "No id at all" } } end
+			return {}
+		end }, { __index = mf })
+		local got = Names(Rows("legacyreward"))
+		check(got == "Rifle by another id, Spectral Bear Tabard", "a reward under another id: listed as the game says it: " .. got)
+		got = Names(Rows("pvprank"))
+		check(got == "Rank 11, Necklace, No id at all", "the PvP ranks' too: " .. got)
+		check(Rows("pvprank")[2].pvpRank == 4 and Rows("pvprank")[2].key ~= Rows("pvprank")[3].key, "at its rank, each its own row")
+		-- the game gives nothing yet and the items' names aren't in: asked for, and listed once they are
+		_G.C_MajorFactions = setmetatable({ GetRenownRewardsForLevel = function() return {} end }, { __index = mf })
+		local names, asked = {}, {}
+		-- (whatever earlier reads asked for forgotten: an item is asked for twice at most)
+		wipe(LG.names.asked) wipe(LG.names.ids) LG.names.count = 0
+		C_Item.GetItemNameByID = function(id) return names[id] end
+		C_Item.RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end
+		check(#Rows("legacyreward") == 0 and #asked == 4 and LG.names.count == 4, "no names yet: the four items asked for: " .. #asked)
+		for _, id in ipairs({ 276236, 277714, 277717, 277718 }) do names[id] = "Item " .. id T.Fire("GET_ITEM_INFO_RECEIVED", id, true) end
+		local list = ns:GetEntries(P.legacyreward)
+		check(Names(list) == "Item 276236, Item 277714, Item 277717, Item 277718" and LG.names.count == 0, "their names in: the list made again: " .. Names(list))
+		_G.C_MajorFactions, C_Item.GetItemNameByID, C_Item.RequestLoadItemDataByID = mf, item, req
+		-- .selftest says what the game gave and what of it is listed; an empty list fails
+		local c
+		for _, x in ipairs(ns.SelfTest.CHECKS) do if x.name == "Legacy: the reward tracks" then c = x end end
+		Fresh()
+		local r = ns.SelfTest.Run(c)
+		check(r.ok == true and r.said:find("Legacy: 4 levels, 2 rewards given (renownRewardID, name, description), 3 listed", 1, true) and r.said:find("PvP: 14 levels", 1, true),
+			".selftest: " .. r.said)
+		_G.C_MajorFactions = setmetatable({ GetRenownRewardsForLevel = function() return {} end }, { __index = mf })
+		Fresh()
+		r = ns.SelfTest.Run(c)
+		check(r.ok == false and r.said:find("PvP: 14 levels, 0 rewards given, 0 listed", 1, true), "nothing given: a failure, said: " .. r.said)
+		_G.C_MajorFactions = mf
+		rows = Rows("legacyreward")
+	end
 	local rifle, cub = rows[1], rows[2]
 	check(rifle.isDone == true and tostring(rifle.detail):find("15 pts", 1, true) and tostring(rifle.detail):find("(reached)", 1, true)
 		and tostring(rifle.detail):find("Innkeeper Wiley, Ratchet", 1, true), "15 points, you have 20: " .. tostring(rifle.detail))

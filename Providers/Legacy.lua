@@ -223,21 +223,18 @@ local function Currency(id)
 end
 
 --- What a track's rewards at one level are, as the game says them (C_MajorFactions.GetRenownRewardsForLevel, as the
---- Legacy window's reward track and the PvP rank pane read them; in the client's language): { [reward id] = info }, or
---- nil when the game gives none.
-local function GameRewards(faction, level)
+--- Legacy window's reward track and the PvP rank pane read them; in the client's language): a list of its infos, or nil
+--- when the game gives none.
+function LG.GameRewards(faction, level)
 	local M = MF()
 	local got = M and Safe(M.GetRenownRewardsForLevel, faction, level)
-	if type(got) ~= "table" or #got == 0 then return nil end
+	if type(got) ~= "table" then return nil end
 	local out = {}
-	for _, r in ipairs(got) do
-		local id = type(r) == "table" and Num(r.renownRewardID)
-		if id then out[id] = r end
-	end
-	return next(out) and out or nil
+	for _, r in ipairs(got) do if type(r) == "table" then out[#out + 1] = r end end
+	return out[1] and out or nil
 end
 
-local ItemName, SpellName = ns.ItemName, ns.SpellName
+local SpellName = ns.SpellName
 local function MountName(id)
 	if not id or id == 0 then return nil end
 	local C = rawget(_G, "C_MountJournal")
@@ -447,17 +444,27 @@ function LG.ToClaimer()
 	ns:Print(L["Questie has no known location for %s."]:format(name))
 end
 
---- A track's rewards: { { its row, what the game says of it (nil: nothing) } }. The game lists only those for your side;
---- without its list, one of a level's pair for the two sides is kept.
+--- A track's rewards: { { its row, what the game says of it (nil: nothing) } }. Where the game lists a level's (only
+--- those for your side), they're the rows, under whatever ids it gives them: matched to Terminal's ids alone, a
+--- reward under another id was lost (1.15.2: the player's self-test had @legacyreward 0 rows; which of this and the names
+--- below it was isn't known yet: .selftest's "reward tracks" says what the game gives). Without its list, one of a level's pair for the
+--- two sides is kept.
 local function TrackRewards(track, faction)
-	local out, byLevel, paired = {}, {}, {}
+	local out, byLevel, paired, known = {}, {}, {}, {}
+	for _, r in ipairs(LG.REWARDS) do known[r[1]] = r end
 	for _, r in ipairs(LG.REWARDS) do
 		if r[2] == track then
 			local lvl = r[3]
-			if byLevel[lvl] == nil then byLevel[lvl] = GameRewards(faction, lvl) or false end
-			local said = byLevel[lvl]
-			if said then
-				if said[r[1]] then out[#out + 1] = { r, said[r[1]] } end
+			if byLevel[lvl] == nil then
+				byLevel[lvl] = LG.GameRewards(faction, lvl) or false
+				for i, said in ipairs(byLevel[lvl] or {}) do
+					local id = Num(said.renownRewardID)
+					local mine = id and known[id]
+					out[#out + 1] = { mine and mine[2] == track and mine or { id or (lvl .. "." .. i), track, lvl, Num(said.icon),
+						Num(said.itemID) or 0, Num(said.spellID) or 0, Num(said.mountID) or 0, 0 }, said }
+				end
+			end
+			if byLevel[lvl] then -- (the game's own: above)
 			elseif r[8] == 0 or not paired[lvl] then
 				if r[8] ~= 0 then paired[lvl] = true end
 				out[#out + 1] = { r, nil }
@@ -468,14 +475,17 @@ local function TrackRewards(track, faction)
 end
 
 -- a reward's name: the game's (a PvP rank's says what it unlocks in its description: its name is "Rank N Rewards"),
--- else its item's, mount's or spell's
+-- else its item's, mount's or spell's. An item the client hasn't loaded has no name yet: asked for, and the list made again
+-- once it's in (it was left out for good, 1.15.2)
+local nameWait = ns.NameWait("legacyreward")
+LG.names = nameWait -- (.selftest: is one still awaited; the tests)
 local function RewardName(r, said, pvp)
 	if said then
 		local n
 		if pvp then n = Str(said.description) or Str(said.toastDescription) else n = Str(said.name) or Str(said.toastDescription) end
 		if n then return n end
 	end
-	return ItemName(r[5]) or MountName(r[7]) or SpellName(r[6]) -- (nothing: the row is left out, "Rank 8" twice says nothing)
+	return MountName(r[7]) or SpellName(r[6]) or (r[5] ~= 0 and nameWait.Name(r[5])) or nil -- (nothing: the row is left out, "Rank 8" twice says nothing)
 end
 
 function LG.CollectRewards()

@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.1", when = "in testing",
+		v = "1.15.2", when = "in testing",
 		items = {
+			"Fixed: \"legacy rewards\" and the PvP ranks' rewards were missing from their lists.",
 			"Fixed: .selftest could call QuestieDB failed (\"0 NPCs\") when its list was only still being read.",
 		},
 	},

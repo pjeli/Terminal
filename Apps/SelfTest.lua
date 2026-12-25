@@ -128,6 +128,31 @@ Check("Legacy: rank, tree, a challenge", function()
 	local _, name = Safe(_G.GetAchievementInfo, id)
 	return rank ~= nil and Str(name) ~= nil, ("rank %s, tree config %s, challenge %d %s"):format(tostring(rank), config and "found" or "not found", id, Str(name) and "named" or "not known")
 end)
+Check("Legacy: the reward tracks", function()
+	-- (what the game gives for each level Terminal knows, and what of it is listed: with nothing given, or given in a
+	-- shape Terminal doesn't read, the lists are empty and nothing else says so)
+	local LG, said, good = ns.Legacy, {}, true
+	for _, t in ipairs({ { "Legacy", LG.LEGACY_TRACK, LG.LEGACY_FACTION, "legacyreward" }, { "PvP", LG.PVP_TRACK, LG.PVP_FACTION, "pvprank" } }) do
+		local levels, given, first, seen, listed = 0, 0, nil, {}, 0
+		for _, r in ipairs(LG.REWARDS) do
+			if r[2] == t[2] and not seen[r[3]] then
+				seen[r[3]] = true
+				levels = levels + 1
+				local got = LG.GameRewards(t[3], r[3])
+				given = given + #(got or {})
+				first = first or (got and got[1])
+			end
+		end
+		for _, e in ipairs(Entries(t[4])) do if e.key ~= "rank" then listed = listed + 1 end end
+		local has = {}
+		for _, k in ipairs({ "renownRewardID", "name", "description", "toastDescription", "itemID", "icon" }) do
+			if first and first[k] ~= nil then has[#has + 1] = k end
+		end
+		said[#said + 1] = ("%s: %d levels, %d rewards given%s, %d listed"):format(t[1], levels, given, first and " (" .. table.concat(has, ", ") .. ")" or "", listed)
+		if listed == 0 then good = false end
+	end
+	return good, table.concat(said, "; "), LG.names.count > 0 or nil
+end)
 Check("fonts: each choice's file", function()
 	local TH, missing = ns.Theme, {}
 	SE.fs = SE.fs or CreateFrame("Frame"):CreateFontString()
