@@ -87,6 +87,8 @@ Case("plain words, every list", function() UI:Open("ro dar") end)
 Case("a close spelling", function() UI:Open("@perfnpc kamllvel") end)
 Case("Simple: everyday words", function() UI:Open("nearest vendor") end, true)
 Case("Simple: a question", function() UI:Open("what should i do") end, true)
+-- (1.14.10) nothing found: whether "did you mean" asks the questions, and what a line put right costs to look at
+Case("Simple: a misspelt line", function() UI:Open("tailorng recipies"); UI:SetQuery("free kyes", 9); UI:SetQuery("lott upgrdes", 12) end, true)
 Case("Simple: dates and numbers", function() UI:Open("loot since yesterday worth more than 1g") end, true)
 Case("filters: item quality", function() UI:Open("@item q:rare+ sort:name") end)
 Case("filters: upgrades", function() UI:Open("@item is:upgrade") end)

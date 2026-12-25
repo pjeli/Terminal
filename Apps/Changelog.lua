@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.14.9", when = "in testing",
+		v = "1.14.10", when = "in testing",
 		items = {
 			"The game's data is read from the current client: a beta-only Legacy challenge is no longer listed as to do, Duskwood no longer counts as a swamp for area bonuses, and @cvar lists each setting once.",
 			"New: .selftest checks that the game gives Terminal everything it needs, for when something seems broken.",
@@ -47,6 +47,7 @@ CL.LOG = {
 			"\"How many iron bars do i have\" counts them, singular or plural, and \"you don't carry ...\" is said only of real items.",
 			"\"Raid quests\" lists quests for raids; \"my raid's quests\" is still your group's.",
 			"\"Did you mean\" knows every question Terminal answers and catches slips in short words: \"free kyes\".",
+			"A search that finds nothing no longer stutters while \"Did you mean\" looks for its suggestions.",
 		},
 	},
 	{

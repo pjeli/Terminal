@@ -96,11 +96,21 @@ end
 -- What Terminal understands
 ----------------------------------------------------------------------
 
+-- (in the terminal's own search, and its share of the frame spent: the rest in the next frame. Never under a pcall)
+local function Pause()
+	local UI = ns.UI
+	if UI and UI.sliceUntil and debugprofilestop and coroutine.running() and debugprofilestop() > UI.sliceUntil then coroutine.yield(UI.Results()) end
+end
+
+-- a question's example -> the question's entry, and whether it takes the example now
+local entryOf, takes = {}, {}
 --- The phrases to suggest: Simple mode's examples you could use now (their addon there), your own, and the questions'
---- examples (those the question takes now: a list or an addon it needs may not be there).
+--- examples (whether the question takes one now, a list or an addon it needs there, is asked when it's about to be
+--- offered, DYM.Taken: asking all of them read every quest's reputation, giver and boss on a keystroke; 1.14.10).
 function DYM.Phrases()
 	local E = ns.Easy
 	local out, seen = {}, {}
+	entryOf, takes = {}, {}
 	local function add(s)
 		if type(s) ~= "string" or seen[s] then return end
 		seen[s] = true
@@ -115,13 +125,21 @@ function DYM.Phrases()
 	local Scan = ns.UI and ns.UI._Scan
 	for _, a in ipairs(Scan and Scan.ANSWERS or {}) do
 		for _, s in ipairs(not a.namesExamples and a.examples or {}) do
-			if not s:find("[>@|:]") then
-				local took, q = pcall(a.ask, s)
-				if took and q then add(s) end
-			end
+			if not s:find("[>@|:]") and not seen[s] then entryOf[s] = a; add(s) end
 		end
 	end
 	return out
+end
+
+--- Is a phrase one to offer now? A question's example only while the question takes it.
+function DYM.Taken(phrase)
+	local a = entryOf[phrase]
+	if not a then return true end
+	if takes[phrase] == nil then
+		local ok, q = pcall(a.ask, phrase)
+		takes[phrase] = ok and q and true or false
+	end
+	return takes[phrase]
 end
 
 --- Every word Terminal knows: the phrases' words and Simple mode's everyday words. A set. (Not the categories' names:
@@ -147,11 +165,15 @@ function DYM.Corrected(text, vocab)
 	local changed = false
 	for i, w in ipairs(words) do
 		-- (a plural of a known word, or its singular, is no slip: "do i have a mount")
+		Pause()
 		if not vocab[w] and not vocab[Single(w)] and not vocab[w .. "s"] and #w >= 5 then -- (shorter ones: too many words are a letter apart, "dont" and "done")
 			local kept = nearest[w]
 			local best, bestD = kept and kept.of == vocab and kept.best or nil, nil
 			local cap = Allowed(w)
+			local n = 0
 			for v in pairs(not (kept and kept.of == vocab) and vocab or {}) do
+				n = n + 1
+				if n % 64 == 0 then Pause() end
 				if #v >= 5 and math.abs(#v - #w) <= cap then
 					local d = Distance(w, v, cap)
 					if d <= cap and (not bestD or d < bestD or (d == bestD and v < best)) then best, bestD = v, d end
@@ -182,7 +204,7 @@ function DYM.ShortSlip(typed, phrases)
 				elseif slips == 0 and #t >= 3 and #w >= 3 and #t <= 5 and Distance(t, w, 1) <= 1 then slips = 1
 				else slips = 2 break end
 			end
-			if slips == 1 and (strong or same >= 3) then return p end
+			if slips == 1 and (strong or same >= 3) and DYM.Taken(p) then return p end
 		end
 	end
 	return nil
@@ -198,24 +220,48 @@ local function View()
 	return view()
 end
 local leadsOf, looking = { text = nil, gen = nil, yes = false }, false
+-- what a search leaves for its own footer and retry, outside the view: { loading, fitMade, bonusLoading, wantedText }
+local function Left()
+	local F, BN = ns.Filters or {}, ns.Bonus or {}
+	return { F.loading, F.fitMade, F.bonusLoading, BN.wantedText }
+end
+local function PutLeft(l)
+	local F, BN = ns.Filters, ns.Bonus
+	if F then F.loading, F.fitMade, F.bonusLoading = l[1], l[2], l[3] end
+	if BN then BN.wantedText = l[4] end
+end
 --- Does searching this line find something, or does a question answer it? The last line asked of is kept while the lists
---- stay the same.
+--- stay the same. Asked by the terminal's own search, it pauses when that would, a frame's share at a time (1.14.10:
+--- done in one go it held a frame for up to 90 ms).
 function DYM.Leads(text)
-	local UI, F = ns.UI, ns.Filters
+	local UI = ns.UI
 	if looking or not (UI and UI.SearchText and ns.Ask) then return false end
 	if leadsOf.text == text and leadsOf.gen == ns.entriesGen then return leadsOf.yes end
-	local loading, fit, bonus = F and F.loading, F and F.fitMade, F and F.bonusLoading
-	local BN = ns.Bonus
-	local wanted = BN and BN.wantedText
-	-- (done in one go: a pause would hand its rows to the terminal's own search, and none may cross the pcall)
-	local slice = UI.sliceUntil
-	UI.sliceUntil = nil
-	looking = true
 	local v = view and view() or View()
-	local ok, rows = pcall(UI.SearchText, v, text)
-	looking, UI.sliceUntil = false, slice
-	if F then F.loading, F.fitMade, F.bonusLoading = loading, fit, bonus end
-	if BN then BN.wantedText = wanted end
+	local left = Left()
+	local ok, rows
+	if UI.sliceUntil and debugprofilestop and coroutine.running() then
+		-- (a coroutine of its own: its pauses are passed on as the terminal's search's, not its rows, and an error ends it
+		-- alone. While it waits all is as the terminal's search left it: typed on, it's never gone on with)
+		local co, own = coroutine.create(function() return UI.SearchText(v, text) end), nil
+		while true do
+			looking = true
+			if own then PutLeft(own) end
+			ok, rows = coroutine.resume(co)
+			looking = false
+			if not ok or coroutine.status(co) == "dead" then break end
+			own = Left()
+			PutLeft(left)
+			coroutine.yield(UI.Results())
+			left = Left()
+		end
+	else
+		local slice = UI.sliceUntil
+		UI.sliceUntil, looking = nil, true
+		ok, rows = pcall(UI.SearchText, v, text)
+		UI.sliceUntil, looking = slice, false
+	end
+	PutLeft(left)
 	local yes = false
 	if ok and type(rows) == "table" then
 		-- (a question's answer may be a line saying why it has none, "No quest in your log is ready to turn in", or its
@@ -334,6 +380,7 @@ function DYM.Slips(text)
 	if looking or type(text) ~= "string" or not text:find("%a") then return {} end
 	local phrases, vocab = Known()
 	local typed = Lower(text):gsub("^%s+", ""):gsub("%s+$", "")
+	Pause()
 	local slip, fixed = DYM.ShortSlip(typed, phrases), DYM.Corrected(typed, vocab)
 	local out = {}
 	if slip then out[1] = Row(slip, slip, text, L["Did you mean this?"]) end
@@ -349,9 +396,11 @@ function DYM.Rows(text)
 	local out, seen = {}, { [typed] = true }
 	local function add(r) if not seen[r.searchText] and #out < DYM.MAX then seen[r.searchText] = true; out[#out + 1] = r end end
 	for _, r in ipairs(DYM.Slips(text)) do add(r) end
+	Pause()
 	local scored, said = {}, {}
 	for _, w in ipairs(Words(typed)) do if not STOP[w] then said[#said + 1] = w end end
-	for _, p in ipairs(phrases) do
+	for i, p in ipairs(phrases) do
+		if i % 8 == 0 then Pause() end
 		-- (one much shorter or longer than the line can't share half of the longer: not compared, most of the work)
 		local n = #Split(p).said
 		local s = (n < #said * DYM.MIN_SCORE or #said < n * DYM.MIN_SCORE) and 0 or DYM.Score(said, p)
@@ -362,7 +411,10 @@ function DYM.Rows(text)
 		if #a[1] ~= #b[1] then return #a[1] < #b[1] end
 		return a[1] < b[1]
 	end)
-	for _, x in ipairs(scored) do add(Row(x[1], x[1], text, L["Did you mean this?"])) end
+	for _, x in ipairs(scored) do
+		if #out >= DYM.MAX then break end
+		if not seen[x[1]] and DYM.Taken(x[1]) then add(Row(x[1], x[1], text, L["Did you mean this?"])) end
+	end
 	for _, x in ipairs(DYM.Categories(typed)) do
 		local r = Row(L["Look in %s: %s"]:format(x.cat.label, x.rest), x.rest, text, L["Its category's name, searched as a word"], x.cat.id)
 		r.key = "dym:cat:" .. x.cat.id

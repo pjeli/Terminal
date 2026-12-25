@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.10 (in testing)
+
+- **No more stutter on a misspelled search:** when a search finds nothing, "Did you mean" looks for its suggestions a few
+  milliseconds a frame. It held a frame for up to 135 ms, on every key.
+
 ## 1.14.9 (in testing)
 
 - **What you carry:** "how many iron bars do i have", "do i have any healing potions" count singular and plural names, and

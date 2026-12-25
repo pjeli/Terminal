@@ -118,11 +118,22 @@ do
 	-- (an example whose question doesn't take it here isn't offered)
 	ns.XpRate.Question = function() return nil end
 	DYM.Forget()
-	known = {}
-	for _, p in ipairs(DYM.Phrases()) do known[p] = true end
+	local offered = {}
+	for _, r in ipairs(DYM.Rows("xp per hor")) do offered[r.name] = true end
 	ns.XpRate.Question = save.xp
 	DYM.Forget()
-	check(not known["xp per hour"], "an example its question doesn't take now: not a phrase")
+	check(not offered["xp per hour"], "an example its question doesn't take now: not offered")
+	-- (1.14.10) the questions aren't asked their examples to know the phrases, only those about to be offered
+	local asked, was = 0, {}
+	for _, a in ipairs(UI._Scan.ANSWERS) do was[a] = a.ask; a.ask = function(...) asked = asked + 1 return was[a](...) end end
+	DYM.Phrases()
+	local all = asked
+	asked = 0
+	DYM.Forget(); DYM.ShortSlip("free kyes", DYM.Phrases())
+	local slip = asked
+	for a, f in pairs(was) do a.ask = f end
+	DYM.Forget()
+	check(all == 0 and slip == 1, "no question asked for the phrases, one for the slip offered: " .. all .. ", " .. slip)
 	local function Offered(line)
 		UI:Open(""); UI:SetQuery(line); FlushAll()
 		local t = {}
@@ -156,6 +167,73 @@ do
 	local again = Cost(function() DYM.Rows("how do i enchant my weapon") end)
 	check(again < 200000, "asked again: " .. again .. " instructions")
 	UI:Hide(); FlushAll()
+	ns.db.easyMode, ns.db.missed = save.easy, save.missed
+	UI:EasyChanged()
+	DYM.Forget()
+end
+
+io.write("[didyoumean: whether a line put right finds something, a frame's share at a time (1.14.10)]\n")
+do
+	local save = { easy = ns.db.easyMode, missed = ns.db.missed, create = coroutine.create, prof = _G.debugprofilestop, step = UI.StepSearch }
+	local back = T.KeepLists()
+	local rows = {}
+	for i = 1, 6000 do rows[i] = { name = "Zorbel " .. i, key = i, text = "a row of many " .. i % 50 } end
+	ns:RegisterProvider("zorb", { label = "Zorb", aliases = { "zorb" }, collect = function() return rows end })
+	ns:GetEntries(ns.providers.zorb)
+	ns.db.easyMode = true; UI:EasyChanged()
+	-- the line put right, "merchant dungeon weapon": every list searched for it
+	local LINE = "merchnat dungeon weapon"
+	DYM.Forget()
+	local known = {}
+	for _, r in ipairs(DYM.Rows(LINE)) do known[#known + 1] = r.name end
+	-- (a clock of instructions: 1000 of them are 0.1 ms, so a slice of 6 ms is 60,000; the coroutines in it too)
+	local ticks = 0
+	coroutine.create = function(fn)
+		local co = save.create(fn)
+		debug.sethook(co, function() ticks = ticks + 1; if ticks > 200000 then error("INSTRUCTION LIMIT HIT", 2) end end, "", 1000)
+		return co
+	end
+	_G.debugprofilestop = function() return ticks / 10 end
+	local longest, slices, leads, looks = 0, 0, DYM.Leads, 0
+	DYM.Leads = function(...) looks = looks + 1 return leads(...) end
+	UI.StepSearch = function(self, job)
+		local at = ticks
+		local a, b = save.step(self, job)
+		longest, slices = math.max(longest, ticks - at), slices + 1
+		return a, b
+	end
+	DYM.Forget(); ns.entriesGen = ns.entriesGen + 1
+	UI:Open(""); FlushAll(); longest, slices = 0, 0
+	UI:SetQuery(LINE); FlushAll()
+	local got = {}
+	for _, e in ipairs(UI.Results()) do if e.kind == "suggestion" then got[#got + 1] = e.name end end
+	check(looks > 0, "(the line put right was looked at)")
+	check(longest <= 90 and slices > 1, "no frame far over its share (60 thousand instructions): " .. longest .. " in " .. slices .. " frames")
+	check(table.concat(got, "|") == table.concat(known, "|"), "the suggestions made all at once: " .. table.concat(got, "|") .. " / " .. table.concat(known, "|"))
+	-- typed on while it looks: dropped, nothing of it left behind, and the next line's own look works
+	local paused
+	for frames = 1, 40 do
+		DYM.Forget(); ns.entriesGen = ns.entriesGen + 1; looks = 0
+		UI:SetQuery(""); FlushAll()
+		UI:SetQuery(LINE)
+		for _ = 1, frames do T.Flush() end
+		if looks > 0 and UI.searchJob then paused = true break end
+	end
+	check(paused, "(caught while it looks)")
+	check(not ns.Filters.loading and UI.sliceUntil == nil, "while it waits: the terminal's own search as it was")
+	UI:SetQuery("free kyes"); FlushAll()
+	check(UI.Results()[2] and UI.Results()[2].name == "free keys", "typed on: the new line's suggestion: " .. tostring(UI.Results()[2] and UI.Results()[2].name))
+	-- an error in its search ends it alone
+	local real = UI.SearchText
+	UI.SearchText = function(self, text, ...) if rawget(self, "results") and self ~= UI then error("made up") end return real(self, text, ...) end
+	DYM.Forget(); ns.entriesGen = ns.entriesGen + 1
+	UI:SetQuery(LINE); FlushAll()
+	UI.SearchText = real
+	check(UI.Results()[1] and UI.Results()[1].missedText == LINE, "an error in it: nothing found is still said: " .. tostring(UI.Results()[1] and UI.Results()[1].name))
+	UI:Hide(); FlushAll()
+	DYM.Leads, UI.StepSearch, coroutine.create, _G.debugprofilestop = leads, save.step, save.create, save.prof
+	back()
+	ns.entriesGen = ns.entriesGen + 1
 	ns.db.easyMode, ns.db.missed = save.easy, save.missed
 	UI:EasyChanged()
 	DYM.Forget()

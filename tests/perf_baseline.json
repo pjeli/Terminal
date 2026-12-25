@@ -1,8 +1,9 @@
 {
   ".explain": 4000,
   "Alt+` of a Simple line": 28000,
+  "Simple: a misspelt line": 1479000,
   "Simple: a question": 55000,
-  "Simple: dates and numbers": 737000,
+  "Simple: dates and numbers": 550000,
   "Simple: everyday words": 55000,
   "a chain: sources": 26000,
   "a close spelling": 2856000,

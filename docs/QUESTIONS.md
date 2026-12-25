@@ -434,7 +434,8 @@ What can't be moved without losing something the player sees stays an own answer
   and WayTo ("how to get into hyjal": `@map @flight @dungeon @raid hyjal`, only when the words name a zone, a dungeon, a
   raid or a place Terminal knows; AttuneHow is `over` it).
 - "raid quests" are quests for raids, as "dungeon quests"; "my raid's quests", "raid quests to share" are GroupQuests'.
-- "Did you mean" (DidYouMean.lua): the examples here are its phrases too (not of an entry with `namesExamples`, nor one
-  its question doesn't take now), and a line it put right is offered only when it leads to an answer (`DYM.Leads`: a
-  question, or a search that finds something). Also under a search that stopped at "none near you", and under "where is".
+- "Did you mean" (DidYouMean.lua): the examples here are its phrases too (not of an entry with `namesExamples`). Whether
+  the question takes one now is asked only when it's about to be offered (`DYM.Taken`, 1.14.10), and a line it put right
+  is offered only when it leads to an answer (`DYM.Leads`: a question, or a search that finds something; it pauses as the
+  search it runs in does). Also under a search that stopped at "none near you", and under "where is".
 - QuestUpgrades spreads over frames as the vendor upgrades do, and its judging is kept `QR.UPGRADE_KEEP` seconds.
