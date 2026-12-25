@@ -689,7 +689,8 @@ function ns:PrewarmStep()
 				if not warm.prepared[id] then
 					warm.prepared[id] = true
 					local ok, started = pcall(p.prewarm, p)
-					if ok and started then q[#q + 1] = id return true end
+					-- (next in line, not last: a list made from it built both in its own frame; 1.14.13)
+					if ok and started then table.insert(q, 1, id) return true end
 				end
 			end
 			local t0 = debugprofilestop and debugprofilestop()

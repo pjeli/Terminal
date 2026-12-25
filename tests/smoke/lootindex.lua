@@ -10,9 +10,11 @@ io.write("[lootindex: AtlasLoot's saved index]\n")
 local was = { al = _G.AtlasLoot, cache = ns.db.lootCache, loaded = C_AddOns.IsAddOnLoaded, combat = _G.InCombatLockdown,
 	clock = _G.debugprofilestop, failed = I.failed, print = ns.Print, version = ns.version, enchants = I.EnchantsText(),
 	sets = I.SetPlacesText(), name = C_Item.GetItemNameByID, bosses = ns.OneForAllBosses, provider = ns.providers.loot, bg = ns.background }
+local back, world, planner, warmRows = T.KeepLists(), ns.OneForAllWorld, ns.OneForAllGear, I.WARM_ROWS
 local fields = {}
 for _, k in ipairs({ "rows", "byKey", "pending", "unnamed", "failed", "modules", "loaded", "on", "places", "groups", "missing", "enchants",
-	"sets", "setRows", "setSeen", "done", "building", "cached", "startedAt", "retries", "pumpGen", "pumping", "renamed" }) do fields[k] = loot[k] or false end
+	"sets", "setRows", "setSeen", "done", "building", "cached", "startedAt", "retries", "pumpGen", "pumping", "renamed",
+	"chancesOf", "chanceAt", "listed", "listedOf", "listedN", "meta", "nameFrame", "listening", "queued", "factionRows" }) do fields[k] = loot[k] or false end
 
 local function Body()
 	local loads, refuse = {}, {} -- (the modules asked for; those that don't load)
@@ -126,6 +128,63 @@ local function Body()
 	_G.debugprofilestop = was.clock
 	check(first > 0 and first < 20 and not doneThen and loot.done and #loot.rows == 27, "read a slice a frame, then done: "
 		.. first .. " rows in the first of " .. #loot.rows)
+
+	-- (1.14.13) @loot's names and drop chances read ahead of its build, a few rows a frame, then OneForAll's planner's gear
+	-- in a frame of its own (all of it in one held a frame for 45 to 70 ms after login)
+	loot.on, loot.rows, loot.byKey, loot.done = false, {}, {}, false
+	I._.SetupAtlasLoot(); FlushAll()
+	local p = ns.providers.loot
+	check(p and p.prewarm and #loot.rows == 27, "(@loot there, its rows in: " .. #loot.rows .. ")")
+	local names, chances, gear, frame = 0, 0, {}, 0
+	C_Item.GetItemNameByID = function(id) names = names + 1 return "Item " .. id end
+	local D = {}
+	ns.OneForAllWorld = { DropChances = function() return D end, ChanceText = function(pct) return pct .. "% to drop" end,
+		BossChances = function() chances = chances + 1 return { [5190] = 12, [20003] = 7 } end }
+	ns.OneForAllGear = { on = true, Rows = function() gear[#gear + 1] = frame return { { name = "Planner's Ring", itemID = 77, key = "ofa:77", detail = "" } } end }
+	local plain = {}
+	for i, r in ipairs(loot.rows) do plain[i] = I.LootDetail(r.detail) end
+	local function Cold()
+		for i, r in ipairs(loot.rows) do r.name, r.detail = nil, plain[i] end
+		loot.chancesOf, loot.chanceAt = nil, nil
+		names, chances, gear, frame = 0, 0, {}, 0
+		ns:Changed("loot")
+	end
+	local function Said()
+		local t = {}
+		for _, e in ipairs(ns:GetEntries(p, true)) do t[#t + 1] = e.name .. "/" .. tostring(e.detail) end
+		return table.concat(t, "|")
+	end
+	Cold()
+	local want = Said()
+	check(want:find("Item 5190/[^|]*12%% to drop") and want:find("Planner's Ring", 1, true) and #ns:GetEntries(p, true) == 28, "(all at once: " .. want:sub(1, 80) .. ")")
+	Cold()
+	I.WARM_ROWS = 2
+	_G.debugprofilestop = function() ms = ms + 3 return ms end
+	ns.background = 0
+	check(p.prewarm(p) == true and names > 0 and names < 10 and ns.background == 1, "the first rows, and the warm-up waits: " .. names)
+	local most, last = names, names
+	while ns.background > 0 and frame < 100 do
+		frame = frame + 1
+		T.Flush()
+		most, last = math.max(most, names - last), names
+	end
+	local at = frame
+	check(names == 27 and most < 10 and #gear == 0, "every row's name once, a few a frame: " .. names .. ", at most " .. most .. "; the planner's not in one of them")
+	frame = frame + 1; FlushAll()
+	check(#gear == 1 and gear[1] == at + 1, "the planner's gear in a frame of its own: " .. table.concat(gear, ","))
+	local n, c1 = names, chances
+	check(Said() == want and names == n and chances == c1, "the same list, no name or chance read again: " .. names - n .. ", " .. chances - c1)
+	-- asked for half way: the whole list, and what's left of the read-ahead changes nothing
+	Cold(); ns.background = 0
+	p.prewarm(p); T.Flush()
+	check(names < 27 and Said() == want and names == 27, "asked half way: the rest read then: " .. names)
+	FlushAll()
+	check(Said() == want and names == 27, "...and none again after: " .. names)
+	-- nothing to read: said so, the list built as usual
+	local rows = loot.rows
+	loot.rows = {}
+	check(p.prewarm(p) == false, "no rows yet: nothing started")
+	loot.rows = rows
 end
 
 local ok, err = pcall(Body)
@@ -133,6 +192,8 @@ FlushAll()
 _G.AtlasLoot, ns.db.lootCache, C_AddOns.IsAddOnLoaded, _G.InCombatLockdown = was.al, was.cache, was.loaded, was.combat
 _G.debugprofilestop, I.failed, ns.Print, ns.version, C_Item.GetItemNameByID = was.clock, was.failed, was.print, was.version, was.name
 ns.OneForAllBosses, ns.background = was.bosses, was.bg
+ns.OneForAllWorld, ns.OneForAllGear, I.WARM_ROWS = world, planner, warmRows
+back()
 for k, v in pairs(fields) do loot[k] = v or nil end
 if fields.done == false then loot.done = false end
 I.ForgetLootSources()

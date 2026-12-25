@@ -711,7 +711,9 @@ LoadLootModules = function()
 			end
 			Dirty()
 			ns:Changed("enchant") -- (AtlasLoot's enchants are in: @enchant made again from them)
-			return PumpNames()
+			PumpNames()
+			I.WarmLoot() -- (the warm-up has been by already)
+			return
 		end
 		loot.missing[addon] = ReadModule(addon, groups)
 		Dirty()
@@ -892,6 +894,56 @@ function I.LootChance(d, id, byDetail)
 	return (type(at) == "table" and at[id]) or (at == false and W.ItemChance and W.ItemChance(id)) or nil
 end
 
+-- OneForAll's drop chances and what each detail's boss was found as: a boss's rows share their detail, so its chances are
+-- looked up once a session, made again only when OneForAll's table is another (review, 1.0.13 and 1.0.21)
+local function ChancesNow()
+	local W = ns.OneForAllWorld
+	local chances = W and W.DropChances()
+	if loot.chancesOf ~= chances then loot.chancesOf, loot.chanceAt = chances, {} end
+	return W, chances, loot.chanceAt or {}
+end
+-- a row's name, once it's known, and its chance to drop, kept on the row
+local function ReadRow(r, W, chances, byDetail)
+	if not rawget(r, "name") then
+		local name = LootName(r.itemID)
+		if name then r.name = name end
+	end
+	local d = chances and rawget(r, "detail")
+	if type(d) == "string" and not d:find(ns.DETAIL_SEP, 1, true) then -- (said already: not again)
+		local pct = I.LootChance(d, r.itemID, byDetail)
+		if pct then r.detail = d .. ns.DETAIL_SEP .. W.ChanceText(pct) end
+	end
+end
+-- OneForAll's planner's gear AtlasLoot doesn't list: quest rewards, reputation, crafted, its dungeons'
+local function PlannerRows()
+	local G = ns.OneForAllGear
+	if not (G and G.on and G.Rows) then return {} end
+	-- (every AtlasLoot row's item, named yet or not: one whose name hasn't come isn't OneForAll's twice; made once per
+	-- index, so OneForAll's rows are too: review)
+	if loot.listedOf ~= loot.rows or loot.listedN ~= #loot.rows then
+		local listed = {}
+		for _, r in ipairs(loot.rows) do listed[r.itemID] = true end
+		loot.listed, loot.listedOf, loot.listedN = listed, loot.rows, #loot.rows
+	end
+	return G.Rows(loot.listed)
+end
+--- The rows' names and chances read ahead, a few milliseconds a frame, then OneForAll's planner's gear in a frame of its
+--- own (it makes its index in one call, about 18 ms): the warm-up runs this before it builds @loot, which held one frame
+--- for 45 to 70 ms (1.14.13). True when it started. A list asked for meanwhile reads what's left itself.
+I.WARM_ROWS = 32 -- (rows between two looks at the clock)
+function I.WarmLoot()
+	local rows = loot.rows
+	if not AtlasLootPresent() or #rows == 0 then return false end
+	local W, chances, byDetail = ChancesNow()
+	RunSliced("loot: names and chances", math.ceil(#rows / I.WARM_ROWS), function(i)
+		if loot.rows ~= rows then return end
+		for k = (i - 1) * I.WARM_ROWS + 1, math.min(i * I.WARM_ROWS, #rows) do ReadRow(rows[k], W, chances, byDetail) end
+	end, function()
+		C_Timer.After(0, function() if loot.rows == rows and AtlasLootPresent() then PlannerRows() end end)
+	end)
+	return true
+end
+
 local function SetupAtlasLoot()
 	if loot.on or not AtlasLootPresent() then return end
 	loot.on = true
@@ -903,40 +955,17 @@ local function SetupAtlasLoot()
 		aliases = { "loot", "atlasloot", "al" }, -- (@drop is the loot log: what dropped for you)
 		atlasLoot = true, -- (its rows are loot.rows: I.FactionLoot reads them there)
 		lazy = true,
+		prewarm = I.WarmLoot,
 		-- names arriving: see the frame below (only names of loot rows count)
 		collect = function()
 			local out = {}
 			if not AtlasLootPresent() then return out end -- AtlasLoot went away: no stale loot rows
-			local W = ns.OneForAllWorld
-			local chances = W and W.DropChances()
-			-- (a boss's rows share their detail: its chances looked up once a session, made again only when OneForAll's
-			-- table is another; review, 1.0.13 and 1.0.21)
-			if loot.chancesOf ~= chances then loot.chancesOf, loot.chanceAt = chances, {} end
-			local byDetail = loot.chanceAt or {}
+			local W, chances, byDetail = ChancesNow()
 			for _, r in ipairs(loot.rows) do
-				if not rawget(r, "name") then
-					local name = LootName(r.itemID)
-					if name then r.name = name end
-				end
-				local d = chances and rawget(r, "detail")
-				if type(d) == "string" and not d:find(ns.DETAIL_SEP, 1, true) then -- (said already: not again)
-					local pct = I.LootChance(d, r.itemID, byDetail)
-					if pct then r.detail = d .. ns.DETAIL_SEP .. W.ChanceText(pct) end
-				end
+				ReadRow(r, W, chances, byDetail)
 				if rawget(r, "name") then out[#out + 1] = r end
 			end
-			-- OneForAll's planner's gear AtlasLoot doesn't list: quest rewards, reputation, crafted, its dungeons'
-			local G = ns.OneForAllGear
-			if G and G.on and G.Rows then
-				-- (every AtlasLoot row's item, named yet or not: one whose name hasn't come isn't OneForAll's twice;
-				-- made once per index, so OneForAll's rows are too: review)
-				if loot.listedOf ~= loot.rows or loot.listedN ~= #loot.rows then
-					local listed = {}
-					for _, r in ipairs(loot.rows) do listed[r.itemID] = true end
-					loot.listed, loot.listedOf, loot.listedN = listed, loot.rows, #loot.rows
-				end
-				for _, r in ipairs(G.Rows(loot.listed)) do out[#out + 1] = r end
-			end
+			for _, r in ipairs(PlannerRows()) do out[#out + 1] = r end
 			-- what's still unnamed, for the name events (ids, not rows: several rows can share an item)
 			loot.unnamed = {}
 			for _, r in ipairs(loot.rows) do

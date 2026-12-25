@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.13 (in testing)
+
+- With AtlasLoot installed, the `@loot` list is read a few milliseconds a frame after login. It held one frame for 45 to
+  70 ms, about 12 seconds in.
+
 ## 1.14.12 (in testing)
 
 - With Attune installed, its attunements are read a few milliseconds a frame after login. They held one frame for 65 to
