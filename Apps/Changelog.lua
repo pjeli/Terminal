@@ -14,6 +14,12 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.15.1", when = "in testing",
+		items = {
+			"Fixed: .selftest could call QuestieDB failed (\"0 NPCs\") when its list was only still being read.",
+		},
+	},
+	{
 		v = "1.15.0", when = "released December 2026",
 		items = {
 			"New questions: \"how do i get to hyjal\" (its map, flight points and entrance) and \"vendor sells refreshing\" (the nearest vendors, with Questie).",
@@ -52,17 +58,6 @@ CL.LOG = {
 			"Pick which addon answers first where two can (.sources): BiS lists, AH prices, upgrades, item sets and Library Books; \".sources bis atlasloot\", \".sources prices auctionator\", \".sources reset\".",
 			"With OneForAll: a boat's, zeppelin's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport).",
 			"Fixed: @guild lists your guild again; @loot no longer lists AtlasLoot's BiS lists as drops; and the fixes of a review of the whole addon: upgrades, questions with apostrophes, lockboxes, quest tracking, What's Training, mailboxes on other languages, Attune's percent, big .share snapshots, privacy in .report, faster @loot searches.",
-		},
-	},
-	{
-		v = "1.12.0", when = "released December 2026",
-		items = {
-			"\"Quest chain for <quest>\" shows the whole chain from any step: the quests before it and after it, each saying whether it's done, in your log, one you can take now, or what it waits for; how far you are and the best upgrade ahead. \"Quests before <quest>\" lists the ones before it alone.",
-			"\"My quest chains\": where each quest in your log stands in its chain; Enter shows the whole chain.",
-			"A recipe's tooltip shows the item it makes in a second tooltip below, in \"recipes i'm missing\" and on every row of \"where to learn ...\".",
-			"\"Where to learn ...\" and \"where to get ...\" list a quest that rewards it before the random chests it's found in.",
-			"A list's other names work typed in part too: @conv is @convergence (the Ley Lines and Convergences), as @ley already was.",
-			"Fixed: a recipe's chests, quests and mobs no longer say \"always in stock\"; and the fixes of a review.",
 		},
 	},
 }

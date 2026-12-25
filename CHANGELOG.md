@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.1 (in testing)
+
+- `.selftest` asks again while a list is still being read, instead of counting it empty: it said "FAILED QuestieDB: 0 NPCs"
+  a moment before `@npc` had all 15,608 (the player's own self-test).
+
 ## 1.15.0
 
 Terminal 1.15: a review of the whole addon and everything it found. More questions understood in more wordings, the

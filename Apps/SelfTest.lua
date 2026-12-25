@@ -12,10 +12,12 @@ local SE = {}
 ns.SelfTest = SE
 SE.GAP = 0.03 -- (s between two checks: a list built is a frame's work)
 SE.SLOW = 50 -- (ms: a list slower than this is said)
+SE.AGAIN, SE.TRIES = 0.25, 40 -- (a check whose list is still being read is asked again, s apart, so many times in all)
 
 local Safe, Str, Num = ns.Safe, ns.Str, ns.Num
 
---- A check answers true or false (nil: can't be told now, and why), and a few words.
+--- A check answers true or false (nil: can't be told now, and why), a few words, and true when what it asks for is still
+--- being read (a big list is made over several frames: @npc was told as 0 NPCs, a failure, 1.15.1): it's asked again.
 SE.CHECKS = {}
 local function Check(name, run) SE.CHECKS[#SE.CHECKS + 1] = { name = name, run = run } end
 
@@ -139,7 +141,8 @@ Check("QuestieDB", function()
 	local QD = ns.QuestieData
 	if QD.Refused() then return false, "refused: " .. tostring(QD.Refused()) end
 	if not QD.DB() then return nil, "not installed (or not ready yet)" end
-	local n = #Entries("npc")
+	local p, n = ns.providers.npc, #Entries("npc")
+	if n == 0 and p and p.busy and Safe(p.busy, p) then return nil, "its NPCs are still being read", true end
 	return n > 0, ("%s, %d NPCs, zone tables %s"):format(tostring(QD.Source()), n, QD.Zones() and "read" or "not read")
 end)
 Check("Terminal's window isn't protected", function()
@@ -154,11 +157,13 @@ end)
 
 -- each list: read without an error, how many rows, how long; the button or key its rows' Enter needs is there
 local function List(p)
+	local most = 0 -- (ms: the longest of its readings, when it's asked again)
 	return { name = "list @" .. tostring(p.aliases and p.aliases[1] or p.id), run = function()
 		local clock = _G.debugprofilestop
 		local t0 = clock and clock()
 		local list = ns:GetEntries(p)
-		local ms = t0 and clock() - t0 or 0
+		local ms = math.max(most, t0 and clock() - t0 or 0)
+		most = ms
 		if p._warned then return false, "couldn't be read: " .. tostring(p._error or "?") end
 		local nopress
 		for i = 1, math.min(#list, 40) do
@@ -172,7 +177,7 @@ local function List(p)
 		local busy = p.busy and Safe(p.busy, p)
 		local said = #list .. " rows" .. (busy and ", still loading" or "") .. (ms >= SE.SLOW and (", %.0f ms"):format(ms) or "")
 		if nopress then return false, said .. "; Enter has nothing to press (" .. nopress .. ")" end
-		return true, said
+		return true, said, busy and true or nil
 	end }
 end
 
@@ -184,11 +189,11 @@ function SE.All()
 	return out
 end
 
---- One check's line: { name, ok (true, false, nil), said }. An error inside it is a failure, with its text.
+--- One check's line: { name, ok (true, false, nil), said, waiting (still being read) }. An error inside it is a failure, with its text.
 function SE.Run(c)
-	local ran, ok, said = pcall(c.run)
+	local ran, ok, said, waiting = pcall(c.run)
 	if not ran then ok, said = false, "error: " .. tostring(ok) end
-	return { name = c.name, ok = ok, said = tostring(said or "") }
+	return { name = c.name, ok = ok, said = tostring(said or ""), waiting = ran and waiting or nil }
 end
 
 local function Line(r) return ("%s  %s: %s"):format(r.ok and "ok    " or r.ok == nil and "-     " or "FAILED", r.name, r.said) end
@@ -223,7 +228,7 @@ end
 function SE.Start()
 	if SE.running then return { L["The self-test is still running."] } end
 	if InCombatLockdown() then return { L["The self-test doesn't run in combat; try .selftest again after."] } end
-	local checks, res, i = SE.All(), {}, 0
+	local checks, res, i, tries = SE.All(), {}, 0, 0
 	SE.running = true
 	local function Step()
 		-- (a fight started: the rest once it's over)
@@ -231,6 +236,10 @@ function SE.Start()
 		i = i + 1
 		if checks[i] then
 			res[i] = SE.Run(checks[i])
+			if res[i].waiting and tries < SE.TRIES then
+				tries, i = tries + 1, i - 1
+				return C_Timer.After(SE.AGAIN, Step)
+			end
 			return C_Timer.After(SE.GAP, Step)
 		end
 		SE.running = nil

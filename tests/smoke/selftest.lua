@@ -55,6 +55,35 @@ local ok, err = pcall(function()
 		check(t:find("FAILED  list @stnopress: 1 rows; Enter has nothing to press (NOSUCHBINDING)", 1, true), "a window with no key or button here: said")
 		ns.providers.stfine, ns.providers.stbroken, ns.providers.stnopress = nil, nil, nil
 	end
+	do -- a list still being read (1.15.1, the player's self-test: "FAILED QuestieDB: 0 NPCs", with 15,608 listed a moment
+		-- later): asked again until it's whole; one that never is ends, said as it stands
+		local QD, wasNpc = ns.QuestieData, ns.providers.npc
+		local db, src, zones, ref = QD.DB, QD.Source, QD.Zones, QD.Refused
+		QD.DB, QD.Source, QD.Zones, QD.Refused = function() return {} end, function() return "QuestieDB" end, function() return {} end, function() end
+		local reads, whole = 0, 3
+		ns.providers.npc = { id = "npc", label = "NPC", aliases = { "npc" }, _dirty = true, busy = function() return reads < whole and "reading" or nil end,
+			collect = function() reads = reads + 1 return reads >= whole and { { name = "a", key = 1 }, { name = "b", key = 2 } } or {} end }
+		local get = ns.GetEntries
+		ns.GetEntries = function(self, p, ...) if p == ns.providers.npc then p._dirty = true end return get(self, p, ...) end
+		SE.CHECKS = {}
+		for _, c in ipairs(was.checks) do if c.name == "QuestieDB" then SE.CHECKS[1] = c end end
+		ns.providerOrder, shown = {}, nil
+		SE.Start() FlushAll()
+		local t = shown and shown.text or ""
+		check(#SE.CHECKS == 1 and t:find("1 checks: 0 failed, 0 couldn't", 1, true) and t:find("ok      QuestieDB: QuestieDB, 2 NPCs", 1, true), "asked again once the NPCs are in: " .. t)
+		SE.CHECKS, ns.providerOrder, shown, reads = {}, { "npc" }, nil, 0
+		SE.Start() FlushAll()
+		t = shown and shown.text or ""
+		check(t:find("ok      list @npc: 2 rows", 1, true) and not t:find("still loading", 1, true), "a list too: its rows counted when it's whole: " .. t)
+		for _, c in ipairs(was.checks) do if c.name == "QuestieDB" then SE.CHECKS[1] = c end end
+		reads, whole, shown = 0, 1e9, nil
+		SE.Start() FlushAll()
+		t = shown and shown.text or ""
+		check(not SE.running and t:find("0 failed, 1 couldn't", 1, true) and t:find("still being read", 1, true) and t:find("still loading", 1, true) and reads < 3 * SE.TRIES,
+			"one never whole: it ends, not a failure: " .. reads .. " " .. t)
+		ns.GetEntries = get
+		ns.providers.npc, QD.DB, QD.Source, QD.Zones, QD.Refused = wasNpc, db, src, zones, ref
+	end
 	do -- its own checks against the tests' game: none breaks
 		SE.CHECKS, ns.providerOrder = was.checks, was.order
 		for _, c in ipairs(SE.CHECKS) do
