@@ -58,6 +58,74 @@ do
 	-- through the search, in Simple words, with the trail in the footer
 	local res = UI:SearchText("mats for thorium belt")
 	check(#res == 2 and UI.pipeTrail == "thorium belt > mats", "mats for thorium belt: the mats, the trail: " .. tostring(UI.pipeTrail))
+	do -- what the mats cost (1.15.3, the player's ask: TSM's or Auctionator's prices on each, the craft's in the footer)
+		local AN, F, info = ns.Auctionator, ns.Filters, C_Item.GetItemInfo
+		local was = { tsm = rawget(_G, "TSM_API"), atr = rawget(_G, "Auctionator") }
+		check(not bar.detail:find("AH", 1, true) and bar.detail:find("bank%)$") and UI.costNote == nil, "without either: the row as it was, no cost: " .. bar.detail)
+		local SELL = { [90001] = 5, [90002] = 250, [90003] = 100 }
+		NAMES[90001], NAMES[90002], NAMES[90003] = "Priced Bar", "Vendor Flux", "Rare Essence"
+		COUNT[90001] = 5
+		recipe0.reagents = { { 90001, 12 }, { 90002, 2 }, { 90003, 1 } }
+		local AH, VENDOR, known = { ["i:90001"] = 5000, ["i:90002"] = 20000 }, { ["i:90002"] = 1000 }, true
+		C_Item.GetItemInfo = function(id)
+			if SELL[id] and known then return NAMES[id], nil, 1, 1, 1, "Trade Goods", "", 20, "", 1, SELL[id], 7, 0, 0 end
+			if not SELL[id] then return info(id) end
+		end
+		_G.TSM_API = { ToItemString = function() end, GetCustomPriceValue = function(source, item)
+			if source == "DBMinBuyout" then return AH[item] elseif source == "VendorBuy" then return VENDOR[item] end end }
+		local function Mats()
+			AN.Forget(); ns.providers.recipes._dirty = true; P.ClearSteps()
+			local by = {}
+			for _, r in ipairs(UI:SearchText("mats for copper chain")) do by[r.itemID or 0] = r end
+			return by, tostring(UI.costNote)
+		end
+		local by, note = Mats()
+		local SEP = ns.DETAIL_SEP
+		check(by[90001] and by[90001].copyDetail == "need 12" .. SEP .. "have 5" .. SEP .. "AH 50s each" .. SEP .. "x12: 6g", "a mat: one's price, and the twelve's: " .. tostring(by[90001] and by[90001].copyDetail))
+		check(by[90002].copyDetail:find("vendor sells at 10s" .. SEP .. "x2: 20s", 1, true), "a vendor asks less than the auction house: the vendor's: " .. by[90002].copyDetail)
+		check(by[90003].copyDetail:find("no price$"), "no price known: said: " .. by[90003].copyDetail)
+		check(note == "about 6g, without Rare Essence" .. SEP .. "4g for what you're missing" .. SEP .. "prices: TSM", "the craft together, the one left out, what's left to buy: " .. note)
+		-- the footer: after the trail, with the rows
+		UI:Open("mats for copper chain"); T.FlushAll()
+		local foot = tostring(UI.status:GetText())
+		check(foot:find("about 6g, without Rare Essence", 1, true) and foot:find("results", 1, true) and foot:lower():find("copper chain", 1, true) < foot:find("about 6g", 1, true), "in the footer: " .. foot)
+		UI:Search("copper bar")
+		check(UI.costNote == nil, "another search: no cost")
+		-- the step's rows are kept: priced again each time, never twice over
+		UI:SearchText("mats for copper chain")
+		local again
+		for _, r in ipairs(UI:SearchText("mats for copper chain")) do if r.itemID == 90001 then again = r end end
+		check(select(2, again.copyDetail:gsub("each", "")) == 1, "asked again: its price once: " .. again.copyDetail)
+		-- TSM's own list before you've been to the vendor: below what a vendor pays for it, it can't be right
+		VENDOR["i:90002"] = 200
+		by, note = Mats()
+		check(by[90002].copyDetail:find("AH 2g each", 1, true) and note:find("about 10g", 1, true), "a vendor's price under what vendors pay: not taken: " .. by[90002].copyDetail .. " / " .. note)
+		-- the item's own data not in: the auction house's meanwhile, and the search run again
+		NAMES[90004], AH["i:90004"], VENDOR["i:90004"], known, F.loading = "New Flux", 20000, 1000, false, false
+		local lead = AN.VendorBuy(90004)
+		check(lead == nil and F.loading == true and AN.CostOf(90004) == 20000, "its vendor price not judged yet: loading: " .. tostring(lead))
+		SELL[90004], known, F.loading, VENDOR["i:90002"] = 250, true, false, 1000
+		local each, atVendor = AN.CostOf(90004)
+		check(each == 1000 and atVendor == true and not F.loading, "once it's in: the vendor's: " .. tostring(each))
+		-- all of them held; none priced
+		COUNT[90001], COUNT[90002], COUNT[90003], AH["i:90003"] = 12, 2, 1, 30000
+		by, note = Mats()
+		check(note == "about 9g" .. SEP .. "prices: TSM", "you have them all: nothing to buy: " .. note)
+		AH, VENDOR = {}, {}
+		by, note = Mats()
+		check(note == "no price for any of these" and by[90001].copyDetail:find("no price", 1, true), "none priced: said: " .. note)
+		-- Auctionator alone, and how old its price is
+		_G.TSM_API = nil
+		_G.Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return id == 90001 and 100 or nil end, GetAuctionAgeByItemID = function() return 6 end } } }
+		COUNT[90001], COUNT[90002], COUNT[90003] = nil, nil, nil
+		by, note = Mats()
+		check(by[90001].copyDetail:find("AH 1s each" .. SEP .. "x12: 12s" .. SEP .. "seen 6 days ago", 1, true) and note == "about 12s, without 2 that have no price" .. SEP .. "prices: Auctionator",
+			"Auctionator alone: " .. by[90001].copyDetail .. " / " .. note)
+		_G.TSM_API, _G.Auctionator, C_Item.GetItemInfo = was.tsm, was.atr, info
+		recipe0.reagents = { { 2770, 1 } }
+		AN.Forget(); ns.providers.recipes._dirty = true; P.ClearSteps()
+		UI:Hide(); T.FlushAll()
+	end
 	-- walking on: Enter on a reagent = where to get it
 	check(bar.pipeChain == "thorium belt > mats Thorium Bar > sources", "Enter on a reagent walks on: " .. tostring(bar.pipeChain))
 	-- (0.45.16-17) and Shift+Left on the step's search, untouched, goes back to the mats, the reagent selected again

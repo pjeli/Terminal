@@ -602,7 +602,7 @@ end
 function P.Search(chain, plain)
 	local stages = P.Split(chain)
 	if not stages then return {}, nil end
-	P.loading = false
+	P.loading, P.costNote = false, nil
 	Refreshed(stages[1].text)
 	local trail = { (stages[1].text:gsub("^%s+", ""):gsub("%s+$", "")) }
 	local wait, said = KeepTyping(stages, trail)
@@ -651,7 +651,10 @@ function P.Search(chain, plain)
 		end
 		if #rows == 0 then return NothingThere(trail, stages, name, lastFrom) end
 	end
-	return FinalRows(rows, stages, base, from, lastRel, lastFrom, made), table.concat(trail, " > ")
+	local out = FinalRows(rows, stages, base, from, lastRel, lastFrom, made)
+	-- (mats: what each costs, and the craft together, said in the footer after the trail; AuctionValues.lua)
+	if lastRel == "mats" and ns.Auctionator then P.costNote = ns.Auctionator.MatCosts(out) end
+	return out, table.concat(trail, " > ")
 end
 
 --- The rows to pass on: real results (not hints or help lines), each once, at most MAX_LEFT.

@@ -21,6 +21,9 @@ local L = ns.L
 --   is:auctionable       your bag items worth posting: not bound, not a quest's, the auction house paying more than a
 --                        vendor would
 --   @auction             each auction up now says the auction house's price now, and is:undercut when it's below yours
+--   mats                 "mats for thorium belt": each mat's price and what those needed come to; the footer adds the
+--                        craft up (AN.MatCosts, 1.15.3, the player's ask). A mat a vendor sells for less, by what TSM has
+--                        seen vendors ask (its VendorBuy source): that price
 --   questions            "what should i auction" (is:auctionable sort:ahvalue, with what each would bring), "ah value
 --                        of my mats" (@mats | sum ahvalue); "what should i do" says when your bags are worth posting
 
@@ -54,7 +57,7 @@ end
 function AN.AtrOn() return AN.Api() ~= nil end
 
 -- TradeSkillMaster: its price sources asked in turn (AuctionDB's: the TSM desktop app's data, synced by its helper)
-local TSM = { ADDON = "TradeSkillMaster", NAME = "TSM", KEYS = { "DBMinBuyout", "DBMarket" }, NOW = { "DBMinBuyout" } }
+local TSM = { ADDON = "TradeSkillMaster", NAME = "TSM", KEYS = { "DBMinBuyout", "DBMarket" }, NOW = { "DBMinBuyout" }, VENDOR = { "VendorBuy" } }
 AN.TSM = TSM
 function TSM.Loaded() return Loaded(TSM.ADDON) end
 --- Its API for other addons (TSM_API), or nil.
@@ -73,12 +76,13 @@ function AN.On() return TSM.On() or AN.AtrOn() end
 ----------------------------------------------------------------------
 
 local prices, ages, by, used, askedAt = {}, {}, {}, {}, nil
+local vendors = {} -- (what a vendor asks for one, TSM's: AN.VendorBuy)
 AN.KEEP = 300 -- (seconds a price is kept without word from Auctionator, TSM never saying: both catch up)
 AN.TSM_SETTLE = 10 -- (seconds after login the prices are asked again: TSM has read its data by then)
-function AN.Forget() prices, ages, by, used, askedAt = {}, {}, {}, {}, nil end
+function AN.Forget() prices, ages, by, used, vendors, askedAt = {}, {}, {}, {}, {}, nil end
 local function Fresh()
 	local now = (type(GetTime) == "function" and GetTime()) or 0
-	if askedAt and now - askedAt > AN.KEEP then prices, ages, by, used = {}, {}, {}, {} ; askedAt = nil end
+	if askedAt and now - askedAt > AN.KEEP then prices, ages, by, used, vendors = {}, {}, {}, {}, {} ; askedAt = nil end
 	askedAt = askedAt or now
 end
 
@@ -163,6 +167,35 @@ function AN.Price(id, link, now)
 		if from then used[from] = true end
 	end
 	return got or nil
+end
+
+--- What a vendor asks for one (copper), as TSM has it (its VendorBuy: seen at vendors, else its own list), or nil. That
+--- list is retail's on Forever until you've been to the vendor (Elemental Flux 3g, where vendors here pay you 3g 75s for
+--- it): one below what a vendor pays for the item can't be right, and isn't taken.
+function AN.VendorBuy(id)
+	if type(id) ~= "number" or not TSM.On() then return nil end
+	Fresh()
+	local got = vendors[id]
+	if got == nil then
+		got = AskTSM(id, nil, TSM.VENDOR) or false
+		vendors[id] = got
+	end
+	if not got then return nil end
+	local F = ns.Filters
+	local info = F and F._ and F._.ItemInfo and F._.ItemInfo(id)
+	if not info then -- (the item not in yet: judged once it is, the search run again)
+		if F then F.loading = true end
+		return nil
+	end
+	if info.sell and got < info.sell then return nil end
+	return got
+end
+
+--- What one costs to buy (copper), and whether that's a vendor's price: the auction house's, or a vendor's when lower.
+function AN.CostOf(id)
+	local ah, vendor = AN.Price(id), AN.VendorBuy(id)
+	if vendor and (not ah or vendor <= ah) then return vendor, true end
+	return ah, false
 end
 
 AN.NAMES = { tsm = TSM.NAME, atr = "Auctionator" }
@@ -337,6 +370,50 @@ function AN.About(copper)
 	if copper >= 10000 then copper = math.floor(copper / 10000 + 0.5) * 10000
 	elseif copper >= 100 then copper = math.floor(copper / 100 + 0.5) * 100 end
 	return Money(copper, true)
+end
+
+--- A chain's mats ("mats for thorium belt", rows with `need` and `held`): each row's detail says what one costs and what
+--- those needed come to; returns the footer's words, what the craft's mats come to together, those with no price named,
+--- and what's left to buy when you hold some (your bags and bank). nil without TSM or Auctionator, or no mats. The rows
+--- are the chain's own views, made for this search: priced now, not kept with its steps.
+function AN.MatCosts(rows)
+	if not AN.On() then return nil end
+	local total, missing, holds, n, unpriced, from, vendor = 0, 0, false, 0, {}, {}, false
+	for _, e in ipairs(rows) do
+		local id, need = e.itemID, Num(e.need)
+		if type(id) == "number" and need and need > 0 then
+			n = n + 1
+			local each, atVendor = AN.CostOf(id)
+			local held = math.min(need, Num(e.held) or 0)
+			if held > 0 then holds = true end
+			local function Said(plain)
+				if not each then return L["no price"] end
+				local parts = { (atVendor and L["vendor sells at %s"] or L["AH %s each"]):format(Money(each, plain)) }
+				if need > 1 then parts[2] = L["x%d: %s"]:format(need, Money(each * need, plain)) end
+				local age = not atVendor and AN.Age(id)
+				if age and age > 1 then parts[#parts + 1] = L["seen %d days ago"]:format(age) end
+				return table.concat(parts, SEP)
+			end
+			-- (copied, it's read without the coins' icons: their letters there)
+			e.detail, e.copyDetail = ns.Join(SEP, e.detail, Said(false)), ns.Join(SEP, e.detail, Said(true))
+			if each then
+				total = total + each * need
+				missing = missing + each * (need - held)
+				if atVendor then vendor = true else from[#from + 1] = { id } end
+			else
+				unpriced[#unpriced + 1] = tostring(e.name)
+			end
+		end
+	end
+	if n == 0 then return nil end
+	if #unpriced == n then return L["no price for any of these"] end
+	local about = AN.About(total)
+	local parts = { #unpriced == 0 and L["about %s"]:format(about)
+		or #unpriced == 1 and L["about %s, without %s"]:format(about, unpriced[1])
+		or L["about %s, without %d that have no price"]:format(about, #unpriced) }
+	if holds then parts[2] = missing > 0 and L["%s for what you're missing"]:format(AN.About(missing)) or nil end
+	parts[#parts + 1] = L["prices: %s"]:format(#from > 0 and AN.Said(from) or TSM.NAME)
+	return table.concat(parts, SEP)
 end
 
 --- Your auctionable bag items: the rows, and what they'd bring together. `build`: read the bags (asked); else only the

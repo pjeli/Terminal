@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.3 (in testing)
+
+- **What a craft costs:** "mats for greaves of glory" (`> mats`) says what each mat costs and what those needed come to,
+  and the footer adds the craft up: "about 45g, without Malleable Essence of Nature · 30g for what you're missing ·
+  prices: TSM". TradeSkillMaster's prices first, Auctionator's where it has none (`.sources prices` turns it round); a
+  mat with no price is said, and left out of the total.
+- A mat a vendor sells for less than the auction house is counted at the vendor's price, where TSM knows it.
+
 ## 1.15.2 (in testing)
 
 - `@legacyreward` and `@pvprank` had none of their rewards in game (the player's self-test), for one of two reasons:

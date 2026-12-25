@@ -118,6 +118,7 @@ do
 			-- (Simple mode says it in words: "Mats for core leather belt", never a ">" chain)
 			cat = { label = EasyOn() and ns.Pipes and ns.Pipes.SimpleLabel(self.pipeTrail) or self.pipeTrail }
 		end
+		if self.costNote and self.pipeTrail and self.mode == "search" then text = self.costNote .. "  ·  " .. text end
 		if cat then text = HINT .. cat.label .. "|r  ·  " .. text end
 		local to = self.sendTo
 		local selRow = UI.results[UI.sel]

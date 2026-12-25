@@ -316,7 +316,8 @@ function Scan.ResetFlags(self)
 	self.softRelaxed = nil -- (easy mode: nothing passed every everyday word, the closest shown: the footer says so)
 	self.linkedGuess = {}
 	self.linked = {} -- quest entry -> the item that brought it along (drawn with an arrow)
-	self.answerNote, self.pipeTrail = nil, nil -- (a question's note, a chain's path: only for their own searches)
+	-- (a question's note, a chain's path, what its mats cost: only for their own searches)
+	self.answerNote, self.pipeTrail, self.costNote = nil, nil, nil
 	self.showField = nil -- (an answer's rows keep their own detail; a search sorted by AH value sets it: Scan.Parse)
 	self.weightsNote = nil -- (upgrades weighed: UI:Search says so once done)
 	self.flightNote = nil -- (flight paths listed on a continent no flight master's map was read on: Scan.FlightNote)

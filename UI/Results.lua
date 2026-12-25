@@ -210,7 +210,7 @@ function UI.RealCount(list)
 end
 -- What a search sets beside its rows, read with the rows shown (the footer, Enter, >>> sending): a background search
 -- whose rows are held mustn't change them under the shown list
-local LIST_FIELDS = { "sendTo", "groupList", "groupRows", "aggregate", "linked", "answerNote", "pipeTrail",
+local LIST_FIELDS = { "sendTo", "groupList", "groupRows", "aggregate", "linked", "answerNote", "pipeTrail", "costNote",
 	"flightNote", "missingNote", "weightsNote", "overviewWinner", "category", "categoryAuto", "softRelaxed" }
 local NONE = {}
 local function Fields(self)

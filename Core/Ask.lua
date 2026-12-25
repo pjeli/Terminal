@@ -218,7 +218,7 @@ end
 -- through __index, otherwise: its category, its last scan to narrow from)
 A.FRESH = { "aggregate", "place", "category", "categoryAuto", "action", "sendTo", "overviewWinner", "lastExtra", "lastScan",
 	"lastFzf", "lastOverview", "lastSearchNarrowed", "typedPicks", "showRecent", "showField", "histSearch", "fzf",
-	"pipeTrail", "args", "searchedText", "whyQ", "secondLook", "ungrouped", "dataRetry", "noPosition",
+	"pipeTrail", "costNote", "args", "searchedText", "whyQ", "secondLook", "ungrouped", "dataRetry", "noPosition",
 	-- (what a search clears as it starts, Scan.ResetFlags: cleared in the view, read through to the terminal's: its
 	-- last search's "close spellings only" made the answer's overview relaxed)
 	"closeSpellings", "softRelaxed", "linkedGuess", "linked", "answerNote", "weightsNote", "flightNote", "missingNote",

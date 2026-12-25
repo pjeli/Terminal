@@ -3994,4 +3994,10 @@ L["To bind it anyway, run .bind %s again."] = "Um sie trotzdem zu belegen, führ
 L["drop this alt: everything Terminal kept of it"] = "diesen Twink vergessen: alles, was Terminal von ihm behalten hat"
 L["the look back to the defaults"] = "das Aussehen zurück zum Standard"
 L["%s experience to level %d"] = "%s Erfahrung bis Stufe %d"
+L["%s for what you're missing"] = "%s für das, was dir fehlt"
+L["about %s, without %d that have no price"] = "etwa %s, ohne %d ohne Preis"
+L["about %s, without %s"] = "etwa %s, ohne %s"
+L["no price"] = "kein Preis"
+L["no price for any of these"] = "für nichts davon ein Preis"
+L["vendor sells at %s"] = "beim Händler für %s"
 --@end-do-not-package@

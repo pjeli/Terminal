@@ -3994,4 +3994,10 @@ L["To bind it anyway, run .bind %s again."] = "Чтобы всё равно на
 L["drop this alt: everything Terminal kept of it"] = "удалить этого альта: всё, что Terminal о нём сохранил"
 L["the look back to the defaults"] = "вернуть внешний вид по умолчанию"
 L["%s experience to level %d"] = "%s опыта до уровня %d"
+L["%s for what you're missing"] = "%s за то, чего не хватает"
+L["about %s, without %d that have no price"] = "около %s, не считая %d без цены"
+L["about %s, without %s"] = "около %s, не считая %s"
+L["no price"] = "нет цены"
+L["no price for any of these"] = "ни для чего из этого нет цены"
+L["vendor sells at %s"] = "у торговца за %s"
 --@end-do-not-package@

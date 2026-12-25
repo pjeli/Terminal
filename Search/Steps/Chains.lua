@@ -424,7 +424,7 @@ ns:RegisterRelation("mats", {
 					key = id, kind = "reagent", kindLabel = REAGENT_LABEL, freqKey = "reagent:" .. id,
 					name = name, itemID = id, link = "item:" .. id, icon = Icon(id),
 					color = ns.QualityHex and ns.QualityHex(q) or nil,
-					detail = table.concat(parts, ns.DETAIL_SEP), need = n, count = bags, total = all + elsewhere,
+					detail = table.concat(parts, ns.DETAIL_SEP), need = n, count = bags, held = all, total = all + elsewhere,
 					-- short on this character first (what to go and get), then in the recipe's order
 					_order = ((all >= n) and 1000 or 0) + i,
 				}, ShowItem)

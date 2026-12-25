@@ -3994,4 +3994,10 @@ L["To bind it anyway, run .bind %s again."] = "若仍要绑定，请再次运行
 L["drop this alt: everything Terminal kept of it"] = "移除这个小号：Terminal 保存的关于它的一切"
 L["the look back to the defaults"] = "外观恢复默认"
 L["%s experience to level %d"] = "%s经验，到%d级"
+L["%s for what you're missing"] = "还缺的约需 %s"
+L["about %s, without %d that have no price"] = "约 %s，不含 %d 种没有价格的"
+L["about %s, without %s"] = "约 %s，不含%s"
+L["no price"] = "没有价格"
+L["no price for any of these"] = "这些都没有价格"
+L["vendor sells at %s"] = "商人售价 %s"
 --@end-do-not-package@

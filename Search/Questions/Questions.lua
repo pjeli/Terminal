@@ -769,7 +769,7 @@ function Scan.Ask(self, text)
 			self.noPosition, self.action, self.place = nil, nil, nil
 			if self.categoryAuto then self.category, self.categoryAuto = nil, nil end
 			self.posTokens = {}
-			if isTrail then self.pipeTrail = note else self.answerNote = note end
+			if isTrail then self.pipeTrail, self.costNote = note, ns.Pipes and ns.Pipes.costNote else self.answerNote = note end
 			-- (an answer's rows aren't scored: letters a search marked on them before ("@mail bob", then "my mail") are
 			-- forgotten, worked out again when drawn: none, with nothing typed to mark)
 			for i = 1, #rows do
