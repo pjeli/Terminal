@@ -361,9 +361,7 @@ OA.AddSetup(function()
 	})
 	AT.meta = ns:CompactMeta(ns.providers.attune, K.ROW, AT.ROW_LAZY)
 	AT.stepMeta = ns:CompactMeta(ns.providers.attune, K.STEP, AT.STEP_LAZY)
-	C_Timer.After(AT.WARM_AFTER, function()
-		if AT.Index() and AT.Q and AT.Q.NamesStep then AT.Q.NamesStep("a b") end
-	end)
+	C_Timer.After(AT.WARM_AFTER, AT.Warm)
 end)
 OA.AddStatus(function()
 	if not K.on then return nil end

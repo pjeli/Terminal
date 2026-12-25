@@ -596,6 +596,47 @@ do
 		P._dirty = true
 	end
 
+	-- (1.14.12) read ahead a few milliseconds a frame, not in one go; asked meanwhile, what's left at once
+	do
+		local function Said()
+			local t = {}
+			for _, rec in ipairs(AT.Index().list) do
+				t[#t + 1] = rec.id .. ":" .. rec.order .. ":" .. #rec.keys
+				for _, r in ipairs(rec.steps) do t[#t + 1] = r.id .. r.title .. tostring(r.order) end
+			end
+			return table.concat(t, "|")
+		end
+		FlushAll()
+		AT.Forget(); AT.Q.Forget()
+		local want = Said()
+		local clock, ms, bg, build = _G.debugprofilestop, 0, ns.background, AT.Number
+		local made = 0 -- (attunements made: each is numbered once)
+		AT.Number = function(rec) made = made + 1 return build(rec) end
+		_G.debugprofilestop = function() ms = ms + 3 return ms end
+		AT.Forget(); AT.Q.Forget()
+		AT.Warm()
+		local first, most, frames, was = made, 0, 0, made
+		while (ns.background or 0) > (bg or 0) and frames < 2000 do
+			T.Flush()
+			frames = frames + 1
+			most, was = math.max(most, made - was), made
+		end
+		local all = made
+		check(first == 0 and all >= 7 and most <= 2 and frames > all, "read a few a frame: " .. first .. ", " .. all .. " in " .. frames .. " frames, at most " .. most .. " in one")
+		check(Said() == want and made == all, "the same attunements and steps, not made again when asked")
+		check(AT.Q.NamesStep("attunement to th") == AT.Q.NamesStep("attunement to the") and not AT.Q.NamesStep("nothing of it"), "their names with them")
+		-- asked half way
+		made = 0
+		AT.Forget(); AT.Q.Forget()
+		AT.Warm()
+		for _ = 1, 4000 do if made >= 2 then break end T.Flush() end
+		check(made >= 2 and made < all and Said() == want and made == all, "asked half way: the rest made then, none twice: " .. made .. " / " .. all)
+		FlushAll()
+		check(made == all and Said() == want, "...and the read-ahead left with nothing to do: " .. made)
+		AT.Number, _G.debugprofilestop, ns.background = build, clock, bg
+		AT.Forget(); AT.Q.Forget()
+	end
+
 	-- put back: Attune gone
 	drop("attune")
 	I.attune.on = false

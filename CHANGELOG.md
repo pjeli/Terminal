@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.12 (in testing)
+
+- With Attune installed, its attunements are read a few milliseconds a frame after login. They held one frame for 65 to
+  80 ms.
+
 ## 1.14.11 (in testing)
 
 - The first question about a faction's reputation or who gives a quest no longer stutters: what it reads is read ahead

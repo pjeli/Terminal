@@ -189,24 +189,38 @@ local function Words(s)
 	return out
 end
 
--- the names of Attune's steps (lowercase, marks left out), made once
+-- the names of Attune's steps (lowercase, marks left out), made once per index: read ahead an attunement at a time
+-- (Q.WarmNames), the rest of them when a question asks first. { idx, names, at = the next attunement }
 local stepNames
+local function NamesOf(idx)
+	if not stepNames or stepNames.idx ~= idx then stepNames = { idx = idx, names = {}, at = 1 } end
+	return stepNames
+end
+local function NextNames(s)
+	local rec = s.idx.list[s.at]
+	s.at = s.at + 1
+	for _, r in ipairs(rec and rec.steps or {}) do
+		s.names[#s.names + 1] = " " .. Lower(r.title):gsub("'", ""):gsub("[%p]", " "):gsub("%s+", " ") .. " "
+	end
+end
+function Q.WarmNames(idx)
+	local I = ns.Integrations
+	local s = NamesOf(idx)
+	if not (I and I.RunSliced) or s.at > #idx.list then return end
+	I.RunSliced("attune: step names", #idx.list, function()
+		if stepNames == s and s.at <= #idx.list then NextNames(s) end
+	end, function() end)
+end
 --- Is the line (lowercase, marks left out) the start of a step's name, or part of it ("attunement to the core",
 --- "attunement to th" while it's typed)?
 function Q.NamesStep(t)
 	if not t:find(" ", 1, true) then return false end
-	if not stepNames then
-		local idx = AT.Index()
-		if not idx then return false end
-		stepNames = {}
-		for _, rec in ipairs(idx.list) do
-			for _, r in ipairs(rec.steps) do
-				stepNames[#stepNames + 1] = " " .. Lower(r.title):gsub("'", ""):gsub("[%p]", " "):gsub("%s+", " ") .. " "
-			end
-		end
-	end
+	local idx = AT.Index()
+	if not idx then return false end
+	local s = NamesOf(idx)
+	while s.at <= #idx.list do NextNames(s) end
 	local st = " " .. t -- (once, not per step name: hundreds, every keystroke)
-	for _, n in ipairs(stepNames) do
+	for _, n in ipairs(s.names) do
 		if n:find(st, 1, true) then return true end
 	end
 	return false

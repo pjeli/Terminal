@@ -369,69 +369,73 @@ function AT.Number(rec)
 	rec.stages = #stages
 end
 
---- The attunements and their steps, read from Attune once (its data doesn't change in a session); nil without Attune.
-function AT.Index()
-	if index then return index end
-	local D = Data()
-	if not D then
-		-- (no Attune: OneForAll's keys and raid attunement in the same shape, when it's installed; 1.0.7,
-		-- Providers/Integrations/OneForAll/Attunements.lua)
-		index = AT.fallback and AT.fallback.Index() or nil
-		return index
-	end
-	local started = _G.debugprofilestop and _G.debugprofilestop() or 0
+-- The index being made, an item at a time (the steps, then the attunements), or nil: AT.Warm makes it a few milliseconds
+-- a frame, and AT.Index asked meanwhile what's left of it at once. { D, raw = aid -> its steps Attune shows, idx, at }
+local building
+local function IndexStart(D)
 	fellBack = false
-	local raw = {} -- aid -> its steps Attune shows
-	for _, s in ipairs(D.steps) do
-		if type(s) == "table" and s.ID_ATTUNE and ShowStep(s) then
-			local aid = tostring(s.ID_ATTUNE)
-			raw[aid] = raw[aid] or {}
-			raw[aid][#raw[aid] + 1] = s
-		end
+	building = { D = D, raw = {}, idx = { list = {}, byId = {}, byQuest = {}, byItem = {}, byNpc = {} }, at = 1, n = #D.steps + #D.attunes }
+	return building
+end
+local function ReadStep(b, s)
+	if type(s) == "table" and s.ID_ATTUNE and ShowStep(s) then
+		local aid = tostring(s.ID_ATTUNE)
+		b.raw[aid] = b.raw[aid] or {}
+		b.raw[aid][#b.raw[aid] + 1] = s
 	end
-	local idx = { list = {}, byId = {}, byQuest = {}, byItem = {}, byNpc = {} }
-	for order, a in ipairs(D.attunes) do
-		if type(a) == "table" and a.ID then
-			local aid = tostring(a.ID)
-			local rec = { a = a, id = aid, order = order, group = GroupOf(a), keys = {}, steps = {}, all = {} }
-			local lo, hi = tostring(a.LEVELS or ""):match("^(%d+)%D*(%d*)")
-			rec.minLevel, rec.maxLevel = tonumber(lo), tonumber(hi) or tonumber(lo)
-			local list = raw[aid] or {}
-			for _, s in ipairs(list) do
-				rec.all[tostring(s.ID)] = s
-				-- (counted as Attune counts them: not its spacers, nor its FOLLOW steps, which it leaves out of its totals)
-				if s.TYPE ~= "Spacer" and not s.FOLLOW then rec.keys[#rec.keys + 1] = aid .. "-" .. tostring(s.ID) end
-				if s.TYPE == "End" then rec.endKey = aid .. "-" .. tostring(s.ID) end
-			end
-			-- the steps a row stands for: in order, the same quest for each race once
-			local merged = {}
-			local xs = AT.Columns(list)
-			for _, s in ipairs(Order(list)) do
-				if s.TYPE ~= "Spacer" and s.TYPE ~= "End" then
-					local r = StepRecord(aid, s, D)
-					r.x = xs[s]
-					local same = s.OR and merged[r.type .. "\001" .. r.title .. "\001" .. tostring(s.FOLLOWS)]
-					if same then
-						same.keys[#same.keys + 1] = r.keys[1]
-						same.ids = same.ids or { same.id }
-						same.ids[#same.ids + 1] = r.id
-						for _, q in ipairs(r.qids or {}) do same.qids[#same.qids + 1] = q end
-					else
-						if s.OR then merged[r.type .. "\001" .. r.title .. "\001" .. tostring(s.FOLLOWS)] = r end
-						rec.steps[#rec.steps + 1] = r
-					end
+end
+local function ReadAttunement(b, order, a)
+	local D, raw, idx = b.D, b.raw, b.idx
+	if type(a) == "table" and a.ID then
+		local aid = tostring(a.ID)
+		local rec = { a = a, id = aid, order = order, group = GroupOf(a), keys = {}, steps = {}, all = {} }
+		local lo, hi = tostring(a.LEVELS or ""):match("^(%d+)%D*(%d*)")
+		rec.minLevel, rec.maxLevel = tonumber(lo), tonumber(hi) or tonumber(lo)
+		local list = raw[aid] or {}
+		for _, s in ipairs(list) do
+			rec.all[tostring(s.ID)] = s
+			-- (counted as Attune counts them: not its spacers, nor its FOLLOW steps, which it leaves out of its totals)
+			if s.TYPE ~= "Spacer" and not s.FOLLOW then rec.keys[#rec.keys + 1] = aid .. "-" .. tostring(s.ID) end
+			if s.TYPE == "End" then rec.endKey = aid .. "-" .. tostring(s.ID) end
+		end
+		-- the steps a row stands for: in order, the same quest for each race once
+		local merged = {}
+		local xs = AT.Columns(list)
+		for _, s in ipairs(Order(list)) do
+			if s.TYPE ~= "Spacer" and s.TYPE ~= "End" then
+				local r = StepRecord(aid, s, D)
+				r.x = xs[s]
+				local same = s.OR and merged[r.type .. "\001" .. r.title .. "\001" .. tostring(s.FOLLOWS)]
+				if same then
+					same.keys[#same.keys + 1] = r.keys[1]
+					same.ids = same.ids or { same.id }
+					same.ids[#same.ids + 1] = r.id
+					for _, q in ipairs(r.qids or {}) do same.qids[#same.qids + 1] = q end
+				else
+					if s.OR then merged[r.type .. "\001" .. r.title .. "\001" .. tostring(s.FOLLOWS)] = r end
+					rec.steps[#rec.steps + 1] = r
 				end
 			end
-			AT.Number(rec)
-			for _, r in ipairs(rec.steps) do
-				for _, q in ipairs(r.qids or {}) do Add(idx.byQuest, q, aid) end
-				Add(idx.byItem, r.itemID, aid)
-				Add(idx.byNpc, r.npcID, aid)
-			end
-			idx.list[#idx.list + 1] = rec
-			idx.byId[aid] = idx.byId[aid] or rec
 		end
+		AT.Number(rec)
+		for _, r in ipairs(rec.steps) do
+			for _, q in ipairs(r.qids or {}) do Add(idx.byQuest, q, aid) end
+			Add(idx.byItem, r.itemID, aid)
+			Add(idx.byNpc, r.npcID, aid)
+		end
+		idx.list[#idx.list + 1] = rec
+		idx.byId[aid] = idx.byId[aid] or rec
 	end
+end
+local function IndexNext(b)
+	local at, steps = b.at, #b.D.steps
+	b.at = at + 1 -- (first: one that fails is passed over, not tried for good)
+	if at <= steps then return ReadStep(b, b.D.steps[at]) end
+	ReadAttunement(b, at - steps, b.D.attunes[at - steps])
+end
+local function IndexDone(b)
+	building = nil
+	local D, idx = b.D, b.idx
 	-- (its tables there, but not as lists: nothing read; said, not an empty @attune.)
 	if #idx.list == 0 and (next(D.attunes) ~= nil or next(D.steps) ~= nil) then
 		I.Failed("Attune", L["@attune is unavailable."], ("Attune_Data: %d attunements, %d steps as lists; none read"):format(#D.attunes, #D.steps))
@@ -442,15 +446,48 @@ function AT.Index()
 		AT.namesWaiting = true
 		QD.OnReady(function()
 			AT.namesWaiting = false
-			if index == idx then index = nil; ns:Changed("attune") end -- (made again with Questie's names)
+			-- (made again with Questie's names, a slice a frame too)
+			if index == idx then index = nil; ns:Changed("attune"); AT.Warm() end
 		end)
 	end
-	if _G.debugprofilestop then
-		ns:Trace(("attune: %d attunements, %d steps read in %.0f ms"):format(#idx.list, #D.steps, _G.debugprofilestop() - started))
-	end
+	ns:Trace(("attune: %d attunements, %d steps read"):format(#idx.list, #D.steps))
 	return idx
 end
-function AT.Forget() index = nil end -- (tests: Attune's data made again)
+
+--- The attunements and their steps, read from Attune once (its data doesn't change in a session); nil without Attune.
+function AT.Index()
+	if index then return index end
+	local D = Data()
+	if not D then
+		-- (no Attune: OneForAll's keys and raid attunement in the same shape, when it's installed; 1.0.7,
+		-- Providers/Integrations/OneForAll/Attunements.lua)
+		index = AT.fallback and AT.fallback.Index() or nil
+		return index
+	end
+	local b = building and building.D == D and building or IndexStart(D)
+	while b.at <= b.n do IndexNext(b) end
+	return IndexDone(b)
+end
+--- Attune's data read a moment after login, and the step names the questions look at (Search/Questions/Attunements.lua):
+--- not on a keystroke, and a few milliseconds a frame (1.14.12: all at once it held one frame for 65 to 80 ms).
+function AT.Warm()
+	local function Names()
+		if index and AT.Q and AT.Q.WarmNames then AT.Q.WarmNames(index) end
+	end
+	local D = not index and Data()
+	if not D then
+		AT.Index()
+		return Names()
+	end
+	local b = IndexStart(D)
+	I.RunSliced("attune: attunements", b.n, function()
+		if building == b and b.at <= b.n then IndexNext(b) end
+	end, function()
+		if building == b then IndexDone(b) end
+		Names()
+	end)
+end
+function AT.Forget() index, building = nil, nil end -- (tests: Attune's data made again)
 
 ----------------------------------------------------------------------
 -- Progress: Attune's record of each character's steps done
@@ -1173,10 +1210,7 @@ local function SetupAttune()
 	})
 	AT.meta = ns:CompactMeta(ns.providers.attune, AT.ROW, AT.ROW_LAZY)
 	AT.stepMeta = ns:CompactMeta(ns.providers.attune, AT.STEP, AT.STEP_LAZY)
-	-- (Attune's data read a moment after login, and the step names the questions look at: not on a keystroke)
-	C_Timer.After(AT.WARM_AFTER, function()
-		if AT.Index() and AT.Q and AT.Q.NamesStep then AT.Q.NamesStep("a b") end
-	end)
+	C_Timer.After(AT.WARM_AFTER, AT.Warm)
 end
 AT.WARM_AFTER = 6 -- (s after login)
 I._.SetupAttune = SetupAttune
