@@ -479,7 +479,7 @@ ns:RegisterRelation("mats", {
 	end,
 })
 
--- uses: what an item goes into (your recipes, and every crafted item AtlasLoot knows)
+-- uses: what an item goes into (your recipes, every crafted item AtlasLoot knows, and the enchants: 1.15.5)
 ns:RegisterRelation("uses", {
 	aliases = { "usedin", "recipes", "crafts", "makes" },
 	desc = L["what it goes into"],
@@ -487,7 +487,7 @@ ns:RegisterRelation("uses", {
 	run = function(rows)
 		local ids = {}
 		for _, e in ipairs(rows) do ids[ItemOf(e)] = true end
-		local out, made = {}, {}
+		local out, made, spells = {}, {}, {}
 		local function Takes(reagents)
 			for _, rg in ipairs(reagents or {}) do if ids[rg[1]] then return true end end
 			return false
@@ -497,6 +497,7 @@ ns:RegisterRelation("uses", {
 				out[#out + 1] = r
 				local m = ItemOf(r)
 				if m then made[m] = true end
+				if r.recipeID then spells[r.recipeID] = true end
 			end
 		end
 		-- (AtlasLoot's crafted items: its crafting pages are among the loot rows, as the items they make)
@@ -504,9 +505,19 @@ ns:RegisterRelation("uses", {
 		for _, l in ipairs(crafted) do
 			if #out >= P.MAX_OUT then break end
 			local id = l.itemID
-			if not made[id] and Takes(AtlasCraft(id)) then
+			local rg, spell = AtlasCraft(id)
+			if not made[id] and Takes(rg) then
 				made[id] = true
+				if spell then spells[spell] = true end
 				out[#out + 1] = l
+			end
+		end
+		-- (an enchant you know is your recipe's row above, an armor kit the item it is: each once)
+		for _, e in ipairs(Entries("enchant")) do
+			if #out >= P.MAX_OUT then break end
+			if e.spell and not spells[e.spell] and Takes(P.Reagents(e)) then
+				spells[e.spell] = true
+				out[#out + 1] = e
 			end
 		end
 		return out

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.5 (in testing)
+
+- **"What uses strange dust"** (`> uses`) lists the enchants that take it too, beside your recipes and crafted items.
+  Enter on one goes on to its mats.
+
 ## 1.15.4 (in testing)
 
 - **What an enchant takes:** "mats for enchant boots agility" (`> mats`) lists an enchant's materials as it does a

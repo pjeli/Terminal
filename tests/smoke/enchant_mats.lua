@@ -67,6 +67,31 @@ do
 		check(listed == 3, "the three enchants listed: " .. listed)
 		-- one you know is in two lists: one craft, its mats once
 		check(Mats("mats for enchant bracer minor agility") == "Strange Dust 3", "one you know: not counted twice: " .. Mats("mats for enchant bracer minor agility"))
+		-- (1.15.5, the player: yes) "what uses strange dust": the enchants taking it too, each once: the one you know as your
+		-- recipe, an armor kit (OneForAll's option, AtlasLoot's crafted item) as the item
+		do
+			local ofaWas, craftWas = EN.OFAData, _G.AtlasLoot.Data.Profession.GetCraftSpellForCreatedItem
+			DATA[13378], NAMES[13378] = { nil, 10, 105, 130, 170, { 10940 }, { 1 } }, "Enchant Shield - Minor Stamina"
+			DATA[2152] = { 2304, 6, 1, 30, 60, { 10940 }, { 1 } }
+			I._.NoteEnchant(13378, _G.AtlasLoot)
+			_G.AtlasLoot.Data.Profession.GetCraftSpellForCreatedItem = function(id) return id == 2304 and 2152 or nil end
+			EN.OFAData = function() return { { name = "Light Armor Kit", prof = "Leatherworking", spell = 2152, c = 4, t = 1952, m = 0, stats = {}, order = 1 } } end
+			ns.providers.loot.collect = function() return { { key = 2304, name = "Light Armor Kit", itemID = 2304, detail = "Leatherworking  Crafting" } } end
+			ns.providers.loot._dirty, ns.providers.enchant._dirty = true, true
+			P.ClearCrafts(); P.ClearSteps()
+			local by, n, shield = {}, 0, nil
+			for _, r in ipairs(UI:SearchText("what uses strange dust")) do
+				if r.name == "Enchant Shield - Minor Stamina" then shield = r end
+				n = n + 1; by[r.name] = (by[r.name] and by[r.name] .. "+" or "") .. r.kind
+			end
+			check(by["Enchant Shield - Minor Stamina"] == "enchant", "an enchant you don't know is listed: " .. tostring(by["Enchant Shield - Minor Stamina"]))
+			check(by["Enchant Bracer - Minor Agility"] == "recipes" and by["Light Armor Kit"] == "loot" and n == 3,
+				"the one you know once, the armor kit once, none that take something else: " .. n .. " " .. tostring(by["Enchant Bracer - Minor Agility"]) .. " " .. tostring(by["Light Armor Kit"]))
+			check(shield and shield.pipeNext == "mats", "Enter on it: its mats")
+			EN.OFAData, _G.AtlasLoot.Data.Profession.GetCraftSpellForCreatedItem = ofaWas, craftWas
+			ns.providers.loot.collect = function() return {} end
+			ns.providers.loot._dirty, ns.providers.enchant._dirty = true, true
+		end
 		-- the game's own first
 		P.ClearCrafts()
 		GAME[13935] = { 11175, 1 }

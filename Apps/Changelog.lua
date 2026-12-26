@@ -14,9 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.4", when = "in testing",
+		v = "1.15.5", when = "in testing",
 		items = {
-			"\"Mats for enchant boots agility\" lists what an enchant takes, like a crafted item, and Find mats is in the right-click menu of enchants and crafted items.",
+			"\"Mats for enchant boots agility\" lists what an enchant takes, like a crafted item, and Find mats is in the right-click menu of enchants and crafted items. \"What uses strange dust\" lists enchants too.",
 			"\"Mats for thorium belt\" says what each mat costs and, in the footer, what the craft comes to and what's left to buy, with TradeSkillMaster or Auctionator.",
 			"Fixed: \"legacy rewards\" and the PvP ranks' rewards were missing from their lists.",
 			"Fixed: .selftest could call QuestieDB failed (\"0 NPCs\") when its list was only still being read.",
