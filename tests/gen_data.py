@@ -1,4 +1,4 @@
-"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|all] [--check]
+"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|consumables|all] [--check]
 
 Each table the addon carries about the world is written here from where it comes from (docs/DATA_SOURCES.md says which
 and why), never typed in by hand:
@@ -25,6 +25,9 @@ and why), never typed in by hand:
                                                                    Blizzard's ItemSparse, Lock, LockType, SpellEffect,
                                                                    SkillLineAbility, SkillLine (DB2): the items Pick Lock
                                                                    opens and the Lockpicking each needs
+  consumables Providers/Consumables.lua          CN.DATA          Blizzard's Item, ItemSparse, ItemEffect, SpellEffect,
+                                                                   SpellItemEnchantment and others (DB2): what each
+                                                                   potion, food, elixir... does, and what it needs
 
 Blizzard's tables come from wago.tools' DB2 exports of the client build below (WoW Forever: product "wowf"). What the
 addon decides itself stays in the Lua files and is read from there: which instances WoW Forever has (I.INSTANCES), the
@@ -675,9 +678,224 @@ def locks(check):
     write(rel, old, block(old, "locks", body), check)
     print(f"  {len(boxes)} lockboxes; left out: {', '.join(left) or 'none'}")
 
+# ----------------------------------------------------------------------------------------------------------------------
+# Consumables: what each does, from its own spell (1.15.13)
+# ----------------------------------------------------------------------------------------------------------------------
+
+CONS_STAT = {"0": "str", "1": "agi", "2": "sta", "3": "int", "4": "spi"}
+CONS_SCHOOL = {2: "holy", 4: "fire", 8: "nature", 16: "frost", 32: "shadow", 64: "arcane"}
+CONS_CREATE = {"24", "157"} # (Create Item)
+CONS_ORDER = ["heal", "mana", "stone", "gem", "bandage", "food", "drink", "fed", "flask", "elixir", "scroll", "boost", "buff",
+    "weapon", "poison", "protect", "lure"]
+
+def consumables(check):
+    # An item's use is a spell (ItemXItemEffect, ItemEffect with TriggerType 0), and what the spell does its effects
+    # (SpellEffect), those of the spells it triggers too. Nothing is read from a name or a text but the two spells' names
+    # "Food" and "Drink" (what's eaten sitting down). Left out: what does nothing that can be measured, what only works in
+    # some areas (SpellCastingRequirements: a battleground's rations) or in battlegrounds (SpellMisc's attribute), what
+    # needs a PvP rank, resistances, and items named as unused or tests.
+    from collections import defaultdict
+    items = {r["ID"]: r for r in db2("Item")}
+    # Season of Discovery's own (ids past 100000 the Classic Era client has too): this client still carries them, and WoW
+    # Forever hands out only a few. Marked "z": Terminal lists one only when an addon knows where it's from, or you have it
+    season = {r["ID"] for r in db2("ItemSparse", ERA_BUILD) if int(r["ID"]) > 100000}
+    effects, uses = {r["ID"]: r for r in db2("ItemEffect")}, defaultdict(list)
+    for r in db2("ItemXItemEffect"):
+        if r["ItemEffectID"] in effects:
+            uses[r["ItemID"]].append(effects[r["ItemEffectID"]])
+    by_spell = defaultdict(list)
+    for r in db2("SpellEffect"):
+        by_spell[r["SpellID"]].append(r)
+    names = {r["ID"]: r["Name_lang"] for r in db2("SpellName")}
+    lengths = {r["ID"]: int(r["Duration"]) for r in db2("SpellDuration")}
+    misc_of = {r["SpellID"]: r for r in db2("SpellMisc")}
+    lasts = {s: lengths.get(r["DurationIndex"], 0) for s, r in misc_of.items()}
+    # (Attributes_3 0x800: usable in battlegrounds only, the vendors' Draughts)
+    areas_only = {s for s, r in misc_of.items() if int(r["Attributes_3"]) & 0x800}
+    areas = areas_only | {r["SpellID"] for r in db2("SpellCastingRequirements") if r["RequiredAreasID"] != "0"}
+    wields = {r["SpellID"]: r for r in db2("SpellEquippedItems")}
+    enchants = {r["ID"]: r for r in db2("SpellItemEnchantment")}
+    # what a class or a profession makes: the items its spells create (SkillLineAbility: a skill line teaches the spell)
+    lines = {r["ID"]: r for r in db2("SkillLine")}
+    made = defaultdict(set)
+    for r in db2("SkillLineAbility"):
+        for x in by_spell.get(r["Spell"], ()):
+            if x["Effect"] in CONS_CREATE and x["EffectItemType"] != "0":
+                made[x["EffectItemType"]].add(lines.get(r["SkillLine"], {}).get("CategoryID", ""))
+
+    def amount(x):
+        return float(x["EffectBasePointsF"])
+
+    def stats_of(sid, given=None, depth=0, seated=False):
+        """The stats a spell gives while it lasts: { key: amount } (less than 0: a brew that takes one). `given`: the
+        amount its trigger hands it; `seated`: its regeneration is the eating and drinking itself (meal)."""
+        out = defaultdict(float)
+        for x in by_spell.get(sid, ()):
+            aura, misc, n = x["EffectAura"], x["EffectMiscValue_0"], amount(x)
+            if x["Effect"] == "64" and depth < 2: # (Trigger Spell)
+                for k, v in stats_of(x["EffectTriggerSpell"], None, depth + 1, seated).items():
+                    out[k] += v
+                continue
+            if x["Effect"] not in ("6", "27", "35", "65", "119", "128", "143"): # (an aura put on you, or your party)
+                continue
+            if aura in ("23", "227") and x["EffectTriggerSpell"] != "0" and depth < 2: # (after ten seconds: Well Fed)
+                # (227 hands its own amount to the buff it triggers, whose own points are 1: SpellEffect of 1248391)
+                for k, v in stats_of(x["EffectTriggerSpell"], n if aura == "227" else None, depth + 1).items():
+                    out[k] += v
+                continue
+            if given is not None:
+                n = given
+            if n == 0 or (n < 0 and aura not in ("29", "34")):
+                continue
+            if aura == "29":
+                for k in (CONS_STAT.values() if misc == "-1" else [CONS_STAT[misc]] if misc in CONS_STAT else []):
+                    out[k] += n
+            elif aura == "13":
+                mask = int(misc)
+                if mask & 126 == 126: out["sp"] += n
+                elif mask in CONS_SCHOOL: out[CONS_SCHOOL[mask]] += n
+            elif aura == "135": out["heal"] += n
+            elif aura == "99": out["ap"] += n
+            elif aura == "124": out["rap"] += n
+            elif aura in ("290", "52"): out["crit"] += n
+            elif aura == "57": out["spellcrit"] += n
+            elif aura == "674": out["armor"] += n
+            elif aura == "34": out["maxhp"] += n
+            elif aura == "418": out["maxmana"] += n
+            elif aura == "161": out["hp5"] += n
+            elif aura == "85" and not seated and names.get(sid) != "Drink": out["mp5"] += n
+            elif aura == "30" and misc == "356": out["fish"] += n
+            elif aura == "69":
+                mask = int(misc)
+                if mask in CONS_SCHOOL: out["abs" + CONS_SCHOOL[mask]] += n
+        return out
+
+    def meal(sid, seated, depth=0):
+        """The health and the mana eating or drinking restores in all: a regeneration's points are per five seconds."""
+        hp = mana = 0
+        if seated or names.get(sid) in ("Food", "Drink", "Refreshment", "Brain Food"):
+            for x in by_spell.get(sid, ()):
+                if x["EffectAura"] in ("84", "85"):
+                    n = amount(x) * lasts.get(sid, 0) / 5000
+                    if x["EffectAura"] == "84": hp += n
+                    else: mana += n
+        if depth < 2:
+            for x in by_spell.get(sid, ()):
+                if x["Effect"] == "64":
+                    a, b = meal(x["EffectTriggerSpell"], seated, depth + 1)
+                    hp, mana = hp + a, mana + b
+        return hp, mana
+
+    rows = defaultdict(list)
+    for it in db2("ItemSparse"):
+        i, name = it["ID"], it["Display_lang"]
+        kind = items.get(i)
+        if not kind or kind["ClassID"] not in ("0", "12") or UNUSED_ITEM.match(name) or re.search(r"\[(DNT|PH)\]|\bTEST\b|^UNUSED|^Runecarving Test", name):
+            continue
+        if it["RequiredPVPRank"] != "0":
+            continue
+        for e in uses[i]:
+            sid = e["SpellID"]
+            if e["TriggerType"] != "0" or sid in areas or not by_spell.get(sid):
+                continue
+            cls, sub, s, got, extra = kind["ClassID"], kind["SubclassID"], {}, [], []
+            potion = e["SpellCategoryID"] == "4" # (the potions' shared cooldown)
+            heals = sum(amount(x) for x in by_spell[sid] if x["Effect"] == "10" and x["EffectMiscValue_0"] == "0")
+            mana = sum(amount(x) for x in by_spell[sid] if x["Effect"] == "30" and x["EffectMiscValue_0"] == "0")
+            ticks = sum(amount(x) * lasts.get(sid, 0) / (int(x["EffectAuraPeriod"]) or 1000) for x in by_spell[sid] if x["EffectAura"] == "8")
+            seated = e["SpellCategoryID"] in ("11", "59") # (the food's and the drinks' shared cooldowns)
+            eat, drink = meal(sid, seated)
+            stats = stats_of(sid, seated=seated)
+            coat = [x for x in by_spell[sid] if x["Effect"] in ("54", "360")]
+            allow = int(it["AllowableClass"])
+            if cls == "0" and coat:
+                en = enchants.get(coat[0]["EffectMiscValue_0"], {})
+                label = en.get("Name_lang", "")
+                lure = re.match(r"Fishing Lure \+(\d+)$", label)
+                if lure:
+                    got.append(("lure", {"fish": float(lure.group(1))}))
+                elif allow == 8:
+                    # (a rogue's poison: its kind is its enchant's name without the rank, as the client names them)
+                    base = re.sub(r"\s+[IVX]+$", "", label).lower()
+                    if base:
+                        got.append(("poison", {"rank": float(it["RequiredLevel"])}))
+                        extra.append("p" + re.sub(r"[^a-z]", "", base))
+                else:
+                    s = defaultdict(float)
+                    for j in range(3):
+                        if en.get(f"Effect_{j}") == "2": # (damage a hit)
+                            s["hit"] += float(en[f"EffectPointsMin_{j}"])
+                        elif en.get(f"Effect_{j}") == "3": # (an equip spell: its stats)
+                            for k, v in stats_of(en[f"EffectArg_{j}"]).items():
+                                s[k] += v
+                    if s:
+                        got.append(("lure" if list(s) == ["fish"] else "weapon", s))
+                        w = wields.get(sid)
+                        if w and w["EquippedItemSubclass"] not in ("0", "-1"):
+                            extra.append("w" + w["EquippedItemSubclass"])
+            elif cls == "0" and (heals >= 50 or mana >= 50) and heals < 5000 and mana < 5000:
+                both = {k: v for k, v in (("hp", heals), ("mana", mana)) if v}
+                # (a "discolored" potion: a script, a second effect whose points are the per cent of it lost over time)
+                back = [amount(x) for x in by_spell[sid] if x["Effect"] == "3" and x["EffectIndex"] == "1" and 0 < amount(x) < 100]
+                if back: both["back"] = heals * back[0] / 100
+                if heals: got.append(("heal" if potion else "stone", both))
+                if mana: got.append(("mana" if potion else "gem", both))
+            elif cls == "0" and sub == "7" and ticks:
+                got.append(("bandage", {"hp": ticks}))
+            elif cls == "0" and (eat or drink):
+                both = {k: v for k, v in (("hp", eat), ("mana", drink)) if v}
+                if stats:
+                    got.append(("fed", dict(both, **stats)))
+                else:
+                    if eat: got.append(("food", both))
+                    if drink: got.append(("drink", both))
+            elif stats:
+                absorbs = {k: v for k, v in stats.items() if k.startswith("abs")}
+                if absorbs: got.append(("protect", absorbs))
+                elif cls == "0" and sub == "3": got.append(("flask", stats))
+                elif cls == "0" and sub == "2" and lasts.get(sid, 0) >= 300000: got.append(("elixir", stats))
+                elif cls == "0" and sub == "4": got.append(("scroll", stats))
+                elif potion or sub == "2": got.append(("boost", stats)) # (a few minutes at most)
+                elif lasts.get(sid, 0) >= 300000: got.append(("buff", stats)) # (five minutes: not a moment's trick)
+            if not got:
+                continue
+            if made.get(i):
+                # (7: a class's spells, conjured or a poison; else a profession's recipe)
+                extra.append("c" if "7" in made[i] else "m")
+            if i in season: extra.append("z")
+            if it["MinFactionID"] != "0": extra.append(f"r{it['MinFactionID']}.{it['MinReputation']}")
+            if allow > 0 and allow & 0x5FF != 0x5FF: extra.append(f"k{allow}")
+            if it["RequiredSkill"] != "0":
+                # (the skill you see: the client keys First Aid's items by its classic child line)
+                line = lines.get(it["RequiredSkill"], {}).get("ParentSkillLineID", "0")
+                extra.append(f"s{line if line != '0' else it['RequiredSkill']}.{it['RequiredSkillRank']}")
+            for purpose, st in got:
+                said = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()))
+                rows[purpose].append((int(it["RequiredLevel"]), int(i), said, " ".join(extra)))
+            break
+    body, total = "", 0
+    for p in CONS_ORDER:
+        total += len(rows[p])
+    body += f"-- {total} uses of {len({r[1] for p in rows for r in rows[p]})} items: \"item:level:what it gives:who and what for\", a line a purpose, by the level needed\n"
+    body += "CN.DATA = {\n"
+    for p in CONS_ORDER:
+        line, out = "", []
+        for lvl, i, said, extra in sorted(rows[p]):
+            bit = f"{i}:{lvl}:{said}:{extra.replace(' ', '/')}"
+            if len(line) + len(bit) > 104:
+                out.append(line.rstrip()); line = ""
+            line += bit + " "
+        out.append(line.rstrip())
+        body += f"\t{{ \"{p}\", \"" + " \"\n\t\t.. \"".join(out) + "\" },\n"
+    body += "}\n"
+    rel = "Providers/Consumables.lua"
+    old = read(rel)
+    write(rel, old, block(old, "consumables", body), check)
+    print("  " + ", ".join(f"{len(rows[p])} {p}" for p in CONS_ORDER))
+
 STEPS = {"flights": flights, "instances": instances, "fishing": fishing, "cookingfires": cookingfires, "music": music, "cvars": cvars,
     "shorthand": shorthand, "legacy": legacy, "biomes": biomes,
-    "locks": locks}
+    "locks": locks, "consumables": consumables}
 
 def main(args):
     check = "--check" in args

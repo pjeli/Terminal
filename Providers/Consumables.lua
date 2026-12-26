@@ -1,0 +1,469 @@
+local ns = select(2, ...)
+local L = ns.L
+
+-- The best consumables (@supply, 1.15.13): what each potion, food, flask, elixir, scroll, bandage, oil, stone, poison and
+-- lure does, from the client's own tables (tests/gen_data.py consumables, docs/DATA_SOURCES.md), and which of them is the
+-- strongest you can use now. Nobody's hand-made ranking:
+--   what counts  a healing potion by its healing, a drink by its mana; what gives stats by your own weights (.weights,
+--                Pawn, OneForAll or your talents: Upgrades.lua), so a warrior's best elixir isn't a mage's
+--   usable       your level, class, profession rank, standing, and the weapon in your hands (a stone for blades only)
+--   obtainable   Questie knows where it's from, a profession makes it, you're the class that does, or you have it: the
+--                client still carries hundreds nobody can get. Without Questie: everything but another season's
+--                (a "discolored" potion counts for what it leaves you: it takes three quarters back over time)
+--   a tie        conjured first, then one you carry, the smaller stack first (what Buffet and its like do)
+-- is:best is one a purpose (elixirs and scrolls: one for each stat you want, three at most; a poison of each kind), the
+-- answer to "best consumables"; sort:strongest a purpose at a time. The filters and the questions:
+-- Search/Questions/BestConsumables.lua. Only asked for (explicit): your bags' consumables are @consumable.
+
+local CN = {}
+ns.Consumables = CN
+local Safe, Num, Lower, Str = ns.Safe, ns.Num, ns.Lower, ns.Str
+local SEP = ns.DETAIL_SEP
+
+-- generated: tests/gen_data.py consumables (do not edit by hand)
+-- 573 uses of 560 items: "item:level:what it gives:who and what for", a line a purpose, by the level needed
+CN.DATA = {
+	{ "heal", "14894:0:hp=1000,mana=1200: 118:1:hp=100:m 268881:1:hp=100: 287966:1:hp=100: 287967:1:hp=200: "
+		.. "287977:1:hp=650: 288896:1:hp=1000: 858:3:hp=200:m 247239:3:back=300,hp=400:m 268882:3:hp=200: "
+		.. "2456:5:hp=150,mana=120:m 4596:5:back=150,hp=200:m 929:12:hp=400:m 247240:12:back=600,hp=800:m "
+		.. "268883:12:hp=400: 1710:21:hp=650:m 247241:21:back=975,hp=1300:m 3928:35:hp=1000:m "
+		.. "9144:35:hp=938,mana=938:m 18839:35:hp=1000: 247242:35:back=1500,hp=2000:m 274935:35:hp=1000,mana=800: "
+		.. "13446:45:hp=1750:m 23579:45:hp=1750: 18253:50:hp=2000,mana=1600:m 241650:60:back=2625,hp=3500:m/z" },
+	{ "mana", "1072:0:mana=320: 3087:0:mana=160: 14894:0:hp=1000,mana=1200: 287968:1:mana=160: 287969:1:mana=320: "
+		.. "288897:1:mana=1200: 2455:5:mana=160:m 2456:5:hp=150,mana=120:m 3385:14:mana=320:m 3827:22:mana=520:m "
+		.. "6149:31:mana=800:m 9144:35:hp=938,mana=938:m 274935:35:hp=1000,mana=800: 13443:41:mana=1200:m "
+		.. "18841:41:mana=1200: 13444:49:mana=1800:m 23578:49:mana=1800: 18253:50:hp=2000,mana=1600:m" },
+	{ "stone", "216619:0:hp=500,mana=900:z 5512:1:hp=150: 19004:1:hp=138: 19005:1:hp=150: 5205:5:hp=94: 5511:12:hp=375: "
+		.. "19006:12:hp=344: 19007:12:hp=375: 5509:24:hp=750: 19008:24:hp=688: 19009:24:hp=750: 5510:36:hp=1200: "
+		.. "19010:36:hp=1100: 19011:36:hp=1200: 11951:45:hp=1000: 11952:45:hp=531,mana=425: 9421:48:hp=1800: "
+		.. "19012:48:hp=1650: 19013:48:hp=1800: 15723:50:hp=1750,mana=1400:" },
+	{ "gem", "216619:0:hp=500,mana=900:z 5513:38:mana=600:c 11952:45:hp=531,mana=425: 8007:48:mana=850:c "
+		.. "15723:50:hp=1750,mana=1400: 8008:58:mana=1100:c" },
+	{ "bandage", "1251:0:hp=84:m/s129.1 2581:0:hp=144:m/s129.20 3530:0:hp=203:m/s129.50 3531:0:hp=378:m/s129.75 "
+		.. "6450:0:hp=504:m/s129.100 6451:0:hp=800:m/s129.125 8544:0:hp=1000:m/s129.150 8545:0:hp=1384:m/s129.175 "
+		.. "14529:0:hp=1704:m/s129.200 14530:0:hp=2504:m/s129.225 23684:0:hp=3130:m/s129.225" },
+	{ "food", "961:0:hp=75.6: 1119:0:hp=691.2: 1326:0:hp=306.6: 3448:0:hp=294,mana=294: 6807:0:hp=1096.2: "
+		.. "23175:0:hp=2208: 262433:0:hp=5514,mana=5514: 117:1:hp=75.6: 2070:1:hp=75.6: 2679:1:hp=75.6:m "
+		.. "4536:1:hp=75.6: 4540:1:hp=75.6: 4604:1:hp=75.6: 4656:1:hp=75.6: 5057:1:hp=75.6: 5349:1:hp=75.6:c "
+		.. "5473:1:hp=294:m 6299:1:hp=39: 7097:1:hp=75.6: 11109:1:hp=39: 16166:1:hp=75.6: 17344:1:hp=75.6: "
+		.. "19223:1:hp=75.6: 240945:1:hp=75.6:z 251917:1:hp=75.6: 252022:1:hp=75.6: 252023:1:hp=75.6: "
+		.. "252028:1:hp=75.6: 267474:1:hp=75.6: 278119:1:hp=75.6: 278265:1:hp=39: 278569:1:hp=75.6: "
+		.. "287963:1:hp=2688: 414:5:hp=306.6: 733:5:hp=306.6:m 1113:5:hp=306.6:c 2287:5:hp=306.6: 4537:5:hp=306.6: "
+		.. "4541:5:hp=306.6: 4605:5:hp=306.6: 5066:5:hp=306.6: 6458:5:hp=75.6: 12238:5:hp=306.6: 16167:5:hp=306.6: "
+		.. "17119:5:hp=306.6: 17406:5:hp=306.6: 18633:5:hp=306.6: 19304:5:hp=306.6: 252026:5:hp=306.6: "
+		.. "252029:5:hp=306.6: 252030:5:hp=306.6: 252032:5:hp=306.6: 278117:5:hp=306.6: 422:15:hp=691.2: "
+		.. "1114:15:hp=691.2:c 3770:15:hp=691.2: 4538:15:hp=691.2: 4542:15:hp=691.2: 4606:15:hp=691.2: "
+		.. "5478:15:hp=691.2:m 5845:15:hp=691.2: 7228:15:hp=691.2: 16170:15:hp=691.2: 19305:15:hp=691.2: "
+		.. "248613:15:hp=691.2: 278121:15:hp=691.2: 1487:25:hp=1096.2:c 1707:25:hp=1096.2: 3771:25:hp=1096.2: "
+		.. "4539:25:hp=1096.2: 4544:25:hp=1096.2: 4607:25:hp=1096.2: 8543:25:hp=1096.2: 13546:25:hp=1740: "
+		.. "16169:25:hp=1096.2: 17407:25:hp=1096.2: 18632:25:hp=1096.2: 19224:25:hp=1096.2: 260623:25:hp=1096.2: "
+		.. "278118:25:hp=1096.2: 278120:25:hp=1096.2: 3927:35:hp=1740: 4599:35:hp=1740: 4601:35:hp=1740: "
+		.. "4602:35:hp=1740: 4608:35:hp=1740: 8075:35:hp=1740:c 9681:35:hp=1740: 13755:35:hp=1096.2: "
+		.. "16168:35:hp=1740: 17408:35:hp=1740: 18635:35:hp=1740: 19306:35:hp=1740: 21030:35:hp=1740: "
+		.. "21552:35:hp=1740: 260624:35:hp=1740: 260625:35:hp=1740: 8076:45:hp=2688:c 8932:45:hp=2688: "
+		.. "8948:45:hp=2688: 8950:45:hp=2688: 8952:45:hp=2688: 8953:45:hp=2688: 11415:45:hp=2688: 11444:45:hp=2688: "
+		.. "12763:45:hp=2688: 13724:45:hp=2688,mana=4410:r529.4 13893:45:hp=1740: 16171:45:hp=2688: "
+		.. "18255:45:hp=1740: 19225:45:hp=2688: 21031:45:hp=2688: 21033:45:hp=2688: 22324:45:hp=2688: "
+		.. "23160:45:hp=2688: 249796:45:hp=1740: 260627:45:hp=2688: 260628:45:hp=2688: 278122:45:hp=2688: "
+		.. "19301:51:hp=5514,mana=4410: 20031:55:hp=3186,mana=4410: 22895:55:hp=3978:c 267341:55:hp=2688:m" },
+	{ "drink", "3448:0:hp=294,mana=294: 262433:0:hp=5514,mana=5514: 159:1:mana=190.8: 5350:1:mana=190.8:c "
+		.. "252031:1:mana=190.8: 287964:1:mana=2934: 1179:5:mana=546: 2288:5:mana=546:c 17404:5:mana=546: "
+		.. "252027:5:mana=546: 1205:15:mana=1046.4: 2136:15:mana=1046.4:c 9451:15:mana=1046.4: 19299:15:mana=1046.4: "
+		.. "1708:25:mana=1679.4: 3772:25:mana=1679.4:c 4791:25:mana=1679.4: 10841:25:mana=1679.4:m "
+		.. "1645:35:mana=2490: 8077:35:mana=2490:c 19300:35:mana=2490: 8078:45:mana=3666:c 8766:45:mana=3666: "
+		.. "13724:45:hp=2688,mana=4410:r529.4 23161:45:mana=3666: 19301:51:hp=5514,mana=4410: 8079:55:mana=5250:c "
+		.. "18300:55:mana=5250: 20031:55:hp=3186,mana=4410: 231778:55:mana=6378:c/z" },
+	{ "fed", "11584:0:hp=75.6,spi=2,sta=2: 787:1:ap=6,hp=306.6,rap=6:m 2680:1:agi=1,hp=75.6:m 2681:1:hp=75.6,str=1:m "
+		.. "2682:1:hp=75.6,int=1:m 2888:1:hp=75.6,str=1:m 3663:1:hp=306.6,sta=3:m 5472:1:hp=75.6,sta=1:m "
+		.. "5474:1:hp=75.6,sta=1:m 5477:1:hp=75.6,int=1:m 5525:1:hp=75.6,sta=1:m 6290:1:ap=2,hp=75.6,rap=2:m "
+		.. "6888:1:hp=75.6,sta=1:m 6890:1:hp=75.6,str=1:m 7806:1:hp=75.6,spi=2,sta=2: 7807:1:hp=75.6,spi=2,sta=2: "
+		.. "7808:1:hp=75.6,spi=2,sta=2: 12224:1:hp=75.6,int=1:m 17197:1:hp=75.6,spi=2,sta=2:m "
+		.. "17198:1:hp=75.6,spi=2,sta=2:m 206177:1:hp=75.6,spi=2,sta=2:z 249865:1:heal=2,mana=190.8:m "
+		.. "249871:1:mana=190.8,spi=1:m 250079:1:hp=75.6,int=1:m 287973:1:agi=15,hp=1740: 287974:1:crit=1,hp=2688: "
+		.. "724:5:hp=306.6,str=3:m 1082:5:hp=306.6,int=3:m 2683:5:hp=306.6,int=3:m 2684:5:agi=3,hp=306.6:m "
+		.. "2687:5:hp=306.6,str=3:m 3220:5:hp=306.6,str=3:m 3662:5:agi=3,hp=306.6:m 3726:5:hp=306.6,str=3:m "
+		.. "4592:5:ap=10,hp=691.2,rap=10:m 5095:5:hp=75.6,sp=1:m 5476:5:fish=5,hp=306.6:m 5479:5:hp=306.6,sta=3:m "
+		.. "5526:5:hp=306.6,sta=3:m 6316:5:fish=3,hp=75.6:m 12213:5:hp=306.6,sta=3:m 249866:5:heal=7,mana=546:m "
+		.. "249872:5:mana=546,spi=3:m 250077:5:hp=306.6,int=3:m 250080:5:hp=306.6,sta=3:m 263509:5:hp=75.6,sta=1:m "
+		.. "263512:5:hp=75.6,int=1:m 268912:5:hp=306.6,sta=3: 268913:5:hp=306.6,sta=3: 21072:10:hp=306.6,sp=4:m "
+		.. "1017:15:agi=5,hp=691.2:m 2685:15:hp=691.2,str=5:m 3664:15:agi=5,hp=691.2:m 3665:15:hp=691.2,sta=5:m "
+		.. "3666:15:hp=691.2,sta=5:m 3727:15:agi=5,hp=691.2:m 3729:15:hp=691.2,sta=5:m 4593:15:fish=8,hp=691.2:m "
+		.. "5480:15:hp=691.2,str=5:m 5527:15:hp=691.2,sta=5:m 12209:15:agi=5,hp=691.2:m 12210:15:hp=691.2,int=5:m "
+		.. "12214:15:hp=691.2,sta=5:m 249867:15:heal=11,mana=1046.4:m 249873:15:mana=1046.4,spi=5:m "
+		.. "3728:25:agi=10,hp=1096.2:m 4457:25:hp=1096.2,int=10:m 4594:25:fish=12,hp=1096.2:m "
+		.. "6038:25:hp=1096.2,sta=10:m 8364:25:ap=20,hp=1096.2,rap=20:m 12215:25:hp=1096.2,sta=10:m "
+		.. "12216:25:hp=1096.2,int=10:m 13851:25:agi=10,hp=1096.2:m 20074:25:agi=10,hp=1096.2:m "
+		.. "249868:25:heal=22,mana=1679.4:m 249874:25:mana=1679.4,spi=10:m 250073:25:hp=1096.2,int=10:m "
+		.. "250074:25:hp=1096.2,str=10:m 250078:25:hp=1096.2,sta=10:m 274971:25:hp=1096.2,sp=14:m "
+		.. "274976:25:hp=1096.2,str=10:m 21217:30:hp=691.2,sp=7:m 6887:35:hp=1740,sp=22:m 12212:35:agi=15,hp=1740:m "
+		.. "12218:35:hp=1740,sta=15:m 13927:35:ap=30,hp=1740,rap=30:m 13928:35:crit=1,hp=2688:m "
+		.. "13929:35:crit=1,hp=2688:m 13930:35:fish=18,hp=1740:m 13931:35:hp=1740,sp=22:m "
+		.. "13932:35:ap=40,hp=2688,rap=40:m 16766:35:hp=1740,sta=15:m 17222:35:hp=1740,sta=15:m "
+		.. "18045:35:agi=15,hp=1740:m 18254:35:hp=1740,int=15:m 232438:35:heal=22,hp=1392:m/z "
+		.. "249869:35:heal=33,mana=2490:m 249875:35:mana=2490,spi=15:m 250065:35:hp=1740,str=15:m "
+		.. "250076:35:hp=1740,int=15:m 286152:35:armor=150,hp=1740:m 16971:40:hp=1740,spi=12,sta=12: "
+		.. "8957:45:fish=18,hp=1740:m 11950:45:hp=2419.2,sta=10: 13810:45:hp=2419.2,str=10:r529.6 "
+		.. "13813:45:mana=4410,spi=10:r529.6 13933:45:hp=2688,sp=28:m 13934:45:ap=40,hp=2688,rap=40:m "
+		.. "13935:45:hp=2688,sp=28:m 20452:45:hp=2688,str=20:m 21023:45:hp=3186,sta=25:m 232436:45:hp=2148,sp=12:m/z "
+		.. "249870:45:heal=44,mana=3666:m 249876:45:mana=3666,spi=20:m 250066:45:hp=2688,int=20:m "
+		.. "250067:45:hp=2688,int=20:m 250068:45:hp=2688,sta=20:m 250069:45:agi=20,hp=2688:m "
+		.. "250070:45:hp=2688,str=20:m 250071:45:hp=2688,str=20:m 250072:45:agi=20,hp=2688:m "
+		.. "250075:45:hp=2688,int=20:m 250081:45:hp=2688,sta=20:m 19318:55:mana=4410,spi=10: "
+		.. "238637:55:hp=2550,sta=10,str=25:m/z 238638:55:agi=25,hp=2550,sta=10:m/z "
+		.. "238639:55:heal=55,hp=2550,sp=25,sta=10:m/z" },
+	{ "flask", "13510:50:maxhp=1200:m 13511:50:maxmana=2000:m 13512:50:sp=150:m 274273:55:sta=30:m 274274:55:sta=30:m "
+		.. "274275:55:sta=30:m 274276:55:sta=30:m" },
+	{ "elixir", "2454:1:str=4:m 3382:1:hp5=2:m 5997:1:armor=50:m 247754:1:sp=5:m 289082:1:int=2: 289087:1:crit=4: "
+		.. "2457:2:agi=4:m 2458:2:maxhp=27:m 250330:5:heal=10:m 250339:5:mp5=3:m 250344:5:spi=3:m 3383:10:int=3:m "
+		.. "3388:15:hp5=6:m 3389:16:armor=150:m 3390:18:agi=8:m 6373:18:fire=10:m 3391:20:str=8:m "
+		.. "3825:25:maxhp=120:m 250331:25:heal=20:m 250340:25:mp5=6:m 250342:25:sp=15:m 250345:25:spi=6:m "
+		.. "250353:25:int=6:m 3826:26:hp5=12:m 8949:27:agi=15:m 17708:28:frost=15:m 217398:28:sp=14:m/z "
+		.. "8951:29:armor=250:m 9155:37:sp=20:m 9179:37:int=25:m 9187:38:agi=25:m 13447:38:int=18,spi=18:m "
+		.. "9264:40:shadow=40:m 20007:40:mp5=12:m 21546:40:holy=40:m 13445:43:armor=450:m 12820:45:ap=35: "
+		.. "13453:45:sta=18,str=18:m 246948:45:ap=35:m 250332:45:heal=30:m 250334:45:maxhp=200:m 250346:45:spi=10:m "
+		.. "250349:45:str=10:m 250354:45:int=10:m 13452:46:agi=25,crit=2:m 13454:47:sp=35:m 9206:48:str=25:m "
+		.. "20004:53:hp5=20:m 250328:55:agi=25,int=25:m 250329:55:armor=500,maxhp=400:m 250333:55:heal=40:m "
+		.. "250335:55:maxhp=400:m 250336:55:hp5=9,mp5=10:m 250337:55:crit=2,int=25:m 250338:55:crit=2,spi=25:m "
+		.. "250341:55:mp5=20:m 250343:55:nature=40:m 250347:55:spi=18:m 250348:55:crit=2,spi=25:m "
+		.. "250350:55:agi=18,str=18:m 250351:55:crit=2,str=25:m" },
+	{ "scroll", "1181:1:spi=3: 3013:1:armor=60: 955:5:int=4: 1180:5:sta=4: 275069:5:int=2:k128 954:10:str=5: "
+		.. "3012:10:agi=5: 1478:15:armor=120: 1712:15:spi=7: 277483:16:int=6:k128 1711:20:sta=8: 2290:20:int=8: "
+		.. "1477:25:agi=9: 2289:25:str=9: 277493:25:int=12:k128 4421:30:armor=180: 4424:30:spi=11: 4419:35:int=12: "
+		.. "4422:35:sta=12: 4425:40:agi=13: 4426:40:str=13: 10305:45:armor=240: 10306:45:spi=15: 10307:50:sta=16: "
+		.. "10308:50:int=16: 10309:55:agi=17: 10310:55:str=17:" },
+	{ "boost", "1401:4:mp5=30: 6662:8:str=8:m 1450:15:str=14: 4623:33:armor=1000:m 13442:46:str=60:m/k1025 "
+		.. "13455:46:armor=2000:m" },
+	{ "buff", "1177:0:armor=50: 1262:0:sta=3: 4546:0:agi=12: 4952:0:int=-5,str=4: 4953:0:maxhp=30,spi=-4: "
+		.. "5342:0:int=4,sta=-5: 8410:0:str=25: 8411:0:sta=25: 8412:0:agi=25: 8423:0:int=25: 8424:0:spi=25: "
+		.. "11563:0:spi=30: 11564:0:armor=200: 12451:0:str=30: 12458:0:int=30: 12460:0:ap=40,rap=40: 17048:0:sta=10: "
+		.. "18269:0:sta=10: 18284:0:int=-5,spi=25: 20709:0:sta=5: 21114:0:sta=10: 21151:0:sta=15: 22238:0:sp=23: "
+		.. "22239:0:heal=44: 23164:0:sta=20: 227286:0:spi=10,sta=15:z 270298:0:ap=30,rap=30: 5265:1:spi=1,sta=-1: "
+		.. "23194:1:sta=1: 23195:1:sta=2: 23196:1:sta=3: 23211:1:heal=44: 23326:1:sp=23: 287972:1:sta=10: "
+		.. "210708:20:agi=1,int=1,spi=1,sta=1,str=1:m/z 211953:20:mp5=8:z/k128 211957:20:spellcrit=1:z/k128 "
+		.. "217308:40:ap=20,heal=20,rap=20,sp=20:m/z/s333.225 20079:55:spi=50,sta=50: 23795:55:spi=50,sta=50: "
+		.. "228978:60:ap=30,heal=30,rap=30,sp=30:m/z/s333.290" },
+	{ "weapon", "2862:1:hit=2:w33219/m 3239:1:hit=2:w9264/m 287978:1:hit=2:w33219 287980:1:crit=2:w42483 "
+		.. "2863:5:hit=3:w33219/m 3240:5:hit=3:w9264/m 20744:5:heal=8,sp=8:m 2871:15:hit=4:w33219/m "
+		.. "3241:15:hit=4:w9264/m 277485:16:frost=8:w1024/k128 20745:20:heal=10,mp5=5:m 7964:25:hit=6:w33219/m "
+		.. "7965:25:hit=6:w9264/m 277497:25:fire=12:w1024/k128 12404:35:hit=8:w33219/m 12643:35:hit=8:w9264/m "
+		.. "20750:40:heal=24,sp=24:m 228980:40:heal=24,sp=24:m/z 20748:45:heal=30,mp5=15:m "
+		.. "20749:45:heal=36,sp=36,spellcrit=1:m 232611:45:heal=36,sp=36,spellcrit=1:m/z "
+		.. "277500:46:fire=20:w1024/k128 277501:46:frost=20:w1024/k128 18262:50:crit=2:w42483/m" },
+	{ "poison", "3775:20:rank=20:pcripplingpoison/m/k8 6947:20:rank=20:pinstantpoison/m/k8 "
+		.. "5237:24:rank=24:pmindnumbingpoison/m/k8 6949:28:rank=28:pinstantpoison/m/k8 "
+		.. "2892:30:rank=30:pdeadlypoison/m/k8 10918:32:rank=32:pwoundpoison/m/k8 "
+		.. "6950:36:rank=36:pinstantpoison/m/k8 2893:38:rank=38:pdeadlypoison/m/k8 "
+		.. "6951:38:rank=38:pmindnumbingpoison/m/k8 10920:40:rank=40:pwoundpoison/m/k8 "
+		.. "8926:44:rank=44:pinstantpoison/m/k8 8984:46:rank=46:pdeadlypoison/m/k8 "
+		.. "10921:48:rank=48:pwoundpoison/m/k8 3776:50:rank=50:pcripplingpoison/m/k8 "
+		.. "8927:52:rank=52:pinstantpoison/m/k8 9186:52:rank=52:pmindnumbingpoison/m/k8 "
+		.. "8985:54:rank=54:pdeadlypoison/m/k8 226374:54:rank=54:poccultpoison/m/z/k8 "
+		.. "10922:56:rank=56:pwoundpoison/m/k8 8928:60:rank=60:pinstantpoison/m/k8 "
+		.. "20844:60:rank=60:pdeadlypoison/m/k8 217345:60:rank=60:psebaciouspoison/m/z/k8 "
+		.. "217346:60:rank=60:pnumbingpoison/m/z/k8 217347:60:rank=60:patrophicpoison/m/z/k8 "
+		.. "234444:60:rank=60:poccultpoison/m/z/k8" },
+	{ "protect", "6051:10:absholy=400:m 4376:15:absfire=500:m 6048:17:absshadow=900:m 4386:21:absfrost=600:m "
+		.. "6049:23:absfire=1300:m 6050:28:absfrost=1800:m 6052:28:absnature=1800:m 13456:48:absfrost=2600:m "
+		.. "13457:48:absfire=2600:m 13458:48:absnature=2600:m 13459:48:absshadow=2600:m 13460:48:absholy=2600:m "
+		.. "13461:48:absarcane=2600:m" },
+	{ "lure", "6529:0:fish=25: 6530:0:fish=50:s356.50 6532:0:fish=75:s356.100 6533:0:fish=100:m/s356.100 "
+		.. "6811:0:fish=50:s356.50 7307:0:fish=75:s356.100 268880:0:fish=25: 291005:0:fish=60:w1048576/s356.50" },
+}
+-- end of generated: consumables
+
+----------------------------------------------------------------------
+-- The data, read once
+----------------------------------------------------------------------
+
+local function SubClass(n, fallback) -- (the game's own word: Potion, Elixir, Flask...)
+	local get = (C_Item and C_Item.GetItemSubClassInfo) or _G.GetItemSubClassInfo
+	return Str(Safe(get, 0, n)) or fallback
+end
+-- what each is for, in the order a list says them
+CN.LABEL = {
+	heal = L["Healing potion"], mana = L["Mana potion"], stone = L["Healthstone"], gem = L["Mana gem"],
+	bandage = SubClass(7, "Bandage"), food = L["Food"], drink = L["Drink"], fed = L["Buff food"], flask = SubClass(3, "Flask"),
+	elixir = SubClass(2, "Elixir"), scroll = SubClass(4, "Scroll"), boost = L["Stat potion"], buff = L["Other buff"],
+	weapon = L["Weapon buff"], poison = L["Poison"], protect = L["Protection potion"], lure = L["Fishing lure"],
+}
+
+local items -- { { id, purpose, level, gives = { [stat] = amount }, conjured, crafted, season, class, skill, rank, faction, standing, wield, family } }
+function CN.Items()
+	if items then return items end
+	items = {}
+	for at, block in ipairs(CN.DATA) do
+		for id, level, gives, extra in block[2]:gmatch("(%d+):(%d+):([^: ]*):(%S*)") do
+			local it = { id = tonumber(id), purpose = block[1], at = at, level = tonumber(level), gives = {} }
+			for k, v in gives:gmatch("(%w+)=(-?[%d.]+)") do it.gives[k] = tonumber(v) end
+			for f in extra:gmatch("[^/]+") do
+				local c, rest = f:sub(1, 1), f:sub(2)
+				if c == "c" then it.conjured = true
+				elseif c == "m" then it.crafted = true
+				elseif c == "z" then it.season = true
+				elseif c == "p" then it.family = rest
+				elseif c == "k" then it.class = tonumber(rest)
+				elseif c == "w" then it.wield = tonumber(rest)
+				elseif c == "s" then it.skill, it.rank = tonumber(rest:match("^%d+")), tonumber(rest:match("%d+$"))
+				elseif c == "r" then it.faction, it.standing = tonumber(rest:match("^%d+")), tonumber(rest:match("%d+$")) end
+			end
+			items[#items + 1] = it
+		end
+	end
+	return items
+end
+
+----------------------------------------------------------------------
+-- Where it's from
+----------------------------------------------------------------------
+
+local from = {} -- item -> "vendor" | "crafted" | "quest" | "drops" | false (nobody can get it)
+local WATER = 159 -- (Refreshing Spring Water: every innkeeper's. No vendor for it, and Questie's items aren't in yet)
+local function Questie()
+	local I = ns.Integrations
+	return I and I.ItemField and type(I.ItemField(WATER, "vendors")) == "table" and I or nil
+end
+--- Where an item is from: "conjured", "vendor", "crafted", "quest", "drops"; nil when nothing says (no Questie); false
+--- when Questie is there and knows no way to get it.
+function CN.From(it)
+	if it.conjured and not it.season then return "conjured" end
+	local I = Questie()
+	if not I then return it.crafted and not it.season and "crafted" or nil end
+	local got = from[it.id]
+	if got == nil then
+		local function Any(field) local t = I.ItemField(it.id, field) return type(t) == "table" and next(t) ~= nil end
+		got = Any("vendors") and "vendor" or it.crafted and not it.season and "crafted" or Any("questRewards") and "quest"
+			or (Any("npcDrops") or Any("objectDrops") or Any("itemDrops")) and "drops" or false
+		from[it.id] = got
+	end
+	return got
+end
+CN.FROM = { vendor = L["vendor"], crafted = L["crafted"], quest = L["quest"], drops = L["drops"], conjured = L["conjured"] }
+
+--- Does Questie say where each is from now?
+function CN.Sure() return Questie() ~= nil end
+
+--- The read-ahead: where each is from, a few a frame, once Questie's items are in.
+function CN.Warm()
+	local I = Questie()
+	if not (I and I.RunSliced) then return end
+	local list = CN.Items()
+	I.RunSliced("supply: where consumables are from", #list, function(i) CN.From(list[i]) end, function() ns:Changed("supply") end)
+end
+ns:AfterWarm("questie", CN.Warm)
+function CN.Forget() items, from = nil, {} end -- (tests)
+
+----------------------------------------------------------------------
+-- What you can use now, and what it's worth to you
+----------------------------------------------------------------------
+
+local function Bit(mask, n) return math.floor(mask / 2 ^ n) % 2 == 1 end
+
+--- You, as a consumable asks about you: { level, class, classID, mana, skills = { [line] = rank }, weapons = { subclass } }.
+function CN.Me()
+	local me = { skills = {}, weapons = {} }
+	me.level = Num(Safe(_G.UnitLevel, "player")) or 0
+	me.class = ns.ClassToken()
+	me.classID = Num((select(3, Safe(_G.UnitClass, "player"))))
+	me.mana = me.class ~= "WARRIOR" and me.class ~= "ROGUE"
+	local P = ns.Professions
+	for _, p in ipairs(P and P.PlayerProfessions and P.PlayerProfessions() or {}) do
+		if p.skillLine then me.skills[p.skillLine] = p.rank end
+	end
+	local instant = C_Item and C_Item.GetItemInfoInstant
+	for _, slot in ipairs({ 16, 17 }) do
+		local id = Num(Safe(_G.GetInventoryItemID, "player", slot))
+		if id and instant then
+			local _, _, _, _, _, class, sub = Safe(instant, id)
+			if Num(class) == 2 and Num(sub) then me.weapons[#me.weapons + 1] = sub end
+		end
+	end
+	return me
+end
+
+local function Standing(faction)
+	local C = _G.C_Reputation
+	local d = C and C.GetFactionDataByID and Safe(C.GetFactionDataByID, faction)
+	return type(d) == "table" and Num(d.reaction) or nil, type(d) == "table" and Str(d.name) or nil
+end
+
+--- Can you use it now? And, when you can't, what it needs, as a row says it ("needs First Aid 225"; a level is on the row).
+function CN.Usable(it, me)
+	if it.class and not (me.classID and Bit(it.class, me.classID - 1)) then return false end
+	if it.level > me.level then return false end
+	if it.skill and (me.skills[it.skill] or 0) < it.rank then
+		local T = _G.C_TradeSkillUI
+		local name = Str(Safe(T and T.GetTradeSkillDisplayName, it.skill))
+		return false, name and L["needs %s"]:format(name .. " " .. it.rank) or nil
+	end
+	if it.faction then
+		-- (the client counts Hated as 0, the game's answer as 1)
+		local now, name = Standing(it.faction)
+		if (now or 0) < it.standing + 1 then return false, name and L["needs %s"]:format(name) or nil end
+	end
+	if it.wield then
+		for _, sub in ipairs(me.weapons) do if Bit(it.wield, sub) then return true end end
+		return false
+	end
+	return true
+end
+
+-- the client's amounts Terminal's weights (Upgrades.lua) have no word for, as ones they have: 10 health a Stamina, 15
+-- mana an Intellect; a hit's damage as damage a second, at a weapon's middling 2.6 seconds
+local AS = { maxhp = { "sta", 1 / 10 }, maxmana = { "int", 1 / 15 }, hit = { "dps", 1 / 2.6 } }
+local SUM = { heal = "hp", stone = "hp", bandage = "hp", food = "hp", mana = "mana", gem = "mana", drink = "mana", poison = "rank", lure = "fish" }
+
+--- What it's worth to you, and the stat most of that is; `w`: your weights.
+function CN.Score(it, w)
+	local key = SUM[it.purpose]
+	-- (a discolored potion's healing, less what it takes back)
+	if key then return (it.gives[key] or 0) - (key == "hp" and it.gives.back or 0), key end
+	if it.purpose == "protect" then
+		local n, of = 0, nil
+		for k, v in pairs(it.gives) do if v > n then n, of = v, k end end
+		return n, of
+	end
+	local sum, most, of = 0, 0, nil
+	for k, v in pairs(it.gives) do
+		local as = AS[k]
+		local worth = as and (w[as[1]] or 0) * as[2] * v or (w[k] or 0) * v
+		sum = sum + worth
+		if worth > most then most, of = worth, k end
+	end
+	return sum, of
+end
+
+----------------------------------------------------------------------
+-- What it does, in words
+----------------------------------------------------------------------
+
+local G = ns.GameText
+local function Stat(global, fallback) return G(global, fallback) end
+local SCHOOL = { fire = Stat("STRING_SCHOOL_FIRE", "Fire"), frost = Stat("STRING_SCHOOL_FROST", "Frost"), nature = Stat("STRING_SCHOOL_NATURE", "Nature"),
+	shadow = Stat("STRING_SCHOOL_SHADOW", "Shadow"), holy = Stat("STRING_SCHOOL_HOLY", "Holy"), arcane = Stat("STRING_SCHOOL_ARCANE", "Arcane") }
+-- { stat, its name, "%" }, in the order said
+local SAY = {
+	{ "str", Stat("ITEM_MOD_STRENGTH_SHORT", "Strength") }, { "agi", Stat("ITEM_MOD_AGILITY_SHORT", "Agility") },
+	{ "sta", Stat("ITEM_MOD_STAMINA_SHORT", "Stamina") }, { "int", Stat("ITEM_MOD_INTELLECT_SHORT", "Intellect") },
+	{ "spi", Stat("ITEM_MOD_SPIRIT_SHORT", "Spirit") }, { "ap", Stat("ITEM_MOD_ATTACK_POWER_SHORT", "Attack Power") },
+	{ "sp", Stat("ITEM_MOD_SPELL_POWER_SHORT", "Spell Power") }, { "heal", Stat("ITEM_MOD_SPELL_HEALING_DONE_SHORT", "Bonus Healing") },
+	{ "crit", Stat("STAT_CRITICAL_STRIKE", "Critical Strike"), "%" }, { "spellcrit", L["Spell crit"], "%" },
+	{ "hit", Stat("DAMAGE", "Damage") }, { "armor", Stat("ARMOR", "Armor") }, { "maxhp", Stat("HEALTH", "Health") }, { "maxmana", Stat("MANA", "Mana") },
+	{ "mp5", Stat("ITEM_MOD_MANA_REGENERATION_SHORT", "Mana Regeneration") }, { "hp5", Stat("ITEM_MOD_HEALTH_REGENERATION_SHORT", "Health Regeneration") },
+	{ "fish", Stat("PROFESSIONS_FISHING", "Fishing") },
+}
+for _, s in ipairs({ "fire", "frost", "nature", "shadow", "holy", "arcane" }) do SAY[#SAY + 1] = { s, L["%s damage"]:format(SCHOOL[s]) } end
+--- "1,750 Health", "+25 Agility, +2% Critical Strike", "absorbs 2,600 Fire".
+function CN.Says(it)
+	local g, out = it.gives, {}
+	if g.hp then out[1] = ns.Thousands(g.hp + 0.5) .. " " .. Stat("HEALTH", "Health") end
+	if g.mana then out[#out + 1] = ns.Thousands(g.mana + 0.5) .. " " .. Stat("MANA", "Mana") end
+	if g.back then out[#out + 1] = L["then takes back %s"]:format(ns.Thousands(g.back + 0.5)) end
+	for _, s in ipairs(SAY) do
+		local n = g[s[1]]
+		if n then out[#out + 1] = (n < 0 and "-" or "+") .. ns.Thousands(math.abs(n)) .. (s[3] or "") .. " " .. s[2] end
+	end
+	if g.rap and not g.ap then out[#out + 1] = "+" .. g.rap .. " " .. Stat("ITEM_MOD_RANGED_ATTACK_POWER_SHORT", "Ranged Attack Power") end
+	for s, name in pairs(SCHOOL) do if g["abs" .. s] then out[#out + 1] = L["absorbs %s"]:format(ns.Thousands(g["abs" .. s]) .. " " .. name) end end
+	return table.concat(out, ", ")
+end
+
+----------------------------------------------------------------------
+-- The rows
+----------------------------------------------------------------------
+
+local nameWait = ns.NameWait("supply")
+CN.MANY = 3 -- (the elixirs and the scrolls is:best names)
+CN.WORTH = 0.25 -- (a second elixir is worth a quarter of the first at least: no armor for a mage)
+local SEVERAL = { elixir = true, scroll = true }
+local ONLY_HAD = { stone = true, gem = true } -- (named in is:best only while you have one)
+local NOT_NAMED = { boost = true, protect = true, lure = true } -- (for a fight or a trip: asked for by name)
+
+local function Link(e) return ns.ItemLink and ns.ItemLink(e.itemID) or e.link end
+local function LinkInChat(e) ns.LinkInChat(Link(e)) end
+local CHATBOX
+local function Tooltip(e, t)
+	local have = ns.Lockboxes.HaveLine(e.itemID)
+	if have then t:AddLine(have, 0.8, 0.8, 0.8) end
+	if e.needs then t:AddLine(e.needs, 1, 0.3, 0.3) end
+end
+
+--- Marks is:best among one purpose's rows (sorted, the strongest first).
+local function MarkBest(list, me)
+	local purpose = list[1].purpose
+	if NOT_NAMED[purpose] or ((purpose == "mana" or purpose == "drink") and not me.mana) then return end
+	local seen, n, top = {}, 0, nil
+	for _, e in ipairs(list) do
+		if e.usableNow and e.score > 0 and (not ONLY_HAD[purpose] or e.carried) then
+			top = top or e.score
+			local of = purpose == "poison" and e.family or SEVERAL[purpose] and e.mainStat or "one"
+			if not seen[of] and (purpose == "poison" or (n < (SEVERAL[purpose] and CN.MANY or 1) and e.score >= top * CN.WORTH)) then
+				seen[of], n = true, n + 1
+				e.best = true
+			end
+		end
+	end
+end
+
+local function Stronger(a, b)
+	if a.usableNow ~= b.usableNow then return a.usableNow end
+	if a.score ~= b.score then return a.score > b.score end
+	if a.conjured ~= b.conjured then return a.conjured end
+	if a.carried ~= b.carried then return a.carried end
+	if a.have ~= b.have then return a.have < b.have end
+	if a.level ~= b.level then return a.level > b.level end
+	return a.itemID < b.itemID
+end
+
+--- @supply's rows: one an item and purpose, by purpose, the strongest you can use first.
+function CN.Rows()
+	CHATBOX = CHATBOX or ns.ChatBoxSpec(Link)
+	local me, F, LB = CN.Me(), ns.Filters, ns.Lockboxes
+	local w = F.MyWeights() or {}
+	local getIcon = C_Item and C_Item.GetItemIconByID
+	local out, list = {}, {}
+	local function Close()
+		if #list == 0 then return end
+		table.sort(list, Stronger)
+		MarkBest(list, me)
+		for _, e in ipairs(list) do e.strongest = #out + 1; out[#out + 1] = e end
+		list = {}
+	end
+	local last
+	for _, it in ipairs(CN.Items()) do
+		if it.purpose ~= last then Close(); last = it.purpose end
+		local bags, bank = LB.Counts(it.id)
+		local source = CN.From(it)
+		-- (what a mage makes is a mage's to have, a rogue's poisons a rogue's; the rest anyone's)
+		local got = source or (source == nil and not it.season)
+		if source == "conjured" then got = me.class == "MAGE" end
+		local name = (got or bags + bank > 0) and nameWait.Name(it.id)
+		if name then
+			local now, needs = CN.Usable(it, me)
+			local score, main = CN.Score(it, w)
+			local label = CN.LABEL[it.purpose]
+			local row = {
+				key = it.id .. ":" .. it.purpose, kind = "supply", name = name, _lname = Lower(name), itemID = it.id, link = "item:" .. it.id,
+				icon = getIcon and Safe(getIcon, it.id) or nil, level = it.level,
+				purpose = it.purpose, onWeapon = it.purpose == "weapon" and ((it.gives.hit or it.wield and it.gives.crit) and "sharpen" or "oil") or false, gives = it.gives, family = it.family, mainStat = main, score = score,
+				usableNow = now, needs = needs, conjured = it.conjured == true, carried = bags > 0, have = bags + bank, best = false,
+				detail = ns.Join(SEP, label, CN.Says(it), needs, it.level > 1 and L["Lv %d"]:format(it.level) or nil,
+					bags > 0 and "x" .. bags or bank > 0 and "x" .. bank .. SEP .. L["bank"] or nil, source and CN.FROM[source] or nil),
+				text = Lower(label), tipMore = Tooltip,
+				secondary = LinkInChat, secondarySecure = CHATBOX, secondaryIsOpen = ns.ChatBoxNeverOpen,
+			}
+			if bags > 0 then row = ns.Bags.Pressed(row, LB.Show) else row.activate, row.staysOpen = LB.Show, true end
+			list[#list + 1] = row
+		end
+	end
+	Close()
+	return out
+end
+
+ns:RegisterProvider("supply", {
+	label = L["Supply"], color = "ffd8c45a",
+	aliases = { "supply", "supplies" },
+	explicit = true, lazy = true, idleDrop = 600,
+	events = { "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
+		"PLAYER_TALENT_UPDATE", "UPDATE_FACTION" }, guard = 1,
+	collect = CN.Rows,
+})

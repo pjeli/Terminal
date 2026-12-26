@@ -594,6 +594,9 @@ local SLOTS = {
 F.SLOTS = SLOTS -- (@gear: what counts as equipment)
 
 local function Usable(e)
+	-- (a consumable's row knows its class, skill, standing and weapon too: Providers/Consumables.lua)
+	local now = rawget(e, "usableNow")
+	if now ~= nil then return now end
 	local id = e.itemID
 	if not id then return false end
 	local info = ItemInfo(id)

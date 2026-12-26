@@ -196,6 +196,26 @@ same zones: its counts of named and unnamed areas per type were compared and agr
 | Your Lockpicking | the game, live: `C_SkillInfo.GetSkillLineInfoByID(633)` (its rank, and with gear's bonus) |
 | The colour of a lock at your skill | CMaNGOS (mangos-classic) `Player::UpdateGatherSkill`: Lockpicking is a gathering skill, its chance of a point `SkillGainChance(skill, lock + 100, lock + 50, lock + 25)`: orange below the lock's skill +25 (every time), yellow to +50 (often), green to +100 (seldom), grey after; a lock needing 1 counts as 5. The chances themselves are the server's settings: Terminal says only the colours. |
 
+## Consumables
+
+`CN.DATA` in `Providers/Consumables.lua`, from `gen_data.py consumables` (1.15.13), for `@supply` and "best consumables".
+Only ids and numbers are carried: the items' names are the game's. No ranking is stored: which is best is worked out in
+the game, for your level, class, professions, weapon and stat weights.
+
+| What | Source |
+|---|---|
+| Which items | DB2 `Item` (1.60.1.71619): class 0 (consumables) and 12 (Juju and the like, quest items that give a stat); the use spell through `ItemXItemEffect`, `ItemEffect` (`TriggerType` 0) |
+| What each does | DB2 `SpellEffect` of that spell and of those it triggers: healing (effect 10), mana (30), regeneration while seated (auras 84 and 85, per 5 seconds, times `SpellDuration`), a bandage's ticks (aura 8), stats (auras 29, 13, 34, 57, 69, 85, 99, 124, 135, 161, 290, 418, 674). Aura 227 of the "Well Fed" food hands its own amount to the buff it triggers |
+| Oils, stones, poisons, lures | the enchant the spell puts on (effects 54, 360): DB2 `SpellItemEnchantment`; the weapons a stone fits: DB2 `SpellEquippedItems` |
+| What each needs | DB2 `ItemSparse`: `RequiredLevel`, `AllowableClass`, `RequiredSkill` and its rank, `MinFactionID` and its standing |
+| Made by whom | DB2 `SkillLineAbility`, `SkillLine`: a class's skill line (conjured) or a profession's |
+| Left out | what works only in some areas (`SpellCastingRequirements`) or only in battlegrounds (`SpellMisc` `Attributes_3` 0x800), items named as tests, resistances |
+| Another season's | items past 100000 that WoW Classic Era's `ItemSparse` (1.15.8.66129) has too: Season of Discovery's. Listed only when Questie knows where one is from, or you have it |
+| Where each is from | live: Questie's item data while it's installed |
+
+The amounts are the averages the client states. The durations of the stat elixirs are the server's to change (a hotfix
+of December 11, 2026 made them an hour): Terminal doesn't say them.
+
 ## Not used
 
 - Wowhead: its robots.txt doesn't allow automated reading, and it has no public interface.

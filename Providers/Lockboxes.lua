@@ -113,6 +113,16 @@ function LB.Counts(id, alts)
 	return bags, bank, all - bags - bank
 end
 
+--- "3 in your bags, 2 with your alts", or nil: a tooltip's line (@supply's too, Consumables.lua).
+function LB.HaveLine(id)
+	local bags, bank, alts = LB.Counts(id, true)
+	local have = {}
+	if bags > 0 then have[#have + 1] = L["%d in your bags"]:format(bags) end
+	if bank > 0 then have[#have + 1] = L["%d in your bank"]:format(bank) end
+	if alts > 0 then have[#have + 1] = L["%d with your alts"]:format(alts) end
+	return #have > 0 and table.concat(have, ", ") or nil
+end
+
 --- Where the first one you carry is: bag, slot; nil when you carry none.
 function LB.Where(id)
 	local B = ns.Bags
@@ -177,6 +187,8 @@ local function Show(e)
 	if UI and UI.WalkTo then UI:WalkTo(line, e) elseif UI and UI.SetQuery then UI:SetQuery(line, #line) end
 end
 
+LB.Show = Show -- (@supply's rows do the same: Consumables.lua)
+
 local function Tooltip(e, t)
 	t:AddLine(" ")
 	t:AddLine(L["Lockpicking %d to open"]:format(e.need), 1, 0.82, 0)
@@ -189,12 +201,8 @@ local function Tooltip(e, t)
 	else
 		t:AddLine(L["You have no Lockpicking (rogues pick locks)"], 0.62, 0.62, 0.62)
 	end
-	local bags, bank, alts = LB.Counts(e.itemID, true)
-	local have = {}
-	if bags > 0 then have[#have + 1] = L["%d in your bags"]:format(bags) end
-	if bank > 0 then have[#have + 1] = L["%d in your bank"]:format(bank) end
-	if alts > 0 then have[#have + 1] = L["%d with your alts"]:format(alts) end
-	if #have > 0 then t:AddLine(table.concat(have, ", "), 0.8, 0.8, 0.8) end
+	local have = LB.HaveLine(e.itemID)
+	if have then t:AddLine(have, 0.8, 0.8, 0.8) end
 	t:AddLine(L["Locks from the game's own tables"], 0.5, 0.5, 0.5)
 end
 

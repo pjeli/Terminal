@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.13 (in testing)
+
+- **Best consumables:** "best consumables" lists the strongest you can use now, one of each: healing and mana potion,
+  food, buff food, bandage, flask, elixirs, scrolls, weapon stone or oil, poisons. "Best healing potion", "best agility
+  food", "best sharpening stone", "best bandage" and the like list one kind, the strongest first (`@supply`, `is:best`,
+  `purpose:elixir`, `purpose:agility`, `sort:strongest`).
+- What each does comes from the game's own tables. Stats are judged by your `.weights`, talents or Pawn scale; your level,
+  class, professions, standing and weapon decide what you can use. With Questie, only what can be had is listed. Between
+  equals, a mage's conjured food comes first, then what you carry. A "discolored" potion counts for the healing it leaves.
+
 ## 1.15.12 (in testing)
 
 - **Craft for profit:** "what can i craft for profit", "most profitable tailoring recipes" (`@recipe sort:profit`,

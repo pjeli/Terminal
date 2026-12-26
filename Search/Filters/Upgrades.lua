@@ -487,6 +487,7 @@ function F.SetRoles(ids)
 	if not (db and key) then return end
 	db.upgradeRoles = type(db.upgradeRoles) == "table" and db.upgradeRoles or {}
 	db.upgradeRoles[key] = (ids and ids[1]) and { ids[1] } or nil
+	ns:Changed("supply") -- (the best consumables are judged by them)
 end
 
 -- Your talents pick the tree when you haven't: the one holding most of your points, by the talent window's tab name

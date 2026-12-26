@@ -316,6 +316,8 @@ E.VERBS = {
 	crate = { L["what fills it"], L["link in chat"] }, -- (OneForAll's Waylaid Crates: Crates.lua)
 	bis = { L["link in chat"] }, -- (OneForAll's BiS lists: Bis.lua)
 	minimap = function(e) return rawget(e, "shown") and L["hide"] or L["show"] end, -- (an addon's minimap button: MinimapButtons.lua) -- (OneForAll's Waylaid Crates: Crates.lua)
+	-- (the best consumables: Consumables.lua)
+	supply = function(e) return rawget(e, "carried") and L["show in bags"] or L["where to get it"], L["link in chat"] end,
 	-- (Lockboxes.lua: one you carry shown in your bags, else where to get it; Shift+Enter picks its lock, or opens it)
 	lockbox = function(e)
 		local enter = rawget(e, "carried") and L["show in bags"] or L["where to get it"]
