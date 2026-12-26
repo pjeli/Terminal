@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.10", when = "in testing",
+		v = "1.15.11", when = "in testing",
 		items = {
+			"\"Mats for 5 thorium belts\" counts them together, and \"raw mats for arcanite reaper\" goes down to the ore and herbs.",
 			"\"Which alt can make thorium belt\" and \"what can my alts craft\" list your other characters' recipes.",
 			"\"What is in big-mouth clam\" lists what a clam, a lockbox or a chest can hold.",
 			"\"What quests does marshal dughan give\" lists an NPC's quests, \"what quest does an unsent letter start\" the one an item starts.",

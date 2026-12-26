@@ -420,13 +420,13 @@ end
 --- as the chain sees it: a reagent's count ("8x [Thorium Bar]"), a source's way ("sold by Name [pin]"). nil, text
 --- for rows not from a chain.
 SH.CHAIN = {
-	mats = L["Mats for %s"], uses = L["%s is used in"], sources = L["Where to get %s"], -- (alts: the holders say it)
+	mats = L["Mats for %s"], rawmats = L["Raw mats for %s"], uses = L["%s is used in"], sources = L["Where to get %s"], -- (alts: the holders say it)
 	learn = L["Where to learn %s"],
 }
 function SH.ChainText(e, text)
 	local rel = e.pipeRel
 	if not rel or type(text) ~= "string" or text == "" then return nil, text end
-	if rel == "mats" and tonumber(e.need) then
+	if (rel == "mats" or rel == "rawmats") and tonumber(e.need) then
 		text = ("%dx %s"):format(e.need, text)
 	elseif (rel == "sources" or rel == "learn") and type(e.pipeHow) == "string" then
 		text = e.pipeHow .. " " .. text

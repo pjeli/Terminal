@@ -42,7 +42,7 @@ function ns:RegisterRelation(name, def)
 end
 
 -- how the footer says each one
-P.LABELS = { mats = "mats", uses = "used in", sources = "sources", alts = "alts", learn = "learn", chain = "chain", leadup = "leadup", quests = "quests",
+P.LABELS = { mats = "mats", rawmats = "raw mats", uses = "used in", sources = "sources", alts = "alts", learn = "learn", chain = "chain", leadup = "leadup", quests = "quests",
 	contents = "contents" }
 
 --- Whether a relation can be used now: one of its definitions is (Attune's need Attune: `available`).
@@ -112,6 +112,10 @@ P.PHRASES = {
 	{ "^quests? given by (.+)$", "quests", "questany" }, { "^quests? started by (.+)$", "quests", "questany" },
 	{ "^quests? (.+) gives$", "quests", "questany" }, { "^quests? (.+) starts$", "quests", "questany" },
 	{ "^(.+)'s quests$", "quests", "questgiver" }, { "^(.+) quests$", "quests", "questgiver" },
+	-- down to what's gathered: bars into ore, bolts into cloth (1.15.11; before "x mats")
+	{ "^raw mats? for (.+)$", "rawmats" }, { "^raw materials? for (.+)$", "rawmats" }, { "^base mats? for (.+)$", "rawmats" },
+	{ "^base materials? for (.+)$", "rawmats" }, { "^raw mats (.+)$", "rawmats" }, { "^(.+) raw mats$", "rawmats" },
+	{ "^(.+) raw materials$", "rawmats" }, { "^(.+) base mats$", "rawmats" },
 	{ "^mats? for (.+)$", "mats" }, { "^materials? for (.+)$", "mats" }, { "^reagents? for (.+)$", "mats" },
 	{ "^mats (.+)$", "mats" }, { "^(.+) mats$", "mats" }, { "^(.+) reagents$", "mats" }, { "^(.+) materials$", "mats" },
 	{ "^what do i need for (.+)$", "mats" }, { "^what does (.+) need$", "mats" }, { "^how do i make (.+)$", "mats" },
@@ -187,11 +191,11 @@ P.PHRASE_NPC = { drops = true, sells = true }
 P.SIMPLE = { mats = "mats for %s", uses = "what uses %s", sources = "where to get %s", learn = "where to learn %s",
 	chain = "quest chain for %s", drops = "what does %s drop", sells = "what does %s sell", rewards = "rewards for %s",
 	unlocks = "what comes after %s", leadup = "quests before %s", quests = "what quests need %s",
-	contents = "what is in %s" }
+	contents = "what is in %s", rawmats = "raw mats for %s" }
 P.SIMPLE_LABEL = { mats = L["Mats for %s"], uses = L["What uses %s"], sources = L["Where to get %s"], alts = L["%s on your alts"],
 	learn = L["Where to learn %s"], chain = L["Quest chain for %s"], ["?"] = L["Which %s?"], drops = L["Drops from %s"],
 	sells = L["Sold by %s"], rewards = L["%s rewards"], unlocks = L["What comes after %s"], leadup = L["Quests before %s"],
-	quests = L["Quests with %s"], contents = L["What's in %s"] }
+	quests = L["Quests with %s"], contents = L["What's in %s"], rawmats = L["Raw mats for %s"] }
 
 local function SimpleOn() return ns.Easy and ns.Easy.On and ns.Easy.On() end
 
@@ -464,54 +468,149 @@ local Pressed = ns.Bags.Pressed
 -- Relations
 ----------------------------------------------------------------------
 
+--- How many items one cast of a craft makes: the game's word, else AtlasLoot's; 1 when neither says (an enchant).
+function P.MadeCount(spell)
+	if type(spell) ~= "number" then return 1 end
+	local TS = C_TradeSkillUI
+	local s = TS and TS.GetRecipeSchematic and Safe(TS.GetRecipeSchematic, spell, false)
+	local n = type(s) == "table" and ns.Num(s.quantityMin)
+	if not n then
+		local Pr = _G.AtlasLoot and _G.AtlasLoot.Data and _G.AtlasLoot.Data.Profession
+		local data = Pr and Pr.GetProfessionData and Safe(Pr.GetProfessionData, spell)
+		n = type(data) == "table" and tonumber(data[8])
+	end
+	return n and n > 1 and n or 1
+end
+--- An item's craft: its reagents, the spell, and your recipe for it if you have one; nil when it isn't crafted.
+local function CraftOf(id)
+	local own = OwnRecipes()[id]
+	if own then return own.reagents, own.recipeID, own end
+	local rg, made = AtlasCraft(id)
+	return made and P.SpellReagents(made) or rg, made
+end
+
+-- Raw mats: which mats are taken apart further. A craft of one thing that only turns it into another is no way down:
+-- leather is skinned (six Light Leather a Medium one), an element drops (a Living Essence, transmuted from another).
+-- (Their item class can't tell: on this client bars, cloth and leather are all plain Trade Goods.) Nor is a craft made
+-- of what it makes itself.
+local LEATHERWORKING, ALCHEMY = 3, 4 -- (AtlasLoot's numbers; the game's skill lines below)
+local LINES = { [165] = LEATHERWORKING, [171] = ALCHEMY }
+local function CraftProf(spell, own)
+	local Pr = _G.AtlasLoot and _G.AtlasLoot.Data and _G.AtlasLoot.Data.Profession
+	local data = Pr and Pr.GetProfessionData and type(spell) == "number" and Safe(Pr.GetProfessionData, spell)
+	return type(data) == "table" and data[2] or own and LINES[own.profID or 0] or nil
+end
+local function Drops(id)
+	local I = ns.Integrations
+	local d = I and I.ItemField and I.ItemField(id, "npcDrops")
+	return type(d) == "table" and next(d) ~= nil
+end
+local function Apart(id)
+	local rg, spell, own = CraftOf(id)
+	if type(rg) ~= "table" or #rg == 0 then return nil end
+	if #rg == 1 then
+		local prof = CraftProf(spell, own)
+		if prof == LEATHERWORKING or (prof == ALCHEMY and Drops(id)) then return nil end
+	end
+	for _, r in ipairs(rg) do
+		if r[1] == id then return nil end
+		for _, b in ipairs((CraftOf(r[1])) or {}) do if b[1] == id then return nil end end
+	end
+	return rg, P.MadeCount(spell)
+end
+P.RAW_STEPS = 200 -- (crafts taken apart for one answer: a bound, never reached by a real one)
+
+--- What some rows' crafts need together: { [item] = count }, the items in order. `count`: that many of each made
+--- ("mats for 5 thorium belt"); `raw`: down to what's gathered.
+local function Needs(rows, count, raw)
+	local need, order, counted = {}, {}, {}
+	local function Add(id, n)
+		if not need[id] then order[#order + 1] = id end
+		need[id] = (need[id] or 0) + n
+	end
+	for _, e in ipairs(rows) do
+		-- (an enchant you know is a recipe's row and @enchant's: one craft, its mats once)
+		local spell = CraftSpell(e)
+		local again = spell and counted[spell]
+		if spell then counted[spell] = true end
+		local rgs = not again and P.Reagents(e)
+		local casts = 1
+		if rgs and count then
+			-- (a craft that makes several at once, 200 shells: as many casts as it takes)
+			if not spell then local id = ItemOf(e) if id then spell = select(2, CraftOf(id)) end end
+			casts = math.ceil(count / P.MadeCount(spell))
+		end
+		for _, rg in ipairs(rgs or {}) do
+			if type(rg[1]) == "number" then Add(rg[1], (tonumber(rg[2]) or 1) * casts) end
+		end
+	end
+	local i, steps = 1, 0
+	while raw and i <= #order and steps < P.RAW_STEPS do
+		local id = order[i]
+		local rg, makes = Apart(id)
+		if rg and need[id] > 0 then
+			local casts = math.ceil(need[id] / makes)
+			need[id] = 0
+			for _, r in ipairs(rg) do
+				if type(r[1]) == "number" then
+					-- (met again after it was taken apart: at the end, taken apart anew)
+					if need[r[1]] == 0 then need[r[1]] = nil end
+					Add(r[1], (tonumber(r[2]) or 1) * casts)
+				end
+			end
+			steps = steps + 1
+		end
+		i = i + 1
+	end
+	local out, seen = {}, {}
+	for _, id in ipairs(order) do if need[id] > 0 and not seen[id] then seen[id] = true; out[#out + 1] = id end end
+	return need, out
+end
+
 -- mats: the reagents (several rows: what they need together)
+local MatRows
 ns:RegisterRelation("mats", {
 	aliases = { "reagents", "reagent", "materials", "mat" },
 	desc = L["its reagents, with how many you have"],
 	seedAlso = { "enchant" },
+	counts = true, -- ("5 thorium belt > mats": P.Search takes the number off the name)
 	applies = function(e) return P.Reagents(e) ~= nil end,
-	run = function(rows)
-		local need, order, counted = {}, {}, {}
-		for _, e in ipairs(rows) do
-			-- (an enchant you know is a recipe's row and @enchant's: one craft, its mats once)
-			local spell = CraftSpell(e)
-			local again = spell and counted[spell]
-			if spell then counted[spell] = true end
-			for _, rg in ipairs(not again and P.Reagents(e) or {}) do
-				local id = rg[1]
-				if type(id) == "number" then
-					if not need[id] then order[#order + 1] = id end
-					need[id] = (need[id] or 0) + (tonumber(rg[2]) or 1)
-				end
-			end
-		end
-		local stored = #order > 0 and StoredByID() or {}
-		local out = {}
-		for i, id in ipairs(order) do
-			local name = ItemName(id)
-			if name then
-				local bags, all = ItemCount(id), ItemCount(id, true)
-				local st = stored[id]
-				local elsewhere = st and math.max(0, (st.total or 0) - all) or 0
-				local n = need[id]
-				local parts = { L["need %d"]:format(n), L["have %d"]:format(bags) }
-				if all > bags then parts[#parts] = parts[#parts] .. " " .. L["(+%d bank)"]:format(all - bags) end
-				if elsewhere > 0 then parts[#parts + 1] = L["%d on alts"]:format(elsewhere) end
-				local q = C_Item and C_Item.GetItemQualityByID and Safe(C_Item.GetItemQualityByID, id)
-				out[#out + 1] = Pressed({
-					key = id, kind = "reagent", kindLabel = REAGENT_LABEL, freqKey = "reagent:" .. id,
-					name = name, itemID = id, link = "item:" .. id, icon = Icon(id),
-					color = ns.QualityHex and ns.QualityHex(q) or nil,
-					detail = table.concat(parts, ns.DETAIL_SEP), need = n, count = bags, held = all, total = all + elsewhere,
-					-- short on this character first (what to go and get), then in the recipe's order
-					_order = ((all >= n) and 1000 or 0) + i,
-				}, ShowItem)
-			end
-		end
-		table.sort(out, function(a, b) return a._order < b._order end)
-		return out
-	end,
+	run = function(rows, count) return MatRows(Needs(rows, count)) end,
 })
+ns:RegisterRelation("rawmats", {
+	aliases = { "raw", "basemats", "rawmaterials" },
+	desc = L["what's gathered for it: its mats' own mats, bars as ore, bolts as cloth"],
+	seedAlso = { "enchant" }, counts = true,
+	applies = function(e) return P.Reagents(e) ~= nil end,
+	run = function(rows, count) return MatRows(Needs(rows, count, true)) end,
+})
+function MatRows(need, order)
+	local stored = #order > 0 and StoredByID() or {}
+	local out = {}
+	for i, id in ipairs(order) do
+		local name = ItemName(id)
+		if name then
+			local bags, all = ItemCount(id), ItemCount(id, true)
+			local st = stored[id]
+			local elsewhere = st and math.max(0, (st.total or 0) - all) or 0
+			local n = need[id]
+			local parts = { L["need %d"]:format(n), L["have %d"]:format(bags) }
+			if all > bags then parts[#parts] = parts[#parts] .. " " .. L["(+%d bank)"]:format(all - bags) end
+			if elsewhere > 0 then parts[#parts + 1] = L["%d on alts"]:format(elsewhere) end
+			local q = C_Item and C_Item.GetItemQualityByID and Safe(C_Item.GetItemQualityByID, id)
+			out[#out + 1] = Pressed({
+				key = id, kind = "reagent", kindLabel = REAGENT_LABEL, freqKey = "reagent:" .. id,
+				name = name, itemID = id, link = "item:" .. id, icon = Icon(id),
+				color = ns.QualityHex and ns.QualityHex(q) or nil,
+				detail = table.concat(parts, ns.DETAIL_SEP), need = n, count = bags, held = all, total = all + elsewhere,
+				-- short on this character first (what to go and get), then in the recipe's order
+				_order = ((all >= n) and 1000 or 0) + i,
+			}, ShowItem)
+		end
+	end
+	table.sort(out, function(a, b) return a._order < b._order end)
+	return out
+end
 
 -- uses: what an item goes into (your recipes, every crafted item AtlasLoot knows, and the enchants: 1.15.5)
 ns:RegisterRelation("uses", {

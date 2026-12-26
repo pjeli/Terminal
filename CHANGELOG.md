@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.11 (in testing)
+
+- **Mats for several:** "mats for 5 thorium belts", "mats for thorium belt x5" (`5 thorium belt > mats`) count them, with
+  what they cost together. A craft that makes several at once takes only the casts it needs: 400 shells are two.
+- **Raw mats:** "raw mats for arcanite reaper" (`arcanite reaper > rawmats`) goes down to what's gathered: bars as ore,
+  bolts as cloth, parts as their metals. Leather and elements stay as they are.
+
 ## 1.15.10 (in testing)
 
 - **What your alts can craft:** "which alt can make thorium belt", "what can my alts craft", "what can plamen warr make"

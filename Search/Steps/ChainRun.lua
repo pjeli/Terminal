@@ -29,7 +29,7 @@ end
 P.Id = Id -- (tests)
 
 --- The rows a relation gives for these, each once.
-function P.Run(name, rows)
+function P.Run(name, rows, count)
 	local out, seen = {}, {}
 	for _, def in ipairs(P.relations[name] or {}) do
 		local mine = {}
@@ -37,7 +37,7 @@ function P.Run(name, rows)
 			if def.applies(e) then mine[#mine + 1] = e end
 		end
 		if #mine > 0 then
-			local ok, res = pcall(def.run, mine)
+			local ok, res = pcall(def.run, mine, def.counts and count or nil)
 			if not ok then
 				ns:Trace("chain " .. name .. " failed: " .. tostring(res))
 			elseif type(res) == "table" then
@@ -343,7 +343,7 @@ end
 local function NextOf(e, from)
 	if e.kind == "reagent" then return "sources" end
 	if e.kind == "attune" then return nil end -- (Attune's steps open Attune: an item step isn't walked on to its mats)
-	if from ~= "mats" and P.Reagents(e) then return "mats" end
+	if from ~= "mats" and from ~= "rawmats" and P.Reagents(e) then return "mats" end
 end
 
 local function Walk(v)
@@ -482,10 +482,11 @@ local function SeedRows(key, stages)
 end
 
 -- a name to pick, or the closest one offered: Enter writes the chain with it
-local function Pick(e, i, oneRel, rest)
+local function Pick(e, i, oneRel, rest, count)
 	local n = ns.Plain(tostring(e.name)):gsub("%s+x%d+$", "")
+	local typed = count and (count .. " " .. n) or n -- ("mats for 5 thorium": the count kept)
 	-- (Simple mode: "mats for <Name>", never a ">" chain)
-	local done = oneRel and P.Phrase(n, oneRel) or (n .. " " .. rest)
+	local done = oneRel and P.Phrase(typed, oneRel) or (typed .. " " .. rest)
 	return { name = n, kind = "pipe", kindLabel = e.kindLabel or e.label, detail = e.detail, icon = e.icon,
 		completion = done, staysOpen = true, activate = PickRelation, _score = 1e6 - i }
 end
@@ -499,7 +500,7 @@ local function NoSeedRows(chain, stages, rows, trail)
 	local oneRel = #stages == 2 and P.Find(stages[2].word) and (stages[2].rest or "") == "" and P.Find(stages[2].word)
 	if rows.choices then
 		local out = { Line(L["%d names have \"%s\": pick one"]:format(rows.choices.total, trail[1])) }
-		for i, e in ipairs(rows.choices) do out[#out + 1] = Pick(e, i, oneRel, rest) end
+		for i, e in ipairs(rows.choices) do out[#out + 1] = Pick(e, i, oneRel, rest, stages.count) end
 		return out, trail[1] .. " > ?"
 	end
 	local def = FirstDef(stages)
@@ -584,7 +585,7 @@ end
 
 -- Simple mode's words for a link that gave nothing ("Nothing uses Hearthstone"): it never shows ">"
 P.SIMPLE_NONE = { mats = L["No mats for %s: it isn't crafted"], uses = L["Nothing uses %s"], sources = L["Nowhere known to get %s"],
-	quests = L["No quest known with %s"], contents = L["Nothing known in %s"], alts = L["No %s on your alts"], learn = L["Nowhere known to learn %s"], leadup = L["No quests lead up to %s"],
+	quests = L["No quest known with %s"], contents = L["Nothing known in %s"], rawmats = L["No mats for %s: it isn't crafted"], alts = L["No %s on your alts"], learn = L["Nowhere known to learn %s"], leadup = L["No quests lead up to %s"],
 	chain = L["%s isn't part of a chain: no quest comes before or after it"] }
 
 local function NothingThere(trail, stages, rel, from)
@@ -605,6 +606,22 @@ local function NameIn(text, name)
 	return ns.Lower(typed) == name and typed or name
 end
 
+--- "5 thorium belt", "5x thorium belt", "thorium belt x5": the name and how many; the text as it is without a count.
+local function Counted(text)
+	local n, name = text:match("^%s*(%d+)%s*[xX]?%s+(%S.*)$")
+	if not n then name, n = text:match("^%s*(.-%S)%s+[xX]%s*(%d+)%s*$") end
+	n = tonumber(n)
+	if not n or n < 1 or n > 100000 then return text, nil end
+	return name, n
+end
+
+-- is one of these rows named exactly so?
+local function Named(rows, text)
+	local want = ns.Lower(text):gsub("^%s+", "")
+	for _, e in ipairs(rows) do if type(e.name) == "string" and ns.Lower(e.name) == want then return true end end
+	return false
+end
+
 --- Runs a chain: rows, and the footer's trail ("thorium belt > mats > thorium bar > sources"). `plain`: the plain words
 --- the chain was read from ("where to get x"), which may mean something else ("Gathering Materials" is a quest): with
 --- nothing called that to start from, nil, and P.missed for the search that runs instead (Scan.ChainMissed): what it
@@ -618,7 +635,19 @@ function P.Search(chain, plain)
 	local wait, said = KeepTyping(stages, trail)
 	if wait then return wait, said end
 	local key = ns.Lower(trail[1])
+	-- (how many to make, "5 thorium belt", "thorium belt x5": said before a link that counts, the mats)
+	local first = stages[2] and P.Find(stages[2].word)
+	local counts = false
+	for _, d in ipairs(first and P.relations[first] or {}) do counts = counts or d.counts == true end
+	if counts then stages[1].text, stages.count = Counted(stages[1].text) end
 	local rows = SeedRows(key, stages)
+	-- ("mats for 5 thorium belts": more than one said, unless something is named so)
+	local typed = counts and stages[1].text:gsub("%s+$", "")
+	if typed and typed:find("[^s]s$") and not typed:find("@", 1, true) and not Named(rows, typed) then
+		stages[1].text = typed:sub(1, -2)
+		local one = SeedRows(key .. " -s", stages)
+		if Named(one, stages[1].text) then rows = one else stages[1].text = typed end
+	end
 	if #rows == 0 then
 		local out, how = NoSeedRows(chain, stages, rows, trail)
 		if not plain or rows.choices then return out, how end
@@ -633,7 +662,8 @@ function P.Search(chain, plain)
 		local name = P.Find(s.word)
 		if not name then return RelationChoices(chain, s, rows, trail) end
 		key = key .. " > " .. name
-		lastRel, lastFrom = name, P.FromName(P.Left(rows), i == 2 and trail[1] or nil)
+		lastRel, lastFrom = name, P.FromName(P.Left(rows), i == 2 and stages[1].text or nil)
+		if i == 2 and stages.count and lastFrom then lastFrom = ("%dx %s"):format(stages.count, lastFrom) end
 		-- (the item the recipe makes, when every row it starts from makes the same one)
 		made = nil
 		if name == "learn" and P.MadeItem then
@@ -646,7 +676,7 @@ function P.Search(chain, plain)
 		end
 		local got = Cached(key)
 		if not got then
-			got = P.Run(name, P.Left(rows))
+			got = P.Run(name, P.Left(rows), i == 2 and stages.count or nil)
 			Keep(key, got)
 		end
 		rows = got
@@ -663,7 +693,7 @@ function P.Search(chain, plain)
 	end
 	local out = FinalRows(rows, stages, base, from, lastRel, lastFrom, made)
 	-- (mats: what each costs, and the craft together, said in the footer after the trail; AuctionValues.lua)
-	if lastRel == "mats" and ns.Auctionator then P.costNote = ns.Auctionator.MatCosts(out) end
+	if (lastRel == "mats" or lastRel == "rawmats") and ns.Auctionator then P.costNote = ns.Auctionator.MatCosts(out) end
 	return out, table.concat(trail, " > ")
 end
 
