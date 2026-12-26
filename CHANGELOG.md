@@ -1,163 +1,52 @@
 # Changelog
 
-## 1.15.19 (in testing)
+## 1.16.0
 
-- "quest items i no longer need" waits until Questie's quests are read after login: for a while it judged by part of them.
-- "what quests does muln earthfury give": every NPC of that name is looked at; Forever has several, some without a quest.
-- "raw mats for" an armor kit goes down to its leather. Only leather made of leather is left as it is.
-- "where can i learn riding" and "riding trainer" list the riding trainers in both modes, not a pair of enchanted gloves.
-- A container asked for with `>` before Questie's items are read ("clam > contents") is looked up again once they are.
-- Quests in a chain say where you stand after you take or turn one in while Terminal stays open.
-- Rows sent to chat say what they belong to: "Quests with ...", "What's in ...". Item names are found faster while you type.
+Terminal 1.16: consumables and crafting. What to drink, eat and oil your weapon with for your specialization, and the cheap
+way to do it; what a craft costs, what it brings, and what your alts can make; and where items lead: the quests that want
+them, the containers that hold them.
 
-## 1.15.18 (in testing)
+**Consumables**
+- New: "best consumables" lists the set to be prepared with for your specialization, all of it counting together: flask,
+  elixirs, Juju, food, weapon stone or oil, poisons and more, with one or two others beside each pick that do the same. It
+  has only what gives you stats, that you can use at your level and that can be had in the game now. Compared with
+  Wowhead's class guides.
+- "cheap consumables": the same set by what gives the most for its price, with what one of each comes to.
+- "best healing potion", "best agility food", "best sharpening stone", "best bandage", and "cheap ..." of each: one kind.
+- Judged by your `.weights`, talents or Pawn scale. Where each is from needs Questie or QuestieDB; prices need
+  TradeSkillMaster or Auctionator. In Advanced mode: `@supply`, `is:best`, `is:cheap`, `purpose:agility`, `sort:strongest`,
+  `sort:buycost`, `buycost:<1g`, `strong:you`.
 
-- "what recipes do my alts know", "which alts know how to craft thorium belt", "recipes known by my alts": found. "What can I craft
-  for my alt" is no longer answered with your alts' own recipes, nor "who can make a group" with anyone's.
-- "what can <alt's name> make for profit" asks that character's recipes, and "cheapest way to level first aid" knows First Aid.
-- Craft questions with nothing to list say why (open your professions once, or an alt's) rather than that there are no prices.
-- Enter on an alt's recipe writes its mats in plain words in Simple mode.
-- A PvP rank's reward whose item loads late is listed once it has. `.selftest` waits for the enchants to be read.
-- `.explain` and Simple mode's bar say the new sorts and lists in words.
-
-## 1.15.17 (in testing)
-
-- The list of best consumables is made again about sixteen times faster when your bags change: Questie is asked once for where
-  each item is from, not again each time.
-- "best healthstone" names a warlock's own healthstones. "Best shadow oil" and "best frost oil" find them.
-- "best health elixir" lists what gives more health, not healing power, and "best healing bandage" the bandages.
-- "cheap consumables": the tooltip has each row's other choices again, Enter says "show in bags" for one you carry, a vendor's
-  item whose price isn't known is named beside the sum, and no longer makes everything with a price count as too dear.
-- The list is made again when your weights are cleared, `.sources upgrades` changes or your talents change. Without Questie it
-  says it's loading while item names come in, where it said there was nothing you can use.
-
-## 1.15.16 (in testing)
-
-- "Best consumables" names one or two others beside each pick that do the same for you: "or Elixir of the Grizzly, Elixir of
-  Greater Agility" beside Elixir of the Mongoose. The tooltip says what each of them gives and costs.
-- New: "cheap consumables" ("budget consumables", or `@supply is:cheap`), the same set by what gives most for its price, with
-  TradeSkillMaster's or Auctionator's prices. Each row says its price and what it stands in for; the footer, what one of each
-  comes to. What costs more than all the rest together, a flask mostly, gives way to a weaker one or is left out, and said.
-- "cheap healing potion", "cheap food", "cheap agility elixir": one kind, those at least half as strong as the best, the
-  cheapest first (`strong:you`, `strong:agility`, `sort:buycost`, `buycost:<1g`).
-- A sharpening stone's critical strike no longer counts for a healer or a caster: it is the weapon's.
-
-## 1.15.15 (in testing)
-
-- "Best consumables" is now a whole set that counts together, as Wowhead's guides of each specialization have it: elixirs,
-  Juju and scrolls all stack, one for each thing they give, so a Fury warrior gets Elixir of the Mongoose, Elixir of the
-  Phalanx, Elixir of Minor Force, Juju Power and Juju Might side by side. It used to drop most of them.
-- Beside them: one from the Blasted Lands (R.O.I.D.S.), a drink (Rumsey Rum Black Label), Dragonbreath Chili, and a second
-  flask for Hyjal's raids where one is better there. The footer says that all of it counts together, one flask at a time.
-- Only what gives you stats is in it: no plain food, water, bandages, healing or mana potions. "best bandage", "best healing
-  potion" and the like still answer; "best food" lists only food that buffs you.
-- Added what was missing: Lesser Mana Oil, Lesser Wizard Oil, Frost and Shadow Oil, Elixir of Minor Force, Gift of Arthas,
-  Dragonbreath Chili, Rumsey Rum Black Label.
-- Taken out until their raid opens: Brilliant Wizard and Mana Oil, Major Troll's Blood, Spirit of Zanza, Deadly Poison V,
-  Dirge's Kickin' Chimaerok Chops.
-
-## 1.15.14 (in testing)
-
-- **Best consumables, checked against Wowhead and the class guides:**
-  - Items nobody can get are gone: the "Endless" elixirs, the level 1 Superior potions and the other copies made for test
-    characters, and a bandage whose recipe takes a removed item.
-  - The sharpening stone, weightstone or oil is near the top of the list, one for each weapon in your hands, and one is
-    named with no weapon in hand too. An item whose name hasn't loaded yet is no longer left out.
-  - Added the short fight potions (Major Frenzy, Spellblasting, Mender's...), with the best one named.
-  - Better picks: a second elixir counts only for what it adds to the first, critical strike is worth more as you level
-    (the Elemental Sharpening Stone at 60), tank elixirs are named for tanks only, and hunters get Agility food.
-  - A holiday's sweets are named only while you have one, and what a quest gives only from the level the quest takes.
-
-## 1.15.13 (in testing)
-
-- **Best consumables:** "best consumables" lists the strongest you can use now, one of each: healing and mana potion,
-  food, buff food, bandage, flask, elixirs, scrolls, weapon stone or oil, poisons. "Best healing potion", "best agility
-  food", "best sharpening stone", "best bandage" and the like list one kind, the strongest first (`@supply`, `is:best`,
-  `purpose:elixir`, `purpose:agility`, `sort:strongest`).
-- What each does comes from the game's own tables. Stats are judged by your `.weights`, talents or Pawn scale; your level,
-  class, professions, standing and weapon decide what you can use. With Questie, only what can be had is listed. Between
-  equals, a mage's conjured food comes first, then what you carry. A "discolored" potion counts for the healing it leaves.
-
-## 1.15.12 (in testing)
-
-- **Craft for profit:** "what can i craft for profit", "most profitable tailoring recipes" (`@recipe sort:profit`,
-  `profit:>50s`) list your recipes by what one brings at TradeSkillMaster's or Auctionator's prices: the auction house's
-  price less its 5% cut and the mats, each row with the sum. "What can my alts craft for profit" asks your alts' recipes.
-- **The cheapest craft:** "cheapest boots enchant", "cheapest way to level tailoring" (`sort:craftcost`, `craftcost:<1g`)
-  put the cheapest mats first. A mat with no price that vendors sell is named beside the sum; with any other, no cost is
-  given.
-
-## 1.15.11 (in testing)
-
-- **Mats for several:** "mats for 5 thorium belts", "mats for thorium belt x5" (`5 thorium belt > mats`) count them, with
-  what they cost together. A craft that makes several at once takes only the casts it needs: 400 shells are two.
-- **Raw mats:** "raw mats for arcanite reaper" (`arcanite reaper > rawmats`) goes down to what's gathered: bars as ore,
-  bolts as cloth, parts as their metals. Leather and elements stay as they are.
-
-## 1.15.10 (in testing)
-
-- **What your alts can craft:** "which alt can make thorium belt", "what can my alts craft", "what can plamen warr make"
-  (`@altrecipe`) list your other characters' recipes with who knows each. Enter lists its mats; the footer says when you
-  can craft it yourself. An alt's recipes are known once its profession windows were opened with Terminal installed.
-
-## 1.15.9 (in testing)
-
-- **What a container holds:** "what is in big-mouth clam", "what does heavy junkbox contain", "what does solid chest drop"
-  (`big-mouth clam > contents`) list what a clam, a lockbox, a chest or a vein can hold, from Questie's data, the better
-  things first. Enter on one says where else to get it.
-
-## 1.15.8 (in testing)
-
-- **An NPC's quests:** "what quests does marshal dughan give", "marshal dughan's quests" (`marshal dughan > quests`) list
-  the quests he gives and those turned in to him, with where you stand on each.
-- "What quest does an unsent letter start" says the quest an item starts.
-
-## 1.15.7 (in testing)
-
-- **Which quests need an item:** "what quest needs wool cloth", "quests that need runecloth" (`wool cloth > quests`) list
-  every quest that asks for it and the one it starts, with where you stand on each: those in your log first, then those
-  still to do, the done and the other faction's last. "What uses wool cloth" lists them too, after what's crafted of it.
-- "Quest items I no longer need" (`is:unneeded`) judges by all of an item's quests. Questie's own list for an item has
-  only a few of them, so an item another quest still needs could be called no longer needed, and most weren't judged.
-
-## 1.15.6 (in testing)
-
-- **"Who teaches fishing"** in Advanced mode lists the fishing trainers, the nearest first, as Simple mode does; it gave
-  the formula of Enchant Gloves - Fishing. So do "where to learn warrior" and "where can i learn riding".
-
-## 1.15.5 (in testing)
-
-- **"What uses strange dust"** (`> uses`) lists the enchants that take it too, beside your recipes and crafted items.
-  Enter on one goes on to its mats.
-
-## 1.15.4 (in testing)
-
-- **What an enchant takes:** "mats for enchant boots agility" (`> mats`) lists an enchant's materials as it does a
-  crafted item's, with how many you have and, with TradeSkillMaster or Auctionator, what they cost. "mats for enchant
-  agility" gives the enchants to pick from. An enchant's tooltip says its reagents too.
-- **Find mats** in the row menu (right-click) of an enchant, a recipe or a crafted item.
+**Crafting**
+- "mats for thorium belt" says what each mat costs and what those needed come to; the footer adds the craft up and what's
+  left to buy, with TradeSkillMaster or Auctionator. A mat a vendor sells for less counts at the vendor's price.
+- "mats for 5 thorium belts" counts for several, and a craft that makes several at once takes only the casts it needs.
+- "raw mats for arcanite reaper" (`> rawmats`) goes down to what's gathered: bars as ore, bolts as cloth.
+- "mats for enchant boots agility" lists what an enchant takes, and "what uses strange dust" the enchants that take it.
+  **Find mats** is in the right-click menu of enchants, recipes and crafted items.
+- "what can i craft for profit" (`@recipe sort:profit`, `profit:>50s`): what one brings on the auction house, less its cut
+  and the mats. "cheapest boots enchant", "cheapest way to level tailoring" (`sort:craftcost`, `craftcost:<1g`).
+- "which alt can make thorium belt", "what can my alts craft" (`@altrecipe`): your other characters' recipes, once their
+  profession windows were opened with Terminal installed.
 - Mats are asked of the game first, so a recipe you don't have shows Forever's amounts; some were the old game's.
-- "Disenchant" is no longer listed as an enchant (`@enchant`).
 
-## 1.15.3 (in testing)
+**Quests and items**
+- "what quest needs wool cloth" (`> quests`) lists every quest that asks for an item and the one it starts, with where you
+  stand on each. "what uses wool cloth" lists them too.
+- "what quests does marshal dughan give": an NPC's quests, given and turned in. "what quest does an unsent letter start".
+- "what is in big-mouth clam" (`> contents`): what a clam, a lockbox, a chest or a vein can hold.
 
-- **What a craft costs:** "mats for greaves of glory" (`> mats`) says what each mat costs and what those needed come to,
-  and the footer adds the craft up: "about 45g, without Malleable Essence of Nature · 30g for what you're missing ·
-  prices: TSM". TradeSkillMaster's prices first, Auctionator's where it has none (`.sources prices` turns it round); a
-  mat with no price is said, and left out of the total.
-- A mat a vendor sells for less than the auction house is counted at the vendor's price, where TSM knows it.
+**Fixed**
+- "quest items i no longer need" could call an item no longer needed that another quest still asks for.
+- "who teaches fishing" in Advanced mode gave an enchanting formula, not the fishing trainers.
+- "legacy rewards" and the PvP ranks' rewards were missing from their lists.
+- "Disenchant" was listed as an enchant.
+- `.selftest` could call QuestieDB failed when its list was only still being read.
+- "riding trainer" and "where can i learn riding" gave a pair of enchanted gloves in Simple mode, not the riding trainers.
 
-## 1.15.2 (in testing)
-
-- `@legacyreward` and `@pvprank` had none of their rewards in game (the player's self-test), for one of two reasons:
-  what the game gives for a level is now listed under whatever id it gives it, and a reward whose item's name isn't in
-  yet is asked for and listed once it is, not left out.
-- `.selftest` checks the two reward tracks: what the game gives, and how much of it is listed.
-
-## 1.15.1 (in testing)
-
-- `.selftest` asks again while a list is still being read, instead of counting it empty: it said "FAILED QuestieDB: 0 NPCs"
-  a moment before `@npc` had all 15,608 (the player's own self-test).
+**For this repository**
+- Translations: German, French, Spanish, Russian and Chinese for every new text.
+- New files since 1.15.0: restart the game after updating (a /reload isn't enough).
 
 ## 1.15.0
 

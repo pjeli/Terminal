@@ -14,20 +14,18 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.19", when = "in testing",
+		v = "1.16.0", when = "released December 2026",
 		items = {
-			"\"Best consumables\" lists what to be prepared with for your spec, all of it counting together, with one or two others for each. \"Cheap consumables\" picks the most for your money.",
+			"New: \"best consumables\" lists the whole set to be prepared with for your spec: flask, elixirs, food, weapon stone and more, all counting together, with one or two others beside each. Only what gives you stats, and what can be had now.",
+			"\"Cheap consumables\" picks the most for your money, with TradeSkillMaster or Auctionator. \"Best healing potion\", \"best agility food\" or \"cheap flask\" list one kind.",
+			"\"Mats for thorium belt\" says what each mat costs and what the craft comes to. \"Mats for 5 thorium belts\" counts them together; \"raw mats for arcanite reaper\" goes down to the ore and herbs.",
+			"\"Mats for enchant boots agility\" lists what an enchant takes, and \"what uses strange dust\" the enchants that take it. Find mats is in the right-click menu of enchants and crafted items.",
 			"\"What can i craft for profit\" and \"cheapest boots enchant\" weigh the mats against auction house prices.",
-			"\"Mats for 5 thorium belts\" counts them together, and \"raw mats for arcanite reaper\" goes down to the ore and herbs.",
 			"\"Which alt can make thorium belt\" and \"what can my alts craft\" list your other characters' recipes.",
+			"\"What quest needs wool cloth\" lists every quest that asks for an item, \"what quests does marshal dughan give\" an NPC's, \"what quest does an unsent letter start\" the one an item starts.",
 			"\"What is in big-mouth clam\" lists what a clam, a lockbox or a chest can hold.",
-			"\"What quests does marshal dughan give\" lists an NPC's quests, \"what quest does an unsent letter start\" the one an item starts.",
-			"\"What quest needs wool cloth\" lists every quest that asks for an item, and \"what uses wool cloth\" includes them.",
-			"Fixed: \"who teaches fishing\" in Advanced mode showed an enchanting formula, not the fishing trainers.",
-			"\"Mats for enchant boots agility\" lists what an enchant takes, like a crafted item, and Find mats is in the right-click menu of enchants and crafted items. \"What uses strange dust\" lists enchants too.",
-			"\"Mats for thorium belt\" says what each mat costs and, in the footer, what the craft comes to and what's left to buy, with TradeSkillMaster or Auctionator.",
-			"Fixed: \"legacy rewards\" and the PvP ranks' rewards were missing from their lists.",
-			"Fixed: .selftest could call QuestieDB failed (\"0 NPCs\") when its list was only still being read.",
+			"Fixed: \"quest items i no longer need\" could name an item another quest still asks for.",
+			"Fixed: \"who teaches fishing\" in Advanced mode showed an enchanting formula; \"legacy rewards\" and the PvP ranks' rewards were missing from their lists.",
 		},
 	},
 	{

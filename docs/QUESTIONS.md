@@ -439,3 +439,21 @@ What can't be moved without losing something the player sees stays an own answer
   is offered only when it leads to an answer (`DYM.Leads`: a question, or a search that finds something; it pauses as the
   search it runs in does). Also under a search that stopped at "none near you", and under "where is".
 - QuestUpgrades spreads over frames as the vendor upgrades do, and its judging is kept `QR.UPGRADE_KEEP` seconds.
+
+### Crafts, alts and consumables (after 1.15.0)
+
+- CraftProfit ("what can i craft for profit", "cheapest boots enchant", "cheapest way to level first aid"):
+  `@recipe profit:>0 sort:profit`, `craftcost:>0 sort:craftcost`, `@enchant` for an enchant, `@altrecipe` for your alts or
+  one of them by name. A profession of two words is one (`first_aid`) before the words are read. Its None says first that
+  no recipes are known, then that nothing gives a price, then that nothing passed.
+- AltRecipes ("which alt can make thorium belt", "what recipes do my alts know"): `@altrecipe` and the words of what's made.
+  Each word for making is taken out, not only the first; "enchant" stays once another was said. "for my alt" is the other
+  way round, and "who can make a group" names nothing a recipe makes: neither is this question.
+- TrainersOf (WhereToLearn.lua): "who teaches fishing" and "where can i learn riding" write the same trainer search in both
+  modes (`E.TrainerProfs`: `trainer:fishing`, `trainer:riding`); a recipe's or an enchant's name stays the chains'.
+- BestConsumables ("best consumables", "best healing potion", "cheap agility elixir"): `@supply` with `is:best`, or
+  `purpose:` and `is:usable`; cheap is `is:cheap`, or `strong:` and `buycost:>0`, the cheapest first. "health" is more
+  health, "healing" healing power, except with what heals anyway (a potion, a bandage, a healthstone).
+- The chains' "what quest needs wool cloth", "what quests does marshal dughan give", "what is in big-mouth clam" are phrases
+  (Chains.lua, QuestItems.lua), taken only when the words name such an item, NPC or container whole.
+- Tests: craftprofit, altrecipes, questsof, rawmats and the consumables files in tests/smoke.
