@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.6", when = "in testing",
+		v = "1.15.7", when = "in testing",
 		items = {
+			"\"What quest needs wool cloth\" lists every quest that asks for an item, and \"what uses wool cloth\" includes them.",
 			"Fixed: \"who teaches fishing\" in Advanced mode showed an enchanting formula, not the fishing trainers.",
 			"\"Mats for enchant boots agility\" lists what an enchant takes, like a crafted item, and Find mats is in the right-click menu of enchants and crafted items. \"What uses strange dust\" lists enchants too.",
 			"\"Mats for thorium belt\" says what each mat costs and, in the footer, what the craft comes to and what's left to buy, with TradeSkillMaster or Auctionator.",

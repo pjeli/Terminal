@@ -3,7 +3,8 @@ local L = ns.L
 
 -- Quest items you no longer need (1.10.4, the player's pick from the 2026-12-01 addon survey: "quest items i no longer
 -- need would be huge"). A quest item in your bags or bank is judged by every quest QuestieDB ties it to: the quests
--- that need it (its item's relatedQuests) and the one it starts (startQuest). It's no longer needed when each of them is
+-- that need it (its item's relatedQuests, and every quest that asks for it: QI.Asking) and the one it starts (startQuest).
+-- It's no longer needed when each of them is
 -- done, or one you can never take: not for your race, class or side (QR.ForYou), or shut for good by QuestieDB's fields
 -- (QuestAccess: an exclusive quest done, the chain gone past it, past its level or reputation cap, its breadcrumb's
 -- quest done). A quest in your log, a repeatable or daily one, or one you can still take keeps it. Only quest items
@@ -14,6 +15,7 @@ local L = ns.L
 --   is:needed              the quest items still needed (in your log, a quest still to do)
 --   "quest items i no longer need", "useless quest items", "quest items to delete", "my quest items"   (QI.Question)
 -- The tooltip of an item you hold says which: "No longer needed: Wanted: Hogger (done)" or "Still needed: ...".
+-- Any item's quests (1.15.7, "what quest needs wool cloth"): the `quests` link of the chains, at the end of this file.
 
 local Safe, Num, Str = ns.Safe, ns.Num, ns.Str
 
@@ -49,6 +51,52 @@ do
 	end
 	f:SetScript("OnEvent", function() kept = {} end)
 	QI._frame = f -- (tests)
+end
+
+-- Which quests ask for each item (1.15.7): an item's own list of them, relatedQuests, has only a few of them (Wool Cloth's
+-- has 2 of its 10; of 4,600 ties 4,000 are missing), so every quest's objectives and the items it has you gather are read
+-- once, a slice a frame, when Questie's quests are in: item -> its quests.
+local asking -- { list = the quests read, by = { [item] = { quest ids } }, busy }
+function QI.WarmAsking(list)
+	local I, db = ns.Integrations, DB()
+	if not (I and I.RunSliced and db and db.QueryQuestSingle and type(list) == "table") then return end
+	if asking and asking.list == list then return end
+	local a = { list = list, by = {}, busy = true }
+	asking = a
+	local function Put(item, q)
+		item = Num(item)
+		if not item then return end
+		local t = a.by[item]
+		if not t then t = {}; a.by[item] = t end
+		if t[#t] ~= q then t[#t + 1] = q end
+	end
+	I.RunSliced("quests: the items they ask for", #list, function(i)
+		local q = asking == a and rawget(list[i], "key")
+		if not q then return end
+		-- (objectives: creatures, objects, items { { id, text } ... }, ...)
+		local objs = Safe(db.QueryQuestSingle, q, "objectives")
+		for _, it in ipairs(type(objs) == "table" and type(objs[3]) == "table" and objs[3] or {}) do Put(type(it) == "table" and it[1] or it, q) end
+		local src = Safe(db.QueryQuestSingle, q, "requiredSourceItems")
+		for _, it in ipairs(type(src) == "table" and src or {}) do Put(it, q) end
+	end, function()
+		if asking ~= a then return end
+		a.busy = nil
+		kept = {} -- (judged without it)
+		if ns.UI and ns.UI:IsShown() and ns.UI.RetryWhenLoaded and ns.UI.edit then ns.UI:RetryWhenLoaded(ns.UI.edit:GetText()) end
+	end)
+end
+ns:AfterWarm("questie", QI.WarmAsking)
+function QI.ForgetAsking() asking = nil end -- (tests)
+--- The quests asking for an item (quest ids, {} none), and whether they're still being read (nil, true: asked again once
+--- they are). Without Questie's quests: {}.
+function QI.Asking(id)
+	local I = ns.Integrations
+	local list = I and I.qdb and I.qdb.list
+	if not list then return {}, I ~= nil and I.qdb ~= nil and I.qdb.busy == true end
+	if not asking or asking.list ~= list then QI.WarmAsking(list) end
+	if not asking then return {}, false end
+	if asking.busy then return nil, true end
+	return asking.by[id] or {}, false
 end
 
 --- The quest an item starts, by Questie's data (kept per item), or nil.
@@ -110,6 +158,24 @@ function QI.QuestState(q, memo)
 end
 QI.NEEDED = { log = true, ["repeat"] = true, todo = true }
 
+--- Every quest Questie ties an item to: their ids, the one it starts first; that one (or nil); true when the rest are
+--- still being read.
+function QI.QuestsOf(id)
+	local db = DB()
+	if not (db and db.QueryItemSingle) then return {}, nil, QI.Loading() end
+	local start = QI.Starts(id)
+	local ids, seen = {}, {}
+	if start then ids[1] = start; seen[start] = true end
+	local ask, reading = QI.Asking(id)
+	for _, list in ipairs({ Safe(db.QueryItemSingle, id, "relatedQuests") or false, ask or false }) do
+		for _, q in ipairs(type(list) == "table" and list or {}) do
+			q = Num(q)
+			if q and q > 0 and not seen[q] then seen[q] = true; ids[#ids + 1] = q end
+		end
+	end
+	return ids, start, reading
+end
+
 --- The verdict on an item you hold: { quests = { { id, state } }, needed = true | false }, or nil when Terminal can't
 --- judge it (not a quest item, Questie's data not there, or no quest known for it).
 function QI.Judge(id, e)
@@ -123,14 +189,9 @@ function QI.Judge(id, e)
 	if notQuest[id] then return nil end
 	local v = kept[id]
 	if v ~= nil then return v or nil end
-	local related = Safe(db.QueryItemSingle, id, "relatedQuests")
-	local start = QI.Starts(id)
-	local ids, seen = {}, {}
-	if start then ids[1] = start; seen[start] = true end
-	for _, q in ipairs(type(related) == "table" and related or {}) do
-		q = Num(q)
-		if q and q > 0 and not seen[q] then seen[q] = true; ids[#ids + 1] = q end
-	end
+	local ids, _, reading = QI.QuestsOf(id)
+	-- (some of its quests alone could call it no longer needed: judged once they're all in)
+	if reading then local F = ns.Filters if F then F.loading = true end return nil end
 	if #ids == 0 then kept[id] = false return nil end -- (no quest known for it: until Questie's data changes)
 	local isQuest = QI.IsQuestItem(id, e)
 	if isQuest == nil then return nil end -- (the item not loaded yet: judged once it is)
@@ -263,4 +324,88 @@ function QI.None(q)
 	if not DB() then return { ns.NoteRow(NoData()) } end
 	if q and q.needed then return { ns.NoteRow(L["No quest item you hold is still needed"]) } end
 	return { ns.NoteRow(L["No quest item you hold is left over: each is still needed, or Terminal can't tell"]) }
+end
+
+----------------------------------------------------------------------
+-- An item's quests (1.15.7): "what quest needs wool cloth", "wool cloth > quests": those that ask for it and the one it
+-- starts, those in your log first, then those you can still do; each says where you stand. "what uses wool cloth" lists
+-- the ones asking for it after the crafts.
+----------------------------------------------------------------------
+
+local P = ns.Pipes
+QI.ORDER = { log = 1, todo = 2, ["repeat"] = 2, done = 3, shut = 4, notyours = 5 }
+-- (said beside the row's own "in log", "done")
+local STATE_SAID = { ["repeat"] = true, notyours = true, shut = true }
+
+local function Loading() -- (still being read: the search made again once they're in)
+	P.loading = true
+	if ns.Filters then ns.Filters.loading = true end
+end
+
+--- Those quests as rows: how each stands to the item (`asked`: only those asking for it), the ones to do first.
+function QI.QuestRows(id, asked)
+	local I = ns.Integrations
+	local ids, start, reading = QI.QuestsOf(id)
+	if reading then Loading() end
+	local memo, list = {}, {}
+	for i, q in ipairs(ids) do
+		local row = not (asked and q == start) and I and I.QuestRow and I.QuestRow(q)
+		if row then
+			local s = QI.QuestState(q, memo)
+			local d = row.detail
+			list[#list + 1] = { i = i, o = QI.ORDER[s] or 2, row = P.View(row, ns.Join(ns.DETAIL_SEP, q == start and L["It starts this quest"] or L["A quest needs it"],
+				STATE_SAID[s] and QI.SAY[s], d ~= "" and d or nil), nil, q == start and L["it starts"] or L["needed for"]) }
+		end
+	end
+	table.sort(list, function(a, b) if a.o ~= b.o then return a.o < b.o end return a.i < b.i end)
+	local out = {}
+	for k, x in ipairs(list) do out[k] = x.row end
+	return out
+end
+
+local function On() return ns.providers.questie ~= nil end
+local function RowsOf(rows, asked)
+	local out = {}
+	for _, e in ipairs(rows) do
+		for _, r in ipairs(QI.QuestRows(P.ItemOf(e), asked)) do
+			if #out >= P.MAX_OUT then return out end
+			out[#out + 1] = r
+		end
+	end
+	return out
+end
+if P and ns.RegisterRelation then
+	--- Do these (lowercase) words name an item, whole, that a quest needs or that starts one? (the phrases': "quests that
+	--- need a raid", "quests from stormwind" name none and stay what they are)
+	function P.QuestItemNamed(what)
+		local F = ns.Filters
+		if not (On() and F and F.QuestieItemIds) then return false end
+		-- (the phrase took a leading article off, a name may begin with one: "An Unsent Letter")
+		for _, article in ipairs({ "", unpack(P.ARTICLES) }) do
+			for _, id in ipairs(F.QuestieItemIds(article .. what)) do
+				local ids, _, reading = QI.QuestsOf(id)
+				if reading then F.loading = true end
+				if #ids > 0 then return true end
+			end
+		end
+		return false
+	end
+	ns:RegisterRelation("quests", {
+		aliases = { "quest", "neededby", "neededfor" },
+		desc = L["the quests that need an item, and the one it starts (Questie)"],
+		available = On, addon = "Questie",
+		applies = function(e)
+			local id = P.ItemOf(e)
+			if not id then return false end
+			local ids, _, reading = QI.QuestsOf(id)
+			return reading or #ids > 0
+		end,
+		run = function(rows) return RowsOf(rows) end,
+	})
+	-- "what uses wool cloth": the quests asking for it too, after what's made of it
+	ns:RegisterRelation("uses", {
+		aliases = {}, desc = L["what it goes into"], available = On, addon = "Questie",
+		applies = function(e) return P.ItemOf(e) ~= nil end,
+		run = function(rows) return RowsOf(rows, true) end,
+	})
 end

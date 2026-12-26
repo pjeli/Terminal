@@ -42,7 +42,7 @@ function ns:RegisterRelation(name, def)
 end
 
 -- how the footer says each one
-P.LABELS = { mats = "mats", uses = "used in", sources = "sources", alts = "alts", learn = "learn", chain = "chain", leadup = "leadup" }
+P.LABELS = { mats = "mats", uses = "used in", sources = "sources", alts = "alts", learn = "learn", chain = "chain", leadup = "leadup", quests = "quests" }
 
 --- Whether a relation can be used now: one of its definitions is (Attune's need Attune: `available`).
 function P.Available(name)
@@ -95,6 +95,14 @@ end
 
 -- plain words that mean a chain: { pattern (lowercase), relation }; the capture is what to start from
 P.PHRASES = {
+	-- an item's quests (QuestItems.lua, 1.15.7), when the words name an item one asks for or that starts one
+	{ "^what quests? needs? (.+)$", "quests", "questitem" }, { "^which quests? needs? (.+)$", "quests", "questitem" },
+	{ "^what quests? wants? (.+)$", "quests", "questitem" }, { "^what quests? uses? (.+)$", "quests", "questitem" },
+	{ "^what quests? asks? for (.+)$", "quests", "questitem" }, { "^what quest is (.+) for$", "quests", "questitem" },
+	{ "^quests? that needs? (.+)$", "quests", "questitem" }, { "^quests? needing (.+)$", "quests", "questitem" },
+	{ "^quests? that uses? (.+)$", "quests", "questitem" }, { "^quests? that wants? (.+)$", "quests", "questitem" },
+	{ "^quests? with (.+)$", "quests", "questitem" }, { "^is (.+) for a quest$", "quests", "questitem" },
+	{ "^is (.+) needed for a quest$", "quests", "questitem" }, { "^is (.+) a quest item$", "quests", "questitem" },
 	{ "^mats? for (.+)$", "mats" }, { "^materials? for (.+)$", "mats" }, { "^reagents? for (.+)$", "mats" },
 	{ "^mats (.+)$", "mats" }, { "^(.+) mats$", "mats" }, { "^(.+) reagents$", "mats" }, { "^(.+) materials$", "mats" },
 	{ "^what do i need for (.+)$", "mats" }, { "^what does (.+) need$", "mats" }, { "^how do i make (.+)$", "mats" },
@@ -160,10 +168,11 @@ P.PHRASE_NPC = { drops = true, sells = true }
 -- Simple mode's words for a one-link chain (it never shows ">"): what Enter writes and what the footer says
 P.SIMPLE = { mats = "mats for %s", uses = "what uses %s", sources = "where to get %s", learn = "where to learn %s",
 	chain = "quest chain for %s", drops = "what does %s drop", sells = "what does %s sell", rewards = "rewards for %s",
-	unlocks = "what comes after %s", leadup = "quests before %s" }
+	unlocks = "what comes after %s", leadup = "quests before %s", quests = "what quests need %s" }
 P.SIMPLE_LABEL = { mats = L["Mats for %s"], uses = L["What uses %s"], sources = L["Where to get %s"], alts = L["%s on your alts"],
 	learn = L["Where to learn %s"], chain = L["Quest chain for %s"], ["?"] = L["Which %s?"], drops = L["Drops from %s"],
-	sells = L["Sold by %s"], rewards = L["%s rewards"], unlocks = L["What comes after %s"], leadup = L["Quests before %s"] }
+	sells = L["Sold by %s"], rewards = L["%s rewards"], unlocks = L["What comes after %s"], leadup = L["Quests before %s"],
+	quests = L["Quests with %s"] }
 
 local function SimpleOn() return ns.Easy and ns.Easy.On and ns.Easy.On() end
 
@@ -223,6 +232,7 @@ function P.Canonical(text, words)
 			what = what:gsub("^the ", ""):gsub("^a ", ""):gsub("^an ", "")
 			if not P.NotAName(what) and not (P.PHRASE_NPC[ph[2]] and not P.NpcNamed(what))
 				and not (ph[3] == "thing" and P.NotAThing(what)) and not (ph[3] == "quest" and not P.QuestNamed(what))
+				and not (ph[3] == "questitem" and not (P.QuestItemNamed and P.QuestItemNamed(what)))
 				and not (ph[3] == "token" and not (P.TokenNamed and P.TokenNamed(what))) then
 				return what .. " > " .. ph[2]
 			end

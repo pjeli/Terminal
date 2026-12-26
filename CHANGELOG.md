@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.7 (in testing)
+
+- **Which quests need an item:** "what quest needs wool cloth", "quests that need runecloth" (`wool cloth > quests`) list
+  every quest that asks for it and the one it starts, with where you stand on each: those in your log first, then those
+  still to do, the done and the other faction's last. "What uses wool cloth" lists them too, after what's crafted of it.
+- "Quest items I no longer need" (`is:unneeded`) judges by all of an item's quests. Questie's own list for an item has
+  only a few of them, so an item another quest still needs could be called no longer needed, and most weren't judged.
+
 ## 1.15.6 (in testing)
 
 - **"Who teaches fishing"** in Advanced mode lists the fishing trainers, the nearest first, as Simple mode does; it gave
