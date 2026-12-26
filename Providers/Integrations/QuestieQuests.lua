@@ -115,14 +115,18 @@ end
 
 I.QuestGiver = QuestGiver -- (Rewards.lua: the quests whose reward is an upgrade, their giver's distance)
 
--- What each NPC sells and drops, by NPC: Questie keeps it by item (each item's vendors and npcDrops), so every item is
+-- What each NPC sells and drops, by NPC, and what each container holds (1.15.9: a clam, a lockbox: `held`, by item id; a
+-- chest, a vein: `chest`, by object id): Questie keeps it by item (each item's vendors, npcDrops, itemDrops and
+-- objectDrops), so every item is
 -- read once, in slices, the first time it's asked (I.NpcItems), or at once for the Console (I.BuildNpcItems, its shell
 -- waiting while it does), and let go after I.NPC_ITEMS_IDLE seconds unused. { sold = { [npc] = { item ids } }, drops =
 -- { ... } }.
 I.NPC_ITEMS_IDLE = 600
 local npcItems -- (nil: not read; .building while it's read; .done)
+local NPC_ITEM_FIELDS = { sold = "vendors", drops = "npcDrops", held = "itemDrops", chest = "objectDrops" }
+local function NpcItemsNew() return { sold = {}, drops = {}, held = {}, chest = {} } end
 local function NpcItemsAdd(DB, t, id)
-	for which, field in pairs({ sold = "vendors", drops = "npcDrops" }) do
+	for which, field in pairs(NPC_ITEM_FIELDS) do
 		local list = Safe(DB.QueryItemSingle, id, field)
 		if type(list) == "table" then
 			local by = t[which]
@@ -160,7 +164,8 @@ function I.NpcItems(npcID, which)
 	local DB = QDB()
 	local ids = ItemIds(DB)
 	if not ids then return nil, nil end
-	t = { sold = {}, drops = {}, building = true }
+	t = NpcItemsNew()
+	t.building = true
 	npcItems = t
 	-- (t.dropped: the Console read it all at once meanwhile, I.BuildNpcItems; this one stops)
 	RunSliced("questie: what NPCs sell and drop", #ids, function(i) if not t.dropped then NpcItemsAdd(DB, t, ids[i]) end end, function()
@@ -170,6 +175,25 @@ function I.NpcItems(npcID, which)
 	end)
 	return nil, true
 end
+--- The objects something is found in, by this (lowercase) name: their ids ({} none), or nil and true while they're read.
+function I.ChestsNamed(lname)
+	local _, busy = I.NpcItems(0, "chest")
+	if busy then return nil, true end
+	local t = npcItems
+	if not t then return {} end
+	if not t.chestNames then
+		t.chestNames = {}
+		for id in pairs(t.chest) do
+			local n = I.ObjectName(id)
+			n = n and ns.Lower(n)
+			if n then
+				t.chestNames[n] = t.chestNames[n] or {}
+				table.insert(t.chestNames[n], id)
+			end
+		end
+	end
+	return t.chestNames[lname] or {}
+end
 --- The same read at once, `step(i, n)` called every so often (the Console's shell: it may wait a frame); true when in.
 function I.BuildNpcItems(step)
 	if npcItems and npcItems.done then npcItems.usedAt = GetTime() return true end
@@ -178,7 +202,7 @@ function I.BuildNpcItems(step)
 	if not ids then return false end
 	-- (a search's read in frames under way: let go, not read twice at once)
 	if npcItems and npcItems.building then npcItems.dropped = true end
-	local t = { sold = {}, drops = {} }
+	local t = NpcItemsNew()
 	for i, id in ipairs(ids) do
 		NpcItemsAdd(DB, t, id)
 		if step and i % 200 == 0 then step(i, #ids) end

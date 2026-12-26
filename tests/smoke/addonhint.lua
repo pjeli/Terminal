@@ -38,6 +38,7 @@ do
 		{ "molten core loot", "AtlasLoot" }, { "loot from brd", "AtlasLoot" }, { "dungeon loot", "AtlasLoot" },
 		{ "what did i loot", "none" }, { "auto loot", "none" }, { "loot window", "none" },
 		{ "quest chain for the missing diplomat", "Questie" }, { "how do i get into molten core", "Attune" },
+		{ "what quest needs wool cloth", "Questie" }, { "what is in my bank", "none" }, { "warlock quests", "none" },
 		{ "how do i get into stormwind", "none" }, { "mc attunement", "Attune" }, { "my attunements", "Attune" },
 		{ "attunement to the core", "none" }, { "steps for molten core", "Attune" }, { "dance steps", "none" },
 	}

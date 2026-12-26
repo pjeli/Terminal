@@ -42,7 +42,8 @@ function ns:RegisterRelation(name, def)
 end
 
 -- how the footer says each one
-P.LABELS = { mats = "mats", uses = "used in", sources = "sources", alts = "alts", learn = "learn", chain = "chain", leadup = "leadup", quests = "quests" }
+P.LABELS = { mats = "mats", uses = "used in", sources = "sources", alts = "alts", learn = "learn", chain = "chain", leadup = "leadup", quests = "quests",
+	contents = "contents" }
 
 --- Whether a relation can be used now: one of its definitions is (Attune's need Attune: `available`).
 function P.Available(name)
@@ -138,6 +139,15 @@ P.PHRASES = {
 	{ "^what does (.+) give$", "rewards", "token" }, { "^what do i get for (.+)$", "rewards", "token" },
 	{ "^what does (.+) turn into$", "rewards", "token" }, { "^what does (.+) contain$", "rewards", "token" },
 	{ "^whats in (.+)$", "rewards", "token" }, { "^what's in (.+)$", "rewards", "token" }, { "^what is in (.+)$", "rewards", "token" },
+	-- what a clam, a lockbox or a chest holds (the `contents` link, 1.15.9), when the words name one
+	{ "^whats in (.+)$", "contents", "container" }, { "^what's in (.+)$", "contents", "container" },
+	{ "^what is in (.+)$", "contents", "container" }, { "^what is inside (.+)$", "contents", "container" },
+	{ "^whats inside (.+)$", "contents", "container" }, { "^what's inside (.+)$", "contents", "container" },
+	{ "^what does (.+) contain$", "contents", "container" }, { "^what does (.+) hold$", "contents", "container" },
+	{ "^what comes out of (.+)$", "contents", "container" }, { "^what drops from (.+)$", "contents", "container" },
+	{ "^what can i get from (.+)$", "contents", "container" }, { "^what does (.+) drop$", "contents", "container" },
+	{ "^what does (.+) give$", "contents", "container" }, { "^contents of (.+)$", "contents", "container" },
+	{ "^loot from (.+)$", "contents", "container" }, { "^(.+) contents$", "contents", "container" }, { "^(.+) loot$", "contents", "container" },
 	-- (what a quest opens up, QuestAccess.lua's "unlocks": the quests after it, not the chain before it)
 	{ "^next quests? after (.+)$", "unlocks", "quest" }, { "^what comes after (.+)$", "unlocks", "quest" },
 	{ "^what does (.+) unlock$", "unlocks", "quest" }, { "^what does (.+) lead to$", "unlocks", "quest" },
@@ -176,11 +186,12 @@ P.PHRASE_NPC = { drops = true, sells = true }
 -- Simple mode's words for a one-link chain (it never shows ">"): what Enter writes and what the footer says
 P.SIMPLE = { mats = "mats for %s", uses = "what uses %s", sources = "where to get %s", learn = "where to learn %s",
 	chain = "quest chain for %s", drops = "what does %s drop", sells = "what does %s sell", rewards = "rewards for %s",
-	unlocks = "what comes after %s", leadup = "quests before %s", quests = "what quests need %s" }
+	unlocks = "what comes after %s", leadup = "quests before %s", quests = "what quests need %s",
+	contents = "what is in %s" }
 P.SIMPLE_LABEL = { mats = L["Mats for %s"], uses = L["What uses %s"], sources = L["Where to get %s"], alts = L["%s on your alts"],
 	learn = L["Where to learn %s"], chain = L["Quest chain for %s"], ["?"] = L["Which %s?"], drops = L["Drops from %s"],
 	sells = L["Sold by %s"], rewards = L["%s rewards"], unlocks = L["What comes after %s"], leadup = L["Quests before %s"],
-	quests = L["Quests with %s"] }
+	quests = L["Quests with %s"], contents = L["What's in %s"] }
 
 local function SimpleOn() return ns.Easy and ns.Easy.On and ns.Easy.On() end
 
@@ -241,6 +252,7 @@ function P.Canonical(text, words)
 			if not P.NotAName(what) and not (P.PHRASE_NPC[ph[2]] and not P.NpcNamed(what))
 				and not (ph[3] == "thing" and P.NotAThing(what)) and not (ph[3] == "quest" and not P.QuestNamed(what))
 				and not (ph[3] == "questitem" and not (P.QuestItemNamed and P.QuestItemNamed(what)))
+				and not (ph[3] == "container" and not P.ContainerNamed(what))
 				and not (ph[3] == "questgiver" and not (P.QuestGiverNamed and P.QuestGiverNamed(what)))
 				and not (ph[3] == "questany" and not (P.QuestGiverNamed and (P.QuestGiverNamed(what) or P.QuestItemNamed(what))))
 				and not (ph[3] == "token" and not (P.TokenNamed and P.TokenNamed(what))) then
@@ -752,6 +764,82 @@ ns:RegisterRelation("sells", {
 					if r then seen[id] = true; out[#out + 1] = r end
 				end
 			end
+		end
+		return out
+	end,
+})
+
+-- contents (1.15.9): what a clam, a lockbox, a chest or a vein holds, the other way round of "where to get x" 's "Contains
+-- it": "what is in big-mouth clam", "solid chest > contents". The items' names the default lists start from; an object
+-- (a chest) has no list: found by its whole name.
+local function Holding(what) -- items' ids and objects' by this name, true while they're being read
+	local I, F = ns.Integrations, ns.Filters
+	if not (I and I.NpcItems and I.ChestsNamed and F and F.QuestieItemIds) then return {}, {} end
+	local items, chests, reading = {}, {}, false
+	for _, article in ipairs({ "", "the ", "a ", "an " }) do
+		for _, id in ipairs(F.QuestieItemIds(article .. what)) do
+			local held, busy = I.NpcItems(id, "held")
+			reading = reading or busy == true
+			if held and #held > 0 then items[#items + 1] = id end
+		end
+		local ids, busy = I.ChestsNamed(article .. what)
+		reading = reading or busy == true
+		for _, id in ipairs(ids or {}) do chests[#chests + 1] = id end
+	end
+	return items, chests, reading
+end
+--- Do these (lowercase) words name, whole, an item or an object that holds something? (Your own bags and bank are asked
+--- in the same words, "what is in my bank": never one)
+function P.ContainerNamed(what)
+	if what:find("^my ") or what:find("^our ") or not ns.providers.questie then return false end
+	local items, chests, reading = Holding(what)
+	if reading and ns.Filters then ns.Filters.loading = true end
+	return #items > 0 or #chests > 0
+end
+local function Quality(id) return C_Item and C_Item.GetItemQualityByID and tonumber(Safe(C_Item.GetItemQualityByID, id)) or 1 end
+ns:RegisterRelation("contents", {
+	aliases = { "inside", "holds" },
+	desc = L["what a clam, a lockbox or a chest holds (Questie)"],
+	available = function() return ns.providers.questie ~= nil end, addon = "Questie",
+	seedExact = function(name)
+		local items, chests = Holding(name)
+		if #items + #chests == 0 then return nil end
+		local out = {}
+		for _, id in ipairs(items) do out[#out + 1] = NpcItemRow(id, "", nil, ns.Integrations.ItemField(id, "name")) end
+		if #chests > 0 then
+			out[#out + 1] = { key = "chest:" .. name, kind = "source", kindLabel = SOURCE_LABEL, name = ns.Integrations.ObjectName(chests[1]) or name, chestIds = chests }
+		end
+		return out
+	end,
+	applies = function(e)
+		if e.chestIds then return true end
+		local id, I = ItemOf(e), ns.Integrations
+		local held, busy = nil, nil
+		if id and I and I.NpcItems then held, busy = I.NpcItems(id, "held") end
+		return busy == true or (held ~= nil and #held > 0)
+	end,
+	run = function(rows)
+		local I = ns.Integrations
+		local found, seen = {}, {}
+		local function Add(id, which, name)
+			local ids, busy = I.NpcItems(id, which)
+			if busy then P.loading = true; if ns.Filters then ns.Filters.loading = true end end -- (still being read: asked again once in)
+			for _, it in ipairs(ids or {}) do
+				if not seen[it] then seen[it] = true; found[#found + 1] = { id = it, i = #found, q = Quality(it), name = name } end
+			end
+		end
+		for _, e in ipairs(rows) do
+			local name = tostring(e.name)
+			for _, id in ipairs(e.chestIds or {}) do Add(id, "chest", name) end
+			if not e.chestIds then Add(ItemOf(e), "held", name) end
+		end
+		-- (a lockbox holds hundreds of things: the better ones first, before the list is cut)
+		table.sort(found, function(a, b) if a.q ~= b.q then return a.q > b.q end return a.i < b.i end)
+		local out = {}
+		for _, f in ipairs(found) do
+			if #out >= P.MAX_OUT then break end
+			local r = NpcItemRow(f.id, L["In %s"]:format(f.name), L["found in"], I.ItemField(f.id, "name"))
+			if r then out[#out + 1] = r end
 		end
 		return out
 	end,

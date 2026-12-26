@@ -1603,6 +1603,7 @@ L["Nothing is bound to %s"] = true
 L["Nothing is bound to this key. Enter starts Quick Keybind Mode: hover an action button, spell or macro and press it."] = true
 L["Nothing is broken"] = true
 L["Nothing kept in your bank yet: open it once with your bag addon running"] = true
+L["Nothing known in %s"] = true
 L["Nothing left for a trainer to teach you"] = true
 L["Nothing left to train: What's Training has every spell as known"] = true
 L["Nothing left to train: you know every spell TrainerSpells lists for you"] = true
@@ -2483,6 +2484,7 @@ L["What's Training or TrainerSpells: every spell you've still to learn, when, an
 L["What's Training's window didn't open."] = true
 L["What's Training's window isn't ready yet."] = true
 L["What's found is sorted into categories (windows, places, key bindings, settings...): Tab or a click opens one, Shift+Left goes back."] = true
+L["What's in %s"] = true
 L["When"] = true
 L["When a list changes while you look at it (your bags as you loot, item data coming in), it stays put and the footer says so: F5 shows the new one."] = true
 L["When it's learned"] = true
@@ -4017,6 +4019,7 @@ L["what Enter does, as Simple mode's action words: use cast summon equip wear ta
 L["what Terminal recorded and learned (safe to delete)"] = true
 L["what Terminal sees in the open talent window (for bug reports)"] = true
 L["what Terminal would answer you, sent nowhere: .ask test nearest innkeeper"] = true
+L["what a clam, a lockbox or a chest holds (Questie)"] = true
 L["what a faction's quartermaster sells, and the standing each needs (OneForAll)"] = true
 L["what a file says: its tooltip, line by line"] = true
 L["what a quest rewards (Questie)"] = true

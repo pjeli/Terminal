@@ -456,7 +456,11 @@ function I.MissingFor(text)
 	for _, ph in ipairs(P and P.PHRASES or {}) do
 		local defs = P.relations[ph[2]]
 		local def = defs and defs[1]
-		local what = def and def.addon and not P.Available(ph[2]) and Missing(def.addon) and line:match(ph[1])
+		-- (words that are a chain only when they name a container or a giver, "x loot", "x quests": nobody can say without
+		-- Questie, so nothing is hinted by them, 1.15.9)
+		local what = ph[3] ~= "container" and ph[3] ~= "questgiver" and def and def.addon and not P.Available(ph[2]) and Missing(def.addon) and line:match(ph[1])
+		-- (your own bags and bank are no container of Questie's: "what is in my bank")
+		if what and what:find("^my ") then what = nil end
 		-- (Attune's: an instance's steps, not "dance steps")
 		if what and (def.addon ~= "Attune" or NamesInstance(what)) then return Missing(def.addon) end
 	end

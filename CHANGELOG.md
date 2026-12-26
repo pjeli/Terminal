@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.9 (in testing)
+
+- **What a container holds:** "what is in big-mouth clam", "what does heavy junkbox contain", "what does solid chest drop"
+  (`big-mouth clam > contents`) list what a clam, a lockbox, a chest or a vein can hold, from Questie's data, the better
+  things first. Enter on one says where else to get it.
+
 ## 1.15.8 (in testing)
 
 - **An NPC's quests:** "what quests does marshal dughan give", "marshal dughan's quests" (`marshal dughan > quests`) list

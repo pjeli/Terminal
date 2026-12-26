@@ -131,6 +131,27 @@ do
 			check(P.Canonical(q) == nil, "[giver] " .. q .. ": no giver named: " .. tostring(P.Canonical(q)))
 		end
 
+		-- what a container holds (1.15.9): an item's (a clam), an object's (every chest of that name), the better first
+		local qual = C_Item.GetItemQualityByID
+		C_Item.GetItemQualityByID = function(id) return id == 5498 and 2 or 1 end
+		check(P.Canonical("what is in small barnacled clam") == nil and ns.Filters.loading == true, "[contents] Questie's items still being read: searched again once they are")
+		FlushAll()
+		for _, easy in ipairs({ false, true }) do
+			ns.db.easyMode = easy; UI:EasyChanged()
+			for _, q in ipairs({ "what is in small barnacled clam", "what's in a small barnacled clam", "what does small barnacled clam contain", "small barnacled clam contents" }) do
+				P.ClearSteps()
+				check(Names(UI:SearchText(q)) == "Small Lustrous Pearl | Clam Meat", "[contents] " .. q .. ": " .. Names(UI:SearchText(q)))
+			end
+			check(Names(UI:SearchText("what is in battered chest")) == "Iron Key", "[contents] a chest: " .. Names(UI:SearchText("what is in battered chest")))
+			check(Names(UI:SearchText("what does battered chest drop")) == "Iron Key", "[contents] what it drops: the same")
+		end
+		ns.db.easyMode = false; UI:EasyChanged()
+		check(UI:SearchText("small barnacled clam > contents")[1].itemID == 5498, "[contents] as a link")
+		for _, q in ipairs({ "what is in my bank", "what is in empty crate", "what is in iron key", "whats in stormwind", "raid loot" }) do
+			check(P.Canonical(q) == nil, "[contents] " .. q .. ": no container named: " .. tostring(P.Canonical(q)))
+		end
+		C_Item.GetItemQualityByID = qual
+
 		-- "quest items i no longer need" judges by all of them: an item whose own list has only the quest done, needed by another
 		QR.ForgetFaction()
 		done[12], done[13] = true, nil
