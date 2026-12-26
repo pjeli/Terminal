@@ -96,7 +96,7 @@ local function NameScore(e, tokens)
 end
 
 -- (the recipes you don't know last: "where to learn anvil", a recipe AtlasLoot doesn't list)
-P.SEED_KINDS = { "recipes", "items", "loot", "stored", "missing" }
+P.SEED_KINDS = { "recipes", "items", "loot", "stored", "missing", "altrecipe" }
 
 P.CHOICES = 8 -- (names offered when the words fit several)
 

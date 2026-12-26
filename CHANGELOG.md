@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.10 (in testing)
+
+- **What your alts can craft:** "which alt can make thorium belt", "what can my alts craft", "what can plamen warr make"
+  (`@altrecipe`) list your other characters' recipes with who knows each. Enter lists its mats; the footer says when you
+  can craft it yourself. An alt's recipes are known once its profession windows were opened with Terminal installed.
+
 ## 1.15.9 (in testing)
 
 - **What a container holds:** "what is in big-mouth clam", "what does heavy junkbox contain", "what does solid chest drop"

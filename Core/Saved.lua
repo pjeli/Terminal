@@ -31,7 +31,7 @@ SV.GROUPS = {
 	{ name = "characters", keys = { "xpChars", "xpForgotten", "lockouts", "flights" },
 		label = L["your characters' experience, lockouts and flight paths"], lists = { "experience", "lockouts", "flight" } },
 	{ name = "recipes", keys = { "recipes", "recipeVendors", "recipeTrainers" }, label = L["recipes and where to learn them"],
-		lists = { "recipes", "missing", "professions" } },
+		lists = { "recipes", "missing", "professions", "altrecipe" } },
 	{ name = "mail", keys = { "mailboxes", "mailAuctions", "mailSent", "auctionsPosted", "auctionsEnded", "auctionsSold", "auctionBids" },
 		label = L["mail and auctions"], lists = { "mail", "auctions" } },
 	{ name = "vendors", keys = { "vendorItems", "repairVendor", "buyback" }, label = L["vendors and buyback"],

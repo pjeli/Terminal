@@ -805,7 +805,7 @@ F.VALUES = {
 -- everywhere. Keep it in step with the tests above (tests/smoke/search.lua walks every is: value).
 local ITEMS = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared" }
 local UPGRADES = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared", "questie", "quests" } -- (a quest: by its rewards)
-local MADE = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared", "recipes", "missing" } -- (and what recipes make)
+local MADE = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared", "recipes", "missing", "altrecipe" } -- (and what recipes make)
 local OWN = { "items", "gear", "consumables", "mats" } -- (stacks of yours: bound or not)
 local HELD = { "items", "gear", "stored", "bank", "shared" } -- (copies of yours or your friends': enchanted or not)
 local RECIPES = { "recipes", "professions" } -- (@profession is:skillup searches the recipes too)
@@ -879,7 +879,7 @@ F.APPLIES = {
 	reward = { ["*"] = { "questie", "quests" } }, rewards = { ["*"] = { "questie", "quests" } }, -- (Rewards.lua)
 	repreward = { ["*"] = { "questie", "quests" } }, -- (Rewards.lua)
 	skill = { ["*"] = { "questie", "quests" } }, -- (Rewards.lua)
-	prof = { ["*"] = { "recipes", "missing" } }, profession = { ["*"] = { "recipes", "missing" } },
+	prof = { ["*"] = { "recipes", "missing", "altrecipe" } }, profession = { ["*"] = { "recipes", "missing", "altrecipe" } },
 	since = { ["*"] = { "lootlog", "mail", "auctions", "history", "combatlog", "buyback" },
 		login = { "lootlog", "mail", "auctions", "history", "combatlog", "buyback", "statistics" } },
 	older = { ["*"] = { "lootlog", "mail", "auctions", "history", "combatlog", "buyback" } },

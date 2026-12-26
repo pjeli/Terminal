@@ -301,6 +301,7 @@ E.VERBS = {
 	classspells = { L["Wowhead link"], L["link in chat"] },
 	addonoptions = AddonOptionVerbs,
 	quests = QuestVerbs,
+	altrecipe = { L["its mats"], L["link in chat"] }, -- (AltRecipes.lua)
 	missing = { L["where to learn"], L["link in chat"] }, -- (a recipe you don't know yet: MissingRecipes.lua)
 	toys = { L["use"], L["show in journal"] }, pets = { L["summon"], L["show in journal"] }, mounts = { L["summon"], L["show in journal"] },
 	titles = { L["wear"] },

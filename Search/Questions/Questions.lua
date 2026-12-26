@@ -205,6 +205,8 @@ Scan.ANSWERS = {
 	-- (over the chains: "how do i learn new recipes" names no recipe; one it names is the chains', MR.Question)
 	Asks("MissingRecipes", { over = { "Chains", "Group", "WhatsTraining", "ClassSpells" }, examples = { "recipes i can learn now", "recipes i dont know" },
 		answer = function() return nil end }), -- (a search question: MR.Answer is its footer's)
+	-- "which alt can make thorium belt", "what can my alts craft": your other characters' recipes (AltRecipes.lua)
+	Asks("AltRecipes", { over = { "Chains", "CanCraft", "MissingRecipes", "HaveQ" }, examples = { "which alt can make thorium belt", "what can my alts craft" } }),
 	-- "what can i train in tailoring", "tailoring training", "profession training": the recipes a trainer teaches you
 	-- don't know (Search/Questions/ProfTraining.lua; was before What's Training's, whose "what can i train" is your
 	-- class's spells)
