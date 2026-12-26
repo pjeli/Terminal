@@ -153,6 +153,20 @@ Check("Legacy: the reward tracks", function()
 	end
 	return good, table.concat(said, "; "), LG.names.count > 0 or nil
 end)
+Check("enchants: what they take", function()
+	-- (how many the game itself answers for, and any none of the sources know; Chains.lua's P.SpellReagents, 1.15.4)
+	local n, game, none = 0, 0, {}
+	for _, e in ipairs(Entries("enchant")) do
+		if e.spell then
+			n = n + 1
+			local got = Safe(ns.Professions.ReagentsOf, e.spell)
+			if got and #got > 0 then game = game + 1 end
+			if not ns.Pipes.Reagents(e) then none[#none + 1] = tostring(e.name) end
+		end
+	end
+	if n == 0 then return nil, "no enchants listed (AtlasLoot or OneForAll has them)" end
+	return #none == 0, ("%d, %d answered by the game, %d with none known%s"):format(n, game, #none, none[1] and (" (" .. table.concat(none, ", ", 1, math.min(3, #none)) .. ")") or "")
+end)
 Check("fonts: each choice's file", function()
 	local TH, missing = ns.Theme, {}
 	SE.fs = SE.fs or CreateFrame("Frame"):CreateFontString()

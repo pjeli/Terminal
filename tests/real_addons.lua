@@ -382,6 +382,24 @@ local ok, err = pcall(function()
 		{ "Library Book rewards", "OneForAll", function() return Count(ns.LibraryBooks.Rewards()) end },
 		{ "attunement keys", "OneForAll", function() return Count(OA.Attunements.Data()) end },
 		{ "enchants", "OneForAll", function() return Count(ns.Enchants.OFAData()) end },
+		-- (what each takes, 1.15.4: from the two together, then each addon's own, and where those differ)
+		{ "enchants with mats", "OneForAll AtlasLootClassic", function()
+			local have, list, differ, both = 0, ns:GetEntries(ns.providers.enchant), {}, 0
+			local Pr = _G.AtlasLoot and _G.AtlasLoot.Data and _G.AtlasLoot.Data.Profession
+			for _, e in ipairs(list) do
+				if ns.Pipes.Reagents(e) then have = have + 1 elseif e.spell then Say("no mats ", e.name, " ", e.spell) end
+				local a, o = e.spell and Pr and Pr.GetProfessionData(e.spell), e.spell and OA.Reagents.Craft(e.spell)
+				if type(a) == "table" and a[6] and o then
+					both = both + 1
+					local by, same = {}, #a[6] == #o
+					for i, id in ipairs(a[6]) do by[id] = a[7][i] end
+					for _, m in ipairs(o) do same = same and by[m[1]] == m[2] end
+					if not same then differ[#differ + 1] = e.name end
+				end
+			end
+			Say("        ", ("enchants: %d of %d with mats; both addons have %d, %d differ here (AtlasLoot's Forever counts come in with its crafting pages)%s"):format(have, #list, both, #differ, #differ > 0 and (": " .. table.concat(differ, ", ")) or ""))
+			return have
+		end },
 		{ "item sets", "OneForAll", function() return Count(ns.Armory.OFASets()) end },
 		{ "reputation rewards", "OneForAll", function() return Count(ns.Armory.Factions()) end },
 		{ "bosses", "OneForAll", function() return Count(ns.OneForAllBosses.Data()) end },

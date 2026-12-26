@@ -321,7 +321,36 @@ local function AtlasCraft(itemID)
 	crafts[itemID], craftCount = out and { out, spell } or false, craftCount + 1
 	return out, spell
 end
-P.ClearCrafts = function() crafts, craftCount = {}, 0 end -- (tests)
+
+-- a craft's reagents by its spell (1.15.4, the player: "when searching an enchant, I should be able to search for the
+-- materials the enchant takes"): an enchant makes no item, so AtlasCraft has nothing to look it up by. The game's own
+-- first (it answers for recipes you don't have too), then AtlasLoot's, then OneForAll's. AtlasLoot puts Forever's counts
+-- into its table only once its crafting pages are loaded, which Terminal's saved index doesn't need: until then its
+-- counts are the old game's (Enchant Boots - Agility: 2 essences, 1 on Forever), so OneForAll's come before them.
+local bySpell = {}
+P.AL_CRAFTING = "AtlasLootClassic_Crafting"
+local function AtlasMats(spell)
+	local Pr = _G.AtlasLoot and _G.AtlasLoot.Data and _G.AtlasLoot.Data.Profession
+	local data = Pr and Pr.GetProfessionData and Safe(Pr.GetProfessionData, spell)
+	if type(data) ~= "table" or type(data[6]) ~= "table" then return nil end
+	local out = {}
+	for i, id in ipairs(data[6]) do
+		if type(id) == "number" then out[#out + 1] = { id, type(data[7]) == "table" and tonumber(data[7][i]) or 1 } end
+	end
+	return #out > 0 and out or nil
+end
+function P.SpellReagents(spell)
+	if type(spell) ~= "number" then return nil end
+	if bySpell[spell] then return bySpell[spell] end
+	local Prof, OA = ns.Professions, ns.OneForAll
+	local out = Prof and Prof.ReagentsOf and Prof.ReagentsOf(spell)
+	if out and #out > 0 then bySpell[spell] = out return out end
+	local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or _G.IsAddOnLoaded
+	local current = loaded and Safe(loaded, P.AL_CRAFTING)
+	-- (not kept: the game may answer later, AtlasLoot's pages be opened)
+	return (current and AtlasMats(spell)) or (OA and OA.Reagents and OA.Reagents.Craft and OA.Reagents.Craft(spell)) or AtlasMats(spell)
+end
+P.ClearCrafts = function() crafts, craftCount, bySpell = {}, 0, {} end -- (tests)
 
 -- the loot rows by item, and the crafted ones (AtlasLoot's crafting pages), made once per loot list
 local lootBy, lootCrafted, lootFrom
@@ -358,14 +387,24 @@ local function OwnRecipes()
 	return ownBy
 end
 
---- A row's reagents ({ { itemID, count }... }): a recipe's own, else your recipe for the item, else AtlasLoot's.
+-- the spell a row's craft is: a recipe's (one you don't have too), an enchant's
+local function CraftSpell(e)
+	return e.recipeID or (e.kind == "enchant" and e.spell) or nil
+end
+
+--- A row's reagents ({ { itemID, count }... }): a recipe's own, else its spell's (an enchant, a recipe you don't have),
+--- else your recipe for the item, else those of the spell AtlasLoot says makes it.
 function P.Reagents(e)
 	if type(e.reagents) == "table" and #e.reagents > 0 then return e.reagents end
+	local spell = CraftSpell(e)
+	local got = spell and P.SpellReagents(spell)
+	if got then return got end
 	local id = ItemOf(e)
 	if not id then return nil end
 	local own = OwnRecipes()[id]
 	if own then return own.reagents end
-	return (AtlasCraft(id))
+	local rg, made = AtlasCraft(id)
+	return made and P.SpellReagents(made) or rg
 end
 
 local function StoredByID()
@@ -395,11 +434,16 @@ local Pressed = ns.Bags.Pressed
 ns:RegisterRelation("mats", {
 	aliases = { "reagents", "reagent", "materials", "mat" },
 	desc = L["its reagents, with how many you have"],
+	seedAlso = { "enchant" },
 	applies = function(e) return P.Reagents(e) ~= nil end,
 	run = function(rows)
-		local need, order = {}, {}
+		local need, order, counted = {}, {}, {}
 		for _, e in ipairs(rows) do
-			for _, rg in ipairs(P.Reagents(e) or {}) do
+			-- (an enchant you know is a recipe's row and @enchant's: one craft, its mats once)
+			local spell = CraftSpell(e)
+			local again = spell and counted[spell]
+			if spell then counted[spell] = true end
+			for _, rg in ipairs(not again and P.Reagents(e) or {}) do
 				local id = rg[1]
 				if type(id) == "number" then
 					if not need[id] then order[#order + 1] = id end

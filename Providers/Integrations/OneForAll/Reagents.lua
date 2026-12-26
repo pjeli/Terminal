@@ -32,6 +32,31 @@ function RS.Data()
 		end, true)
 end
 
+--- What a craft takes by OneForAll's recipe lists (PROFESSION_RECIPES: a list per profession, { s = spell, r = { { item,
+--- count }... } }), by its spell: { { itemID, count }... } or nil. The last to be asked (Chains.lua's P.SpellReagents:
+--- the game, AtlasLoot, then this).
+function RS.Craft(spell)
+	local by = OA.Part("recipeReagents", "PROFESSION_RECIPES", L["What enchants take (OneForAll) is unavailable."], function(raw)
+		local out, n = {}, 0
+		for _, list in pairs(raw) do
+			for _, r in ipairs(type(list) == "table" and list or {}) do
+				local s = type(r) == "table" and Num(r.s)
+				if s and type(r.r) == "table" then
+					local mats = {}
+					for _, m in ipairs(r.r) do
+						local id = type(m) == "table" and Num(m[1])
+						if id then mats[#mats + 1] = { id, Num(m[2]) or 1 } end
+					end
+					if #mats > 0 then out[s], n = mats, n + 1 end
+				end
+			end
+		end
+		if n == 0 then return nil, "OneForAll.PROFESSION_RECIPES: no recipe with s and r" end
+		return out
+	end, true)
+	return by and by[spell] or nil
+end
+
 -- a "A, B" text or a list of texts: the texts
 local function Texts(v)
 	local out = {}

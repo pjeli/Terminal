@@ -410,6 +410,7 @@ local function ReagentsOf(recipeID)
 	end
 	return out, made
 end
+P.ReagentsOf = ReagentsOf
 
 --- Every recipe id the open window offers. On Forever, GetFilteredRecipeIDs (what
 --- ClassicUIForever reads) answers where GetAllRecipeIDs can come back empty, so read both.

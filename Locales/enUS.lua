@@ -1027,6 +1027,7 @@ L["Find a setting"] = true
 L["Find anything in the game by typing a few letters, then press Enter to go straight to it. A few quick steps show you how."] = true
 L["Find gear upgrades"] = true
 L["Find guildies by what they do: \"guild blacksmith\", \"guild priest online\" (Enter whispers them, Shift+Enter invites)."] = true
+L["Find mats"] = true
 L["Find sources"] = true
 L["Find the nearest NPC or place"] = true
 L["Find what you ran before"] = true
@@ -2461,6 +2462,7 @@ L["What Terminal keeps in its saved variables, how big it is, and how much of it
 L["What a %s learns"] = true
 L["What changed in Terminal, newest first (scroll back through the last few versions; Esc closes)"] = true
 L["What comes after %s"] = true
+L["What enchants take (OneForAll) is unavailable."] = true
 L["What fills %s"] = true
 L["What manual page do you want?"] = true
 L["What moved since you logged in (%s), the most first"] = true

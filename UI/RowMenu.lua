@@ -38,6 +38,19 @@ function UI.SourcesLine(e)
 	return P.Phrase(name, "sources")
 end
 
+-- (the rows that are a craft; your own items stay as they are: Enter and the bags are what they're for)
+local CRAFTS = { enchant = true, recipes = true, missing = true, loot = true }
+--- The line "Find mats" writes for row `e` ("mats for Enchant Boots - Agility"), or nil: only a craft whose mats are
+--- known, not a row already in a mats chain (1.15.4).
+function UI.MatsLine(e)
+	local P = ns.Pipes
+	if not (P and P.Reagents and P.Phrase) or not CRAFTS[e.kind or ""] or e.pipeNext == "mats" then return nil end
+	if e.syntaxRow or e.catId or e.raw or e.completion or e.lead or e.noActivate or not P.Reagents(e) then return nil end
+	local name = type(e.name) == "string" and e.name:gsub("%s+x%d+$", "") or ""
+	if name == "" or (ns.Secret and ns.Secret(name)) then return nil end
+	return P.Phrase(name, "mats")
+end
+
 local function MenuLine(i)
 	local b = menu.lines[i]
 	if b then return b end
@@ -138,6 +151,10 @@ do
 				items[#items + 1] = { label = L["Find sources"], run = function()
 					UI:WalkTo(walk, e) -- (the search before kept: Shift+Left goes back to it)
 				end }
+			end
+			local mats = not self.histSearch and UI.MatsLine(e)
+			if mats then
+				items[#items + 1] = { label = L["Find mats"], run = function() UI:WalkTo(mats, e) end }
 			end
 			-- (1.5.3) DungeonJournal's page for it: an item it lists, a quest, a dungeon
 			local DJ = ns.DungeonJournal

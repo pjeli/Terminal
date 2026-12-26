@@ -4000,4 +4000,6 @@ L["about %s, without %s"] = "около %s, не считая %s"
 L["no price"] = "нет цены"
 L["no price for any of these"] = "ни для чего из этого нет цены"
 L["vendor sells at %s"] = "у торговца за %s"
+L["Find mats"] = "Найти материалы"
+L["What enchants take (OneForAll) is unavailable."] = "Что нужно для чар (OneForAll), недоступно."
 --@end-do-not-package@

@@ -163,6 +163,9 @@ end
 local function Bare(ln)
 	return ln:match("^the (.+)$") or ln:match("^an? (.+)$")
 end
+-- a name without the dash between its parts, as it's typed: "enchant boots agility" is "Enchant Boots - Agility", not a
+-- pick among it and its Lesser, Minor and Greater
+local function Dashless(ln) return ln:find(" - ", 1, true) and ln:gsub(" %- ", " ") or nil end
 
 -- (run in the spread-out search's coroutine: a look over thousands of rows or names pauses for the next frame once this
 -- one's share is used up, UI:RunSearch; nil outside it)
@@ -203,7 +206,7 @@ local function SeedScan(kinds, filters, tokens, whole, from)
 						elseif typed then subs[#subs + 1] = { e, s, ln }
 						elseif not nearS or s > nearS then near, nearS = e, s end
 						if ln and ln == whole then exact[#exact + 1] = e
-						elseif ln and typed and Bare(ln) == whole then exactBare[#exactBare + 1] = e end
+						elseif ln and typed and (Bare(ln) == whole or Dashless(ln) == whole) then exactBare[#exactBare + 1] = e end
 					end
 				end
 			end
@@ -417,12 +420,12 @@ local function FirstDef(stages)
 	return name and P.relations[name] and P.relations[name][1] or nil, name
 end
 
---- The lists a relation's other definitions start from as well (`seedAlso`: What's Training's spells for "> learn"),
---- those that are there; nil: none.
+--- The lists a relation's definitions start from as well as the usual ones (`seedAlso`: What's Training's spells for
+--- "> learn", the enchants for "> mats"), those that are there; nil: none.
 function P.AlsoSeeds(name)
 	local out
-	for k, def in ipairs(name and P.relations[name] or {}) do
-		if k > 1 and def.seedAlso and (not def.available or def.available()) then
+	for _, def in ipairs(name and P.relations[name] or {}) do
+		if def.seedAlso and (not def.available or def.available()) then
 			for _, kind in ipairs(def.seedAlso) do
 				if ns.providers[kind] or P.LISTS[kind] then out = out or {}; out[#out + 1] = kind end
 			end

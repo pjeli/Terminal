@@ -4000,4 +4000,6 @@ L["about %s, without %s"] = "etwa %s, ohne %s"
 L["no price"] = "kein Preis"
 L["no price for any of these"] = "für nichts davon ein Preis"
 L["vendor sells at %s"] = "beim Händler für %s"
+L["Find mats"] = "Materialien finden"
+L["What enchants take (OneForAll) is unavailable."] = "Was Verzauberungen brauchen (OneForAll), ist nicht verfügbar."
 --@end-do-not-package@

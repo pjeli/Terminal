@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.15.4 (in testing)
+
+- **What an enchant takes:** "mats for enchant boots agility" (`> mats`) lists an enchant's materials as it does a
+  crafted item's, with how many you have and, with TradeSkillMaster or Auctionator, what they cost. "mats for enchant
+  agility" gives the enchants to pick from. An enchant's tooltip says its reagents too.
+- **Find mats** in the row menu (right-click) of an enchant, a recipe or a crafted item.
+- Mats are asked of the game first, so a recipe you don't have shows Forever's amounts; some were the old game's.
+- "Disenchant" is no longer listed as an enchant (`@enchant`).
+
 ## 1.15.3 (in testing)
 
 - **What a craft costs:** "mats for greaves of glory" (`> mats`) says what each mat costs and what those needed come to,

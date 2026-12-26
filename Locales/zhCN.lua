@@ -4000,4 +4000,6 @@ L["about %s, without %s"] = "约 %s，不含%s"
 L["no price"] = "没有价格"
 L["no price for any of these"] = "这些都没有价格"
 L["vendor sells at %s"] = "商人售价 %s"
+L["Find mats"] = "查找材料"
+L["What enchants take (OneForAll) is unavailable."] = "附魔所需材料（OneForAll）不可用。"
 --@end-do-not-package@

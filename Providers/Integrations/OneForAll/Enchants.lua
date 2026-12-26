@@ -8,7 +8,8 @@ local OA = ns.OneForAll
 -- gives (OneForAll's text and stats: stat: and slot: read them, Filters/Items.lua), how you get it (a profession and
 -- its skill, or OneForAll's source) and whether you know it. Enter: a recipe you know opens as its recipe row does (its
 -- fields copied); one you don't, the learn chain ("where to learn ..."); one no profession makes, where to get its item.
--- "enchants for my weapon", "enchants for bracers", "agility enchants", "enchants i can make" ask for them.
+-- "enchants for my weapon", "enchants for bracers", "agility enchants", "enchants i can make" ask for them. What one
+-- takes (1.15.4): "mats for enchant boots agility", its row menu's "Find mats", its tooltip (Chains.lua's P.Reagents).
 --
 -- 1.3.10 (the player: "Have Atlasloot's data be the primary; and OFA be the fallback, as Atlasloot is more popular"):
 -- the rows come from AtlasLoot when it has any: the Enchanting spells on its crafting pages that make no item (kept
@@ -27,6 +28,7 @@ local Safe, Lower, Num, Str = ns.Safe, ns.Lower, ns.Num, ns.Str
 local SEP = ns.DETAIL_SEP
 local GREY = "|cff8a8a8a"
 EN.ICON = "Interface\\Icons\\Trade_Engraving"
+EN.DISENCHANT = 13262 -- (Enchanting's, makes no item and is on AtlasLoot's page: not an enchant)
 
 -- its professions (English, as it names them) -> the skill line (the game's name for it, an icon)
 local PROF = { Enchanting = { 333, "Interface\\Icons\\Trade_Engraving" }, Leatherworking = { 165, "Interface\\Icons\\Trade_LeatherWorking" },
@@ -174,7 +176,7 @@ function EN.FromAtlasLoot(ofa)
 	for _, o in ipairs(ofa or {}) do if o.spell then bySpell[o.spell] = o end end
 	local out = {}
 	for i, id in ipairs(ids) do
-		local name = SpellName(id)
+		local name = id ~= EN.DISENCHANT and SpellName(id)
 		if name then
 			local d = P and P.GetProfessionData and Safe(P.GetProfessionData, id)
 			local o = bySpell[id]
@@ -252,6 +254,14 @@ local function Tooltip(e, t)
 	if e.effect then t:AddLine(e.effect, 1, 1, 1, true) end
 	if e.slotName ~= "" then t:AddLine(e.slotName, 0.8, 0.8, 0.8) end
 	t:AddLine(e.how, 0.8, 0.8, 0.8, true)
+	-- (what it takes, 1.15.4: said once every name is in, never a part of it)
+	local mats, names = ns.Pipes and ns.Pipes.Reagents(e) or {}, {}
+	for _, m in ipairs(mats) do
+		local n = ns.ItemName(m[1])
+		if n then names[#names + 1] = m[2] .. "x " .. n
+		elseif C_Item and C_Item.RequestLoadItemDataByID then Safe(C_Item.RequestLoadItemDataByID, m[1]) end
+	end
+	if #mats > 0 and #names == #mats then t:AddLine(L["Reagents: %s"]:format(table.concat(names, ", ")), 0.8, 0.8, 0.8, true) end
 	if e.known then t:AddLine(L["You know it"], 0.4, 1, 0.4) end
 	if e.absent then t:AddLine(L["not in WoW Forever yet"], 1, 0.5, 0.3) end
 	t:AddLine(e.source == "AtlasLoot" and L["Enchants from AtlasLoot"] or L["Enchants from OneForAll"], 0.5, 0.5, 0.5)
