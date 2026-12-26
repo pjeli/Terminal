@@ -13,9 +13,10 @@ local L = ns.L
 --                (a "discolored" potion counts for what it leaves you: it takes three quarters back over time)
 --   a tie        conjured first, then one you carry, the smaller stack first (what Buffet and its like do), then the one
 --                easier to get
---   together     the highest of a stat counts once: a second elixir is worth what it adds to the first (1.15.14)
--- is:best is one a purpose (elixirs and scrolls: three at most; a poison of each kind; a stone for each weapon), the
--- answer to "best consumables"; sort:strongest a purpose at a time. The filters and the questions:
+--   together     elixirs, Juju and scrolls all count beside each other, the highest of a stat once: each is worth what it
+--                adds to the others (1.15.15); a flask, a food, a drink, a Blasted Lands' one and a weapon's beside them
+-- is:best is that whole set, all of it at once, of what gives you stats: the answer to "best consumables"; what only
+-- mends you is asked for by name. sort:strongest a purpose at a time. The filters and the questions:
 -- Search/Questions/BestConsumables.lua. Only asked for (explicit): your bags' consumables are @consumable.
 
 local CN = {}
@@ -24,30 +25,20 @@ local Safe, Num, Lower, Str = ns.Safe, ns.Num, ns.Lower, ns.Str
 local SEP = ns.DETAIL_SEP
 
 -- generated: tests/gen_data.py consumables (do not edit by hand)
--- 591 uses of 578 items: "item:level:what it gives:who and what for", a line a purpose, by the level needed
+-- 601 uses of 588 items: "item:level:what it gives:who and what for", a line a purpose, by the level needed
 CN.DATA = {
-	{ "flask", "13510:50:maxhp=1200:m 13511:50:maxmana=2000:m 13512:50:sp=150:m 274273:55:sta=30:m 274274:55:sta=30:m "
-		.. "274275:55:sta=30:m 274276:55:sta=30:m" },
-	{ "elixir", "2454:1:str=4:m 3382:1:hp5=2:m 5997:1:armor=50:m 247754:1:sp=5:m 289082:1:int=2:x 289087:1:crit=4:x "
-		.. "2457:2:agi=4:m 2458:2:maxhp=27:m 250330:5:heal=10:m 250339:5:mp5=3:m 250344:5:spi=3:m 3383:10:int=3:m "
-		.. "3388:15:hp5=6:m 3389:16:armor=150:m 3390:18:agi=8:m 6373:18:fire=10:m 3391:20:str=8:m "
-		.. "3825:25:maxhp=120:m 250331:25:heal=20:m 250340:25:mp5=6:m 250342:25:sp=15:m 250345:25:spi=6:m "
-		.. "250353:25:int=6:m 3826:26:hp5=12:m 8949:27:agi=15:m 17708:28:frost=15:m 217398:28:sp=14:m/z "
-		.. "8951:29:armor=250:m 9155:37:sp=20:m 9179:37:int=25:m 9187:38:agi=25:m 13447:38:int=18,spi=18:m "
-		.. "9264:40:shadow=40:m 20007:40:mp5=12:m 21546:40:holy=40:m 13445:43:armor=450:m 12820:45:ap=35: "
-		.. "13453:45:sta=18,str=18:m 246948:45:ap=35:m 250332:45:heal=30:m 250334:45:maxhp=200:m 250346:45:spi=10:m "
-		.. "250349:45:str=10:m 250354:45:int=10:m 13452:46:agi=25,crit=2:m 13454:47:sp=35:m 9206:48:str=25:m "
-		.. "20004:53:hp5=20:m 250328:55:agi=25,int=25:m 250329:55:armor=500,maxhp=400:m 250333:55:heal=40:m "
-		.. "250335:55:maxhp=400:m 250336:55:hp5=9,mp5=10:m 250337:55:crit=2,int=25:m 250338:55:crit=2,spi=25:m "
-		.. "250341:55:mp5=20:m 250343:55:nature=40:m 250347:55:spi=18:m 250348:55:crit=2,spi=25:m "
-		.. "250350:55:agi=18,str=18:m 250351:55:crit=2,str=25:m" },
-	{ "weapon", "2862:1:hit=2:w33219/m 3239:1:hit=2:w9264/m 287978:1:hit=2:w33219/x 287980:1:crit=2:w42483/x "
-		.. "2863:5:hit=3:w33219/m 3240:5:hit=3:w9264/m 20744:5:heal=8,sp=8:m 2871:15:hit=4:w33219/m "
-		.. "3241:15:hit=4:w9264/m 277485:16:frost=8:w1024/k128 20745:20:heal=10,mp5=5:m 7964:25:hit=6:w33219/m "
-		.. "7965:25:hit=6:w9264/m 277497:25:fire=12:w1024/k128 12404:35:hit=8:w33219/m 12643:35:hit=8:w9264/m "
-		.. "20750:40:heal=24,sp=24:m 228980:40:heal=24,sp=24:m/z 20748:45:heal=30,mp5=15:m "
-		.. "20749:45:heal=36,sp=36,spellcrit=1:m 232611:45:heal=36,sp=36,spellcrit=1:m/z "
-		.. "277500:46:fire=20:w1024/k128 277501:46:frost=20:w1024/k128 18262:50:crit=2:w42483/m" },
+	{ "flask", "13510:50:maxhp=1200:m 13511:50:maxmana=2000:m 13512:50:sp=150:m 274273:55:sta=30:htohit2/m "
+		.. "274274:55:sta=30:hcrit2/m 274275:55:sta=30:hexpertise2/m 274276:55:sta=30:hhaste2/m" },
+	{ "weapon", "2862:1:hit=2:w33219/m 3239:1:hit=2:w9264/m 287978:1:hit=2:w33219/x 287979:1:heal=16,sp=16:x "
+		.. "287980:1:crit=2:w42483/x 2863:5:hit=3:w33219/m 3240:5:hit=3:w9264/m 20744:5:heal=8,sp=8:m "
+		.. "2871:15:hit=4:w33219/m 3241:15:hit=4:w9264/m 277485:16:frost=8:w1024/gimbue/k128 "
+		.. "277486:16:hitarcane=24,pct=20:w1024/gimbue/k128 20745:20:heal=10,mp5=5:m "
+		.. "3824:24:hitshadow=52,pct=15:w173555/m 7964:25:hit=6:w33219/m 7965:25:hit=6:w9264/m "
+		.. "277497:25:fire=12:w1024/gimbue/k128 3829:30:hitfrost=33,pct=10:w173555/m 20746:30:heal=16,sp=16:m "
+		.. "12404:35:hit=8:w33219/m 12643:35:hit=8:w9264/m 20747:40:heal=20,mp5=10:m 20750:40:heal=24,sp=24:m "
+		.. "228980:40:heal=24,sp=24:m/z 20748:45:heal=30,mp5=15:m/x 20749:45:heal=36,sp=36,spellcrit=1:m/x "
+		.. "232611:45:heal=36,sp=36,spellcrit=1:m/z/x 277500:46:fire=20:w1024/gimbue/k128 "
+		.. "277501:46:frost=20:w1024/gimbue/o/k128 18262:50:crit=2:w42483/m" },
 	{ "poison", "3775:20:rank=20:pcripplingpoison/m/k8 6947:20:rank=20:pinstantpoison/m/k8 "
 		.. "5237:24:rank=24:pmindnumbingpoison/m/k8 6949:28:rank=28:pinstantpoison/m/k8 "
 		.. "2892:30:rank=30:pdeadlypoison/m/k8 10918:32:rank=32:pwoundpoison/m/k8 "
@@ -58,9 +49,22 @@ CN.DATA = {
 		.. "8927:52:rank=52:pinstantpoison/m/k8 9186:52:rank=52:pmindnumbingpoison/m/k8 "
 		.. "8985:54:rank=54:pdeadlypoison/m/k8 226374:54:rank=54:poccultpoison/m/z/k8 "
 		.. "10922:56:rank=56:pwoundpoison/m/k8 8928:60:rank=60:pinstantpoison/m/k8 "
-		.. "20844:60:rank=60:pdeadlypoison/m/k8 217345:60:rank=60:psebaciouspoison/m/z/k8 "
+		.. "20844:60:rank=60:pdeadlypoison/m/x/k8 217345:60:rank=60:psebaciouspoison/m/z/k8 "
 		.. "217346:60:rank=60:pnumbingpoison/m/z/k8 217347:60:rank=60:patrophicpoison/m/z/k8 "
 		.. "234444:60:rank=60:poccultpoison/m/z/k8" },
+	{ "elixir", "2454:1:str=4:m 3382:1:hp5=2:m 5997:1:armor=50:m 247754:1:sp=5:m 247755:1:hit=1:m 289082:1:int=2:x "
+		.. "289087:1:crit=4:x 2457:2:agi=4:m 2458:2:maxhp=27:m 250330:5:heal=10:m 250339:5:mp5=3:m 250344:5:spi=3:m "
+		.. "3383:10:int=3:m 3388:15:hp5=6:m 3389:16:armor=150:m 3390:18:agi=8:m 6373:18:fire=10:m 3391:20:str=8:m "
+		.. "3825:25:maxhp=120:m 250331:25:heal=20:m 250340:25:mp5=6:m 250342:25:sp=15:m 250345:25:spi=6:m "
+		.. "250353:25:int=6:m 3826:26:hp5=12:m 8949:27:agi=15:m 17708:28:frost=15:m 217398:28:sp=14:m/z "
+		.. "8951:29:armor=250:m 9155:37:sp=20:m 9179:37:int=25:m 9088:38:foe=8:m 9187:38:agi=25:m "
+		.. "13447:38:int=18,spi=18:m 9264:40:shadow=40:m 20007:40:mp5=12:m/x 21546:40:holy=40:m 13445:43:armor=450:m "
+		.. "12820:45:ap=35: 13453:45:sta=18,str=18:m 246948:45:ap=35:m 250332:45:heal=30:m 250334:45:maxhp=200:m "
+		.. "250346:45:spi=10:m 250349:45:str=10:m 250354:45:int=10:m 13452:46:agi=25,crit=2:m 13454:47:sp=35:m "
+		.. "9206:48:str=25:m 20004:53:hp5=20:m/x 250328:55:agi=25,int=25:m 250329:55:armor=500,maxhp=400:m "
+		.. "250333:55:heal=40:m 250335:55:maxhp=400:m 250336:55:hp5=9,mp5=10:m 250337:55:crit=2,int=25:m "
+		.. "250338:55:crit=2,spi=25:m 250341:55:mp5=20:m 250343:55:nature=40:m 250347:55:spi=18:m "
+		.. "250348:55:crit=2,spi=25:m 250350:55:agi=18,str=18:m 250351:55:crit=2,str=25:m" },
 	{ "fed", "11584:0:hp=75.6,spi=2,sta=2: 787:1:ap=6,hp=306.6,rap=6:m 2680:1:agi=1,hp=75.6:m 2681:1:hp=75.6,str=1:m "
 		.. "2682:1:hp=75.6,int=1:m 2888:1:hp=75.6,str=1:m 3663:1:hp=306.6,sta=3:m 5472:1:hp=75.6,sta=1:m "
 		.. "5474:1:hp=75.6,sta=1:m 5477:1:hp=75.6,int=1:m 5525:1:hp=75.6,sta=1:m 6290:1:ap=2,hp=75.6,rap=2:m "
@@ -92,33 +96,35 @@ CN.DATA = {
 		.. "250076:35:hp=1740,int=15:m 286152:35:armor=150,hp=1740:m 16971:40:hp=1740,spi=12,sta=12: "
 		.. "8957:45:fish=18,hp=1740:m 11950:45:hp=2419.2,sta=10: 13810:45:hp=2419.2,str=10:r529.6 "
 		.. "13813:45:mana=4410,spi=10:r529.6 13933:45:hp=2688,sp=28:m 13934:45:ap=40,hp=2688,rap=40:m "
-		.. "13935:45:hp=2688,sp=28:m 20452:45:hp=2688,str=20:m 21023:45:hp=3186,sta=25:m 232436:45:hp=2148,sp=12:z/x "
-		.. "249870:45:heal=44,mana=3666:m 249876:45:mana=3666,spi=20:m 250066:45:hp=2688,int=20:m "
-		.. "250067:45:hp=2688,int=20:m 250068:45:hp=2688,sta=20:m 250069:45:agi=20,hp=2688:m "
-		.. "250070:45:hp=2688,str=20:m 250071:45:hp=2688,str=20:m 250072:45:agi=20,hp=2688:m "
-		.. "250075:45:hp=2688,int=20:m 250081:45:hp=2688,sta=20:m 19318:55:mana=4410,spi=10: "
-		.. "238637:55:hp=2550,sta=10,str=25:m/z 238638:55:agi=25,hp=2550,sta=10:m/z "
+		.. "13935:45:hp=2688,sp=28:m 20452:45:hp=2688,str=20:m 21023:45:hp=3186,sta=25:m/x "
+		.. "232436:45:hp=2148,sp=12:z/x 249870:45:heal=44,mana=3666:m 249876:45:mana=3666,spi=20:m "
+		.. "250066:45:hp=2688,int=20:m 250067:45:hp=2688,int=20:m 250068:45:hp=2688,sta=20:m "
+		.. "250069:45:agi=20,hp=2688:m 250070:45:hp=2688,str=20:m 250071:45:hp=2688,str=20:m "
+		.. "250072:45:agi=20,hp=2688:m 250075:45:hp=2688,int=20:m 250081:45:hp=2688,sta=20:m "
+		.. "19318:55:mana=4410,spi=10: 238637:55:hp=2550,sta=10,str=25:m/z 238638:55:agi=25,hp=2550,sta=10:m/z "
 		.. "238639:55:heal=55,hp=2550,sp=25,sta=10:m/z" },
-	{ "scroll", "1181:1:spi=3: 3013:1:armor=60: 955:5:int=4: 1180:5:sta=4: 275069:5:int=2:k128 954:10:str=5: "
-		.. "3012:10:agi=5: 1478:15:armor=120: 1712:15:spi=7: 277483:16:int=6:k128 1711:20:sta=8: 2290:20:int=8: "
-		.. "1477:25:agi=9: 2289:25:str=9: 277493:25:int=12:k128 4421:30:armor=180: 4424:30:spi=11: 4419:35:int=12: "
-		.. "4422:35:sta=12: 4425:40:agi=13: 4426:40:str=13: 10305:45:armor=240: 10306:45:spi=15: 10307:50:sta=16: "
-		.. "10308:50:int=16: 10309:55:agi=17: 10310:55:str=17:" },
 	{ "boost", "1401:4:mp5=30: 250932:5:sp=7:m 250938:5:ap=12,rap=12:m 250944:5:heal=13:m 6662:8:str=8:m 1450:15:str=14: "
 		.. "250933:15:sp=11:m 250939:15:ap=18,rap=18:m 250945:15:heal=20:m 250934:25:sp=16:m "
 		.. "250940:25:ap=28,rap=28:m 250946:25:heal=31:m 4623:33:armor=1000:m 250935:35:sp=23:m "
 		.. "250941:35:ap=40,rap=40:m 250947:35:heal=44:m 250936:45:sp=33:m 250942:45:ap=56,rap=56:m "
 		.. "250948:45:heal=62:m 13442:46:str=60:m/k1025 13455:46:armor=2000:m 250937:55:sp=47:m "
 		.. "250943:55:ap=80,rap=80:m 250949:55:heal=88:m" },
-	{ "buff", "1177:0:armor=50: 1262:0:sta=3: 4546:0:agi=12: 4952:0:int=-5,str=4: 4953:0:maxhp=30,spi=-4: "
-		.. "5342:0:int=4,sta=-5: 8410:0:str=25: 8411:0:sta=25: 8412:0:agi=25: 8423:0:int=25: 8424:0:spi=25: "
-		.. "11563:0:spi=30: 11564:0:armor=200: 12451:0:str=30: 12458:0:int=30: 12460:0:ap=40,rap=40: 17048:0:sta=10: "
-		.. "18269:0:sta=10: 18284:0:int=-5,spi=25: 20709:0:sta=5: 21114:0:sta=10: 21151:0:sta=15: 22238:0:sp=23: "
-		.. "22239:0:heal=44: 23164:0:sta=20: 227286:0:spi=10,sta=15:z 270298:0:ap=30,rap=30: 5265:1:spi=1,sta=-1: "
-		.. "23194:1:sta=1: 23195:1:sta=2: 23196:1:sta=3: 23211:1:heal=44: 23326:1:sp=23: 287972:1:sta=10:x "
-		.. "210708:20:agi=1,int=1,spi=1,sta=1,str=1:m/z 211953:20:mp5=8:z/k128 211957:20:spellcrit=1:z/k128 "
+	{ "buff", "1177:0:armor=50: 1262:0:sta=3: 4546:0:agi=12: 4952:0:int=-5,str=4: 4953:0:maxhp=30,spi=-4: 5206:0:hit=1: "
+		.. "5342:0:int=4,sta=-5: 8410:0:str=25:gblasted 8411:0:sta=25:gblasted 8412:0:agi=25:gblasted "
+		.. "8423:0:int=25:gblasted 8424:0:spi=25:gblasted 11563:0:spi=30: 11564:0:armor=200: 12451:0:str=30: "
+		.. "12458:0:int=30: 12460:0:ap=40,rap=40: 17048:0:sta=10:gdrink 18269:0:sta=10:gdrink "
+		.. "18284:0:int=-5,spi=25:gdrink 20709:0:sta=5:gdrink 21114:0:sta=10:gdrink/o 21151:0:sta=15:gdrink/o "
+		.. "22238:0:sp=23: 22239:0:heal=44: 23164:0:sta=20: 227286:0:spi=10,sta=15:gdrink/z 270298:0:ap=30,rap=30: "
+		.. "5265:1:spi=1,sta=-1: 23194:1:sta=1: 23195:1:sta=2: 23196:1:sta=3: 23211:1:heal=44: 23326:1:sp=23: "
+		.. "287972:1:sta=10:gdrink/x 210708:20:agi=1,int=1,spi=1,sta=1,str=1:m/z 211953:20:mp5=8:z/k128 "
+		.. "211957:20:spellcrit=1:z/k128 12217:25:hitfire=65,pct=5:gproc/m "
 		.. "217308:40:ap=20,heal=20,rap=20,sp=20:m/z/s333.225 20079:55:spi=50,sta=50: 23795:55:spi=50,sta=50: "
 		.. "228978:60:ap=30,heal=30,rap=30,sp=30:m/z/s333.290" },
+	{ "scroll", "1181:1:spi=3: 3013:1:armor=60: 955:5:int=4: 1180:5:sta=4: 275069:5:int=2:k128 954:10:str=5: "
+		.. "3012:10:agi=5: 1478:15:armor=120: 1712:15:spi=7: 277483:16:int=6:k128 1711:20:sta=8: 2290:20:int=8: "
+		.. "1477:25:agi=9: 2289:25:str=9: 277493:25:int=12:o/k128 4421:30:armor=180: 4424:30:spi=11: 4419:35:int=12: "
+		.. "4422:35:sta=12: 4425:40:agi=13: 4426:40:str=13: 10305:45:armor=240: 10306:45:spi=15: 10307:50:sta=16: "
+		.. "10308:50:int=16: 10309:55:agi=17: 10310:55:str=17:" },
 	{ "heal", "14894:0:hp=1000,mana=1200: 118:1:hp=100:m 268881:1:hp=100: 287966:1:hp=100:x 287967:1:hp=200:x "
 		.. "287977:1:hp=650:x 288896:1:hp=1000:x 858:3:hp=200:m 247239:3:back=300,hp=400:m 268882:3:hp=200: "
 		.. "2456:5:hp=150,mana=120:m 4596:5:back=150,hp=200:m 929:12:hp=400:m 247240:12:back=600,hp=800:m "
@@ -208,6 +214,9 @@ function CN.Items()
 				elseif c == "m" then it.crafted = true
 				elseif c == "z" then it.season = true
 				elseif c == "x" then it.never = true
+				elseif c == "o" then it.known = true
+				elseif c == "g" then it.group = rest
+				elseif c == "h" then local k, n = rest:match("^(%a+)([%d.]+)$"); it.there = { k, tonumber(n) }
 				elseif c == "p" then it.family = rest
 				elseif c == "k" then it.class = tonumber(rest)
 				elseif c == "w" then it.wield = tonumber(rest)
@@ -248,6 +257,19 @@ local function InHolidayBox(I, id)
 	for _, box in pairs(boxes) do if not OnlyHoliday(I.ItemField(box, "questRewards")) then return false end end
 	return true
 end
+-- factions only a raid not open on WoW Forever gives standing with: the Zandalar Tribe (Zul'Gurub), the Brood of
+-- Nozdormu (Ahn'Qiraj); tests/gen_data.py's CONS_CLOSED is the recipes'
+local CLOSED = { [270] = true, [910] = true }
+--- Do all these quests want such a standing (Spirit of Zanza, Dirge's Kickin' Chimaerok Chops: 1.15.15)?
+local function AllClosed(quests)
+	local db = ns.QuestieData.DB()
+	if type(quests) ~= "table" or not next(quests) or not (db and db.QueryQuestSingle) then return false end
+	for _, q in pairs(quests) do
+		local rep = Safe(db.QueryQuestSingle, q, "requiredMinRep")
+		if not (type(rep) == "table" and CLOSED[Num(rep[1]) or 0]) then return false end
+	end
+	return true
+end
 --- The level the first of the quests giving an item takes (the Blasted Lands' R.O.I.D.S. name none themselves).
 local function QuestLevel(id)
 	local I, db = Questie(), ns.QuestieData.DB()
@@ -268,9 +290,12 @@ function CN.From(it)
 	if not I then return it.crafted and not it.season and "crafted" or nil end
 	local got = from[it.id]
 	if got == nil then
-		local function Any(field) local t = I.ItemField(it.id, field) return type(t) == "table" and next(t) ~= nil end
+		local function Any(field)
+			local t = I.ItemField(it.id, field)
+			return type(t) == "table" and next(t) ~= nil and not (field == "questRewards" and AllClosed(t))
+		end
 		got = Any("vendors") and "vendor" or it.crafted and not it.season and "crafted" or Any("questRewards") and (OnlyHoliday(I.ItemField(it.id, "questRewards")) and "holiday" or "quest")
-			or (Any("npcDrops") or Any("objectDrops")) and "drops" or InHolidayBox(I, it.id) and "holiday" or Any("itemDrops") and "drops" or false
+			or (Any("npcDrops") or Any("objectDrops")) and "drops" or InHolidayBox(I, it.id) and "holiday" or (Any("itemDrops") or it.known) and "drops" or false
 		from[it.id] = got
 	end
 	return got
@@ -348,7 +373,12 @@ end
 
 -- the client's amounts Terminal's weights (Upgrades.lua) have no word for, as ones they have: 10 health a Stamina, 15
 -- mana an Intellect; a hit's damage as damage a second, at a weapon's middling 2.6 seconds
-local AS = { maxhp = { "sta", 1 / 10 }, maxmana = { "int", 1 / 15 }, hit = { "dps", 1 / 2.6 } }
+local AS = { maxhp = { "sta", 1 / 10 }, maxmana = { "int", 1 / 15 }, hit = { "dps", 1 / 2.6 }, hp5 = { "sta", 1 / 10 }, foe = { "sta", 1 } }
+-- (a chance on hit, 1.15.15: its damage by how often it comes)
+local STRIKE = { hitfire = "fire", hitfrost = "frost", hitshadow = "shadow", hitnature = "nature", hitarcane = "arcane", hitholy = "holy" }
+for k in pairs(STRIKE) do AS[k] = AS.hit end
+-- what's worth in a flask's health to one who isn't a tank: he's there to do something else with it
+CN.FLASK_HEALTH = 0.6
 local SUM = { heal = "hp", stone = "hp", bandage = "hp", food = "hp", mana = "mana", gem = "mana", drink = "mana", poison = "rank", lure = "fish" }
 
 -- Terminal's own weights are one set for every level; a 1% of crit is 1% of all you hit for, so it grows as you do. They
@@ -390,6 +420,8 @@ function CN.Score(it, w, had)
 	local moment = it.purpose == "boost" -- (what comes back every five seconds is nothing in a potion's half minute)
 	for k, v in pairs(it.gives) do
 		local as = AS[k]
+		if STRIKE[k] then v = v * (it.gives.pct or 0) / 100 end
+		if k == "maxhp" and it.purpose == "flask" and (w.sta or 0) < 1 then v = v * CN.FLASK_HEALTH end
 		if had and had[k] then v = math.max(0, v - had[k]) end
 		if (k == "crit" and shoots) or k == both or (moment and (k == "mp5" or k == "hp5")) then v = 0 end
 		local worth = as and (w[as[1]] or 0) * as[2] * v or (w[k] or 0) * v
@@ -397,6 +429,17 @@ function CN.Score(it, w, had)
 		if worth > most then most, of = worth, k end
 	end
 	return sum, of
+end
+
+--- What Hyjal's flasks add there (1.15.15), beside a point of crit: avoiding a dodge or a parry first for a tank and a
+--- rogue, crit for the rest, then hit (your gear has some), then haste. Nothing but a blow is dodged.
+function CN.There(it, w, me)
+	if not it.there then return nil end
+	local k, crit = it.there[1], math.max(w.crit or 0, w.spellcrit or 0)
+	local blows = (w.dps or 0) > 1 and (w.dps or 0) >= (w.rdps or 0)
+	local share = k == "crit" and 1 or k == "tohit" and 0.8 or k == "haste" and 0.6
+		or blows and ((me.class == "ROGUE" or (w.sta or 0) >= 1) and 1.1 or 0.9) or 0
+	return it.there[2] * crit * share
 end
 
 ----------------------------------------------------------------------
@@ -419,7 +462,12 @@ local SAY = {
 	{ "fish", Stat("PROFESSIONS_FISHING", "Fishing") },
 }
 for _, s in ipairs({ "fire", "frost", "nature", "shadow", "holy", "arcane" }) do SAY[#SAY + 1] = { s, L["%s damage"]:format(SCHOOL[s]) } end
---- "1,750 Health", "+25 Agility, +2% Critical Strike", "absorbs 2,600 Fire".
+local THERE = { crit = Stat("STAT_CRITICAL_STRIKE", "Critical Strike"), tohit = Stat("ITEM_MOD_HIT_RATING_SHORT", "Hit"),
+	expertise = Stat("ITEM_MOD_EXPERTISE_RATING_SHORT", "Expertise"), haste = Stat("STAT_HASTE", "Haste") }
+local HYJAL = 616 -- (the area's id: the game's own name for it)
+
+--- "1,750 Health", "+25 Agility, +2% Critical Strike", "absorbs 2,600 Fire", "5%: 65 Fire Damage" (a chance on hit), "Mount Hyjal:
+--- +2% Critical Strike".
 function CN.Says(it)
 	local g, out = it.gives, {}
 	if g.hp then out[1] = ns.Thousands(g.hp + 0.5) .. " " .. Stat("HEALTH", "Health") end
@@ -431,6 +479,14 @@ function CN.Says(it)
 	end
 	if g.rap and not g.ap then out[#out + 1] = "+" .. g.rap .. " " .. Stat("ITEM_MOD_RANGED_ATTACK_POWER_SHORT", "Ranged Attack Power") end
 	for s, name in pairs(SCHOOL) do if g["abs" .. s] then out[#out + 1] = L["absorbs %s"]:format(ns.Thousands(g["abs" .. s]) .. " " .. name) end end
+	for k, s in pairs(STRIKE) do
+		if g[k] then out[#out + 1] = (g.pct or 0) .. "%: " .. g[k] .. " " .. SCHOOL[s] .. " " .. Stat("DAMAGE", "Damage") end
+	end
+	if g.foe then out[#out + 1] = L["who hits you takes %d more damage a hit"]:format(g.foe) end
+	if it.there then
+		local place = Str(Safe(_G.C_Map and _G.C_Map.GetAreaInfo, HYJAL)) or "Mount Hyjal"
+		out[#out + 1] = place .. ": +" .. it.there[2] .. "% " .. THERE[it.there[1]]
+	end
 	return table.concat(out, ", ")
 end
 
@@ -439,18 +495,18 @@ end
 ----------------------------------------------------------------------
 
 local nameWait = ns.NameWait("supply")
-CN.MANY = 3 -- (the elixirs and the scrolls is:best names)
-CN.WORTH = 0.25 -- (a second elixir adds a quarter of what the first gives at least: no armor for a mage)
-local SEVERAL = { elixir = true, scroll = true }
-local ONLY_HAD = { stone = true, gem = true } -- (named in is:best only while you have one)
-local NOT_NAMED = { protect = true, lure = true } -- (for one fight or a trip: asked for by name)
+-- is:best is what gives you stats (1.15.15, the player: no plain food, no bandages): the rest is asked for by name
+local NOT_NAMED = { heal = true, mana = true, stone = true, gem = true, bandage = true, food = true, drink = true, protect = true, lure = true }
+CN.WORTH = 0.02 -- (one more buff is worth naming from a fiftieth of what the best one gives)
+-- Elixirs, Juju and scrolls all count together, one for each thing they give, the highest of it (Wowhead's guides:
+-- "Limit: 1 per buff type"; only flasks say in the game that you can have one). Beside them, one of each `group`.
+local POOL = { elixir = true, buff = true, scroll = true }
+-- What a class's own buff gives doesn't add to it (Fortitude, Arcane Intellect, Divine Spirit): no elixir for that alone
+local CLASS_BUFF = { sta = math.huge, int = math.huge, spi = math.huge }
+local STRIKING = { instantpoison = true, deadlypoison = true } -- (the poisons for damage; the others are for a purpose)
 local EASE = { conjured = 1, vendor = 2, crafted = 3, quest = 4, drops = 5, holiday = 6 }
 -- (what a blessing or a talent multiplies: before as much attack or spell power)
 local ATTRIBUTE = { str = 1, agi = 1, sta = 1, int = 1, spi = 1 }
--- what only keeps you alive: a tank's to look for (one whose Stamina weighs as much as any stat), else named only where
--- nothing else is, or a flask's: they give little else (1.15.14)
-local KEEPS = { sta = math.huge, maxhp = math.huge, armor = math.huge, hp5 = math.huge }
-
 local function Link(e) return ns.ItemLink and ns.ItemLink(e.itemID) or e.link end
 local function LinkInChat(e) ns.LinkInChat(Link(e)) end
 local CHATBOX
@@ -460,54 +516,107 @@ local function Tooltip(e, t)
 	if e.needs then t:AddLine(e.needs, 1, 0.3, 0.3) end
 end
 
---- Marks is:best among one purpose's rows (sorted, the strongest first); `w`: your weights.
-local function MarkBest(list, me, w)
-	local purpose = list[1].purpose
-	if NOT_NAMED[purpose] or ((purpose == "mana" or purpose == "drink") and not me.mana) then return end
-	local can = {}
-	for _, e in ipairs(list) do
-		if e.usableNow and e.score > 0 and (not ONLY_HAD[purpose] or e.carried) then can[#can + 1] = e end
-	end
-	if not can[1] then return end
+--- What you're judged as: a tank (Stamina weighs as much as any attribute), a healer.
+local function Tank(w) return (w.sta or 0) > 0 and w.sta >= math.max(w.str or 0, w.agi or 0, w.int or 0) end
+local function Healer(w) return (w.heal or 0) > (w.sp or 0) end
+
+--- Marks is:best among all the rows (`by`: { purpose: its rows, the strongest first }); `w`: your weights.
+local function MarkBest(by, me, w)
+	local function Can(e) return e.usableNow and e.score > 0 and (e.gotBy ~= "holiday" or e.have > 0) end -- (the holiday may be months away)
+	-- what's left out of the count: what only keeps you alive is a tank's to look for, health everyone's but a healer's
 	local had = {}
-	if (w.sta or 0) < 1 then for k, v in pairs(KEEPS) do had[k] = v end end
+	if not Tank(w) then
+		had.sta, had.armor, had.hp5, had.foe = math.huge, math.huge, math.huge, math.huge
+		if Healer(w) then had.maxhp = math.huge end
+	end
 	if (w.spi or 0) < 0.25 then had.spi = math.huge end -- (a fighter's Spirit: no brew for it)
-	if SEVERAL[purpose] then
-		-- (each next one by what it adds to those before it: 1.15.14, two elixirs of the same crit were named)
-		local first = 0
-		for _ = 1, CN.MANY do
-			local pick, most = nil, 0
-			for _, e in ipairs(can) do
-				local adds = not e.best and CN.Score(e, w, had) or 0
-				if adds > most then pick, most = e, adds end
-			end
-			if not pick or most < first * CN.WORTH then break end
-			pick.best = true
-			if first == 0 then first = most end
-			for k, v in pairs(pick.gives) do had[k] = math.max(had[k] or 0, v) end
-		end
-		if first == 0 then can[1].best = true end
-	elseif purpose == "poison" then
-		local seen = {}
-		for _, e in ipairs(can) do
-			if not seen[e.family] then seen[e.family], e.best = true, true end
-		end
-	elseif purpose == "weapon" and me.weapons[1] then
-		-- (the strongest for each weapon in hand: a sword's stone isn't a mace's)
-		for _, sub in ipairs(me.weapons) do
-			for _, e in ipairs(can) do
-				if not e.wield or Bit(e.wield, sub) then e.best = true; break end
-			end
-		end
-	else
-		-- (a tie is the first's; a holiday's only while you have it: the holiday may be months away)
+	local function First(purpose, worth, group)
 		local pick, most = nil, 0
-		for _, e in ipairs(can) do
-			local adds = (e.gotBy ~= "holiday" or e.have > 0) and ((SUM[purpose] or purpose == "flask") and e.score or CN.Score(e, w, had)) or 0
-			if adds > most then pick, most = e, adds end
+		for _, e in ipairs(by[purpose] or {}) do
+			local n = Can(e) and e.group == (group or false) and worth(e) or 0
+			if n > most then pick, most = e, n end
 		end
-		pick = pick or purpose ~= "buff" and can[1] or nil
-		if pick and (pick.gotBy ~= "holiday" or pick.have > 0) then pick.best = true end
+		if pick then pick.best = true end
+		return pick, most
+	end
+	local function Own(e) return e.score end
+	local function Adds(e) return CN.Score(e, w, had) end
+
+	-- a flask; and, when it's another, the one for Hyjal's raids
+	local flask, most = First("flask", Own)
+	for _, e in ipairs(by.flask or {}) do
+		local n = Can(e) and e.there and e.score + e.there or 0
+		if n > most then flask, most = e, n end
+	end
+	if flask then flask.best = true end
+
+	-- the strongest for each weapon in hand: a sword's stone isn't a mace's
+	if me.weapons[1] then
+		for _, sub in ipairs(me.weapons) do First("weapon", function(e) return (not e.wield or Bit(e.wield, sub)) and e.score or 0 end) end
+	else First("weapon", Own) end
+	local seen = {}
+	for _, e in ipairs(by.poison or {}) do
+		if STRIKING[e.family] and Can(e) and not seen[e.family] then seen[e.family], e.best = true, true end
+	end
+	for _, purpose in ipairs({ "fed", "boost" }) do if not First(purpose, Adds) then First(purpose, Own) end end
+
+	-- the buffs that count together: each next one by what it adds to those before it
+	local pool, first = {}, 0
+	for _, purpose in ipairs({ "elixir", "buff", "scroll" }) do
+		for _, e in ipairs(by[purpose] or {}) do if Can(e) and not e.group then pool[#pool + 1] = e end end
+	end
+	-- (what those of `set` but `skip` give, on top of `had`; `own`: a class's own buffs count as there)
+	local function Beside(set, skip, own)
+		local h = {}
+		for k, v in pairs(had) do h[k] = v end
+		for _, e in ipairs(set) do
+			if e ~= skip then for k, v in pairs(e.gives) do h[k] = math.max(h[k] or 0, v) end end
+		end
+		if own then for k, v in pairs(CLASS_BUFF) do h[k] = v end end
+		return h
+	end
+	-- (without the ones the others make needless: the Grizzly's Strength under Juju Power's, its crit the Mongoose's)
+	local function Needed(set)
+		local out = {}
+		for i, e in ipairs(set) do out[i] = e end
+		while true do
+			local at, least = nil, math.huge
+			for j, e in ipairs(out) do
+				if e.score < least and CN.Score(e, w, Beside(out, e, true)) <= first * CN.WORTH then at, least = j, e.score end
+			end
+			if not at then return out end
+			table.remove(out, at)
+		end
+	end
+	local function Worth(set) -- (all of them together, a stat once)
+		local all = { purpose = "elixir", gives = {} }
+		for _, e in ipairs(set) do for k, v in pairs(e.gives) do all.gives[k] = math.max(all.gives[k] or 0, v) end end
+		return CN.Score(all, w, Beside({}, nil, true))
+	end
+	local set = {}
+	while true do
+		local h, brings = Beside(set), Beside(set, nil, true)
+		local pick, best = nil, 0
+		for _, e in ipairs(pool) do
+			local n = CN.Score(e, w, brings) > first * CN.WORTH and CN.Score(e, w, h) or 0
+			if n > best then pick, best = e, n end
+		end
+		if not pick then break end
+		if first == 0 then first = best end
+		set[#set + 1] = pick
+	end
+	-- (without the needless ones; or one that does the work of two: the Mongoose for the Grizzly's crit and Cunning's Agility)
+	for _, e in ipairs(pool) do
+		local with = { e }
+		for _, o in ipairs(set) do if o ~= e then with[#with + 1] = o end end
+		with = Needed(with)
+		if #with < #set and Worth(with) >= Worth(set) * (1 - CN.WORTH) then set = with end
+	end
+	for _, e in ipairs(set) do e.best = true end
+	-- (a mage's own on the weapon beside the oil, when it does something for a spell)
+	First("weapon", function(e) return e.score > first * CN.WORTH and e.score or 0 end, "imbue")
+	for _, group in ipairs({ "blasted", "drink", "proc" }) do
+		First("buff", function(e) return e.score > first * CN.WORTH and e.score or 0 end, group)
 	end
 end
 
@@ -531,11 +640,11 @@ function CN.Rows()
 	local w = CN.Weights(me.level)
 	local I = ns.Integrations
 	local getIcon = C_Item and C_Item.GetItemIconByID
-	local out, list = {}, {}
+	local out, list, by = {}, {}, {}
 	local function Close()
 		if #list == 0 then return end
 		table.sort(list, Stronger)
-		MarkBest(list, me, w)
+		by[list[1].purpose] = list
 		for _, e in ipairs(list) do e.strongest = #out + 1; out[#out + 1] = e end
 		list = {}
 	end
@@ -560,7 +669,8 @@ function CN.Rows()
 			local row = {
 				key = it.id .. ":" .. it.purpose, kind = "supply", name = name, _lname = Lower(name), itemID = it.id, link = "item:" .. it.id,
 				icon = getIcon and Safe(getIcon, it.id) or nil, level = level,
-				purpose = it.purpose, onWeapon = it.purpose == "weapon" and ((it.gives.hit or it.wield and it.gives.crit) and "sharpen" or "oil") or false, gives = it.gives, family = it.family,
+				purpose = it.purpose, onWeapon = it.purpose == "weapon" and ((it.gives.hit or it.wield and it.gives.crit and not it.group) and "sharpen" or "oil") or false, gives = it.gives, family = it.family,
+				group = it.group or false, there = CN.There(it, w, me),
 				wield = it.wield, gotBy = source, ease = EASE[source] or 9, mainStat = main, score = score,
 				usableNow = now, needs = needs, conjured = it.conjured == true, carried = bags > 0, have = bags + bank, best = false,
 				detail = ns.Join(SEP, label, CN.Says(it), needs, level > 1 and L["Lv %d"]:format(level) or nil,
@@ -573,6 +683,7 @@ function CN.Rows()
 		end
 	end
 	Close()
+	MarkBest(by, me, w)
 	return out
 end
 

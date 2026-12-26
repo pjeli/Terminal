@@ -204,19 +204,27 @@ the game, for your level, class, professions, weapon and stat weights.
 
 | What | Source |
 |---|---|
-| Which items | DB2 `Item` (1.60.1.71619): class 0 (consumables) and 12 (Juju and the like, quest items that give a stat); the use spell through `ItemXItemEffect`, `ItemEffect` (`TriggerType` 0) |
+| Which items | DB2 `Item` (1.60.1.71619): class 0 (consumables), 7 (trade goods: only the oils filed there, 1.15.15) and 12 (Juju and the like, quest items that give a stat); the use spell through `ItemXItemEffect`, `ItemEffect` (`TriggerType` 0) |
 | What each does | DB2 `SpellEffect` of that spell and of those it triggers: healing (effect 10), mana (30), regeneration while seated (auras 84 and 85, per 5 seconds, times `SpellDuration`), a bandage's ticks (aura 8), stats (auras 29, 13, 34, 57, 69, 85, 99, 124, 135, 161, 290, 418, 674). Aura 227 of the "Well Fed" food hands its own amount to the buff it triggers |
 | Oils, stones, poisons, lures | the enchant the spell puts on (effects 54, 360): DB2 `SpellItemEnchantment`; the weapons a stone fits: DB2 `SpellEquippedItems` |
 | What each needs | DB2 `ItemSparse`: `RequiredLevel`, `AllowableClass`, `RequiredSkill` and its rank, `MinFactionID` and its standing |
 | Made by whom | DB2 `SkillLineAbility`, `SkillLine`: a class's skill line (conjured) or a profession's |
 | Left out | what works only in some areas (`SpellCastingRequirements`) or only in battlegrounds (`SpellMisc` `Attributes_3` 0x800), items named as tests, resistances |
 | Nobody's (1.15.14, flag `x`) | sets made for test characters, by their ids side by side: 287958-287980 and 288896-288900 (level 1 copies of high level potions, food, stones), 289081-289088 (the "Endless" elixirs); and what's made only by a recipe that takes an item the client has no more or names as deprecated (DB2 `SpellReagents`: Crystal Infused Bandage). Never listed unless you have one, though QuestieDB names droppers for four of them |
+| Counted beside each other (1.15.15) | flag `g`: the Blasted Lands' by the cooldown category they share (103), drinks by their spell's Inebriate effect (100), what a hit sets off (aura 42 on you, its chance from `SpellAuraOptions`), a mage's scrolls for a weapon by their class. Only the flasks' texts name a limit ("You can only have the effect of one flask at a time") |
+| Hyjal's flasks (1.15.15) | flag `h`: aura 4's points in per cent, of what the empty aura after it says (54 hit, 290 crit, 240 expertise, 342 haste) |
+| Only a closed raid's (1.15.15, flag `x`) | made by a recipe that wants the Zandalar Tribe's favor (`ItemSparse` `MinFactionID` 270, Zul'Gurub: the Brilliant oils, Major Troll's Blood); by hand Deadly Poison V (Ruins of Ahn'Qiraj) and Dirge's Kickin' Chimaerok Chops (QuestieDB: quest 8586, the Brood of Nozdormu's chain). Live, a quest wanting either standing gives nothing. Wowhead's raid page names Onyxia's Lair as the only returning raid at launch: look again when another opens |
+| Known without Questie (1.15.15, flag `o`) | Rumsey Rum Black Label and Dark, Scroll of Cat Familiar, Scroll of Imbue Greater Frost: their Wowhead pages have a source, QuestieDB none |
 | Another season's | items past 100000 that WoW Classic Era's `ItemSparse` (1.15.8.66129) has too: Season of Discovery's. Listed only when Questie knows where one is from, or you have it |
 | Where each is from | live: Questie's item data while it's installed |
 
 Checked by hand on December 26, 2026 (1.15.14), nothing taken from them: Wowhead's item pages (each of those four says
 "This item is not available to players"; the other new items asked about have a source), and the picks for every
 specialization at 60 against the guides of Skycoach, RankedBoost and Warcraft Tavern.
+
+Again for 1.15.15, by hand, nothing taken from them: Wowhead's "Enchants & Consumables" guides of 19 specializations. They
+settled how the buffs count together ("Elixirs / Juju, limit: 1 per buff type"), that Fortitude, Arcane Intellect and
+Divine Spirit take the place of an elixir's Stamina, Intellect and Spirit, and what the list hadn't.
 
 The amounts are the averages the client states. The durations of the stat elixirs are the server's to change (a hotfix
 of December 11, 2026 made them an hour): Terminal doesn't say them.

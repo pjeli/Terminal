@@ -4027,4 +4027,6 @@ L["conjured"] = "魔法制造"
 L["the best consumables"] = "最佳消耗品"
 L["then takes back %s"] = "随后扣除%s"
 L["without Questie, some may be impossible to get"] = "没有 Questie，部分物品可能无法获得"
+L["all of these count together, one flask at a time"] = "以下效果可以叠加，合剂只能同时使用一种"
+L["who hits you takes %d more damage a hit"] = "击中你的敌人每次受击额外承受%d点伤害"
 --@end-do-not-package@

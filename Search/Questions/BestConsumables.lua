@@ -3,7 +3,7 @@ local L = ns.L
 
 -- "best consumables", "best healing potion", "best food", "best agility elixir", "best sharpening stone", "best
 -- bandage": Providers/Consumables.lua's list (@supply, 1.15.13), asked in plain words, and its filters:
---   is:best          the strongest you can use now, one a purpose
+--   is:best          the set to be prepared with: what gives you stats and counts together, the strongest you can use now
 --   purpose:         what it's for (healing, food, elixir, weapon...) or what it gives (purpose:agility): purpose:a|b either
 --   sort:strongest   by purpose, the strongest for you first
 
@@ -115,7 +115,7 @@ function BC.Question(text)
 	if weapon and (stone or buff) then Add(q.purposes, "weapon") elseif weapon and not q.purposes[1] then return nil end
 	if food then
 		if #q.stats > 0 or buff or t:find(" well fed ", 1, true) then Add(q.purposes, "bufffood")
-		else Add(q.purposes, "food"); Add(q.purposes, "bufffood") end
+		else Add(q.purposes, "bufffood") end -- (1.15.15, the player: not what only fills you)
 	end
 	if potion then
 		if healing or mana then
@@ -141,10 +141,10 @@ function BC.Line(q)
 	return table.concat(parts, " ") .. " "
 end
 
-function BC.Footer()
+function BC.Footer(q)
 	local F = ns.Filters
 	local _, role = nil, (F.MyWeightSets()[1] or {})[2]
-	return ns.Join(SEP, role and L["The strongest you can use now, stats judged for %s (.weights)"]:format(F.ROLE_SAY[role] or role)
+	return ns.Join(SEP, q and #q.purposes + #q.stats == 0 and L["all of these count together, one flask at a time"] or nil, role and L["The strongest you can use now, stats judged for %s (.weights)"]:format(F.ROLE_SAY[role] or role)
 		or L["The strongest you can use now, stats judged by .weights"], not CN.Sure() and L["without Questie, some may be impossible to get"] or nil)
 end
 function BC.None()

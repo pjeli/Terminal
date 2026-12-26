@@ -14,9 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.14", when = "in testing",
+		v = "1.15.15", when = "in testing",
 		items = {
-			"\"Best consumables\" lists the strongest food, potions, elixirs and more you can use now, judged for your spec; \"best healing potion\" or \"best agility food\" list one kind.",
+			"\"Best consumables\" lists what to be prepared with for your spec: elixirs, food, flask, oils and more that all count together, only what gives you stats. \"Best healing potion\" or \"best agility food\" list one kind.",
 			"\"What can i craft for profit\" and \"cheapest boots enchant\" weigh the mats against auction house prices.",
 			"\"Mats for 5 thorium belts\" counts them together, and \"raw mats for arcanite reaper\" goes down to the ore and herbs.",
 			"\"Which alt can make thorium belt\" and \"what can my alts craft\" list your other characters' recipes.",

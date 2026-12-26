@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.15.15 (in testing)
+
+- "Best consumables" is now a whole set that counts together, as Wowhead's guides of each specialization have it: elixirs,
+  Juju and scrolls all stack, one for each thing they give, so a Fury warrior gets Elixir of the Mongoose, Elixir of the
+  Phalanx, Elixir of Minor Force, Juju Power and Juju Might side by side. It used to drop most of them.
+- Beside them: one from the Blasted Lands (R.O.I.D.S.), a drink (Rumsey Rum Black Label), Dragonbreath Chili, and a second
+  flask for Hyjal's raids where one is better there. The footer says that all of it counts together, one flask at a time.
+- Only what gives you stats is in it: no plain food, water, bandages, healing or mana potions. "best bandage", "best healing
+  potion" and the like still answer; "best food" lists only food that buffs you.
+- Added what was missing: Lesser Mana Oil, Lesser Wizard Oil, Frost and Shadow Oil, Elixir of Minor Force, Gift of Arthas,
+  Dragonbreath Chili, Rumsey Rum Black Label.
+- Taken out until their raid opens: Brilliant Wizard and Mana Oil, Major Troll's Blood, Spirit of Zanza, Deadly Poison V,
+  Dirge's Kickin' Chimaerok Chops.
+
 ## 1.15.14 (in testing)
 
 - **Best consumables, checked against Wowhead and the class guides:**

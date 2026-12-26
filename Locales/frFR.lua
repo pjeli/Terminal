@@ -4027,4 +4027,6 @@ L["conjured"] = "invoqué"
 L["the best consumables"] = "les meilleurs consommables"
 L["then takes back %s"] = "puis en reprend %s"
 L["without Questie, some may be impossible to get"] = "sans Questie, certains sont peut-être introuvables"
+L["all of these count together, one flask at a time"] = "tous se cumulent, un seul flacon à la fois"
+L["who hits you takes %d more damage a hit"] = "qui vous frappe subit %d dégâts de plus par coup"
 --@end-do-not-package@

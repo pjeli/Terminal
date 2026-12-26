@@ -4027,4 +4027,6 @@ L["conjured"] = "сотворено"
 L["the best consumables"] = "лучшие расходуемые предметы"
 L["then takes back %s"] = "затем отнимает %s"
 L["without Questie, some may be impossible to get"] = "без Questie часть предметов может быть недоступна"
+L["all of these count together, one flask at a time"] = "всё это действует вместе, но настой только один"
+L["who hits you takes %d more damage a hit"] = "ударивший вас получает на %d больше урона за удар"
 --@end-do-not-package@

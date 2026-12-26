@@ -685,12 +685,21 @@ def locks(check):
 CONS_STAT = {"0": "str", "1": "agi", "2": "sta", "3": "int", "4": "spi"}
 CONS_SCHOOL = {2: "holy", 4: "fire", 8: "nature", 16: "frost", 32: "shadow", 64: "arcane"}
 CONS_CREATE = {"24", "157"} # (Create Item)
+CONS_THERE = {"54": "tohit", "290": "crit", "240": "expertise", "342": "haste"}
 # The items this client has that nobody is given (1.15.14): sets of level 1 copies and endless elixirs with ids side by
 # side, made for test characters. No vendor, quest or recipe has one; QuestieDB lists droppers for four of them, and
 # each of those four's Wowhead page says "This item is not available to players" (read December 26, 2026).
 CONS_KITS = [(287958, 287980), (288896, 288900), (289081, 289088)]
+# What only a raid not open on WoW Forever gives (1.15.15; Onyxia's Lair is the one returning raid so far): what a recipe
+# wanting the Zandalar Tribe's favor makes (Zul'Gurub's; the client says which: the Brilliant oils), and by hand Deadly
+# Poison V, whose book drops in the Ruins of Ahn'Qiraj, and Dirge's Kickin' Chimaerok Chops, whose recipe ends a chain of
+# the Brood of Nozdormu's (QuestieDB: quest 8586 after 8301). To be looked at again when one opens.
+CONS_CLOSED, CONS_LATER = {"270"}, {"20844", "21023"}
+# Had, though Questie knows no way: Rumsey Rum Black Label and Dark, and the mages' Scrolls of Cat Familiar and of Imbue
+# Greater Frost, out of a Bundle of Scrolls (their Wowhead pages, read December 26, 2026)
+CONS_KNOWN = {"21151", "21114", "277493", "277501"}
 # (in the order a list says them: what a raid is prepared with, then what mends you, then what's asked for by name)
-CONS_ORDER = ["flask", "elixir", "weapon", "poison", "fed", "scroll", "boost", "buff", "heal", "mana", "stone", "gem",
+CONS_ORDER = ["flask", "weapon", "poison", "elixir", "fed", "boost", "buff", "scroll", "heal", "mana", "stone", "gem",
     "bandage", "food", "drink", "protect", "lure"]
 
 def consumables(check):
@@ -734,8 +743,31 @@ def consumables(check):
                 else:
                     made[x["EffectItemType"]].add(lines.get(r["SkillLine"], {}).get("CategoryID", ""))
 
+    # the recipes that teach what makes an item: { item: { recipe } } (1.15.15)
+    recipe = {r["ID"]: r for r in db2("ItemSparse") if items.get(r["ID"], {}).get("ClassID") == "9"}
+    taught = defaultdict(set)
+    for r in recipe:
+        for e in uses[r]:
+            for s in [e["SpellID"]] + [x["EffectTriggerSpell"] for x in by_spell.get(e["SpellID"], ())]:
+                for x in by_spell.get(s, ()):
+                    if x["Effect"] in CONS_CREATE and x["EffectItemType"] != "0":
+                        taught[x["EffectItemType"]].add(r)
+    odds = {r["SpellID"]: r["ProcChance"] for r in db2("SpellAuraOptions")}
+
     def amount(x):
         return float(x["EffectBasePointsF"])
+
+    def drunk(sid, depth=0):
+        return any(x["Effect"] == "100" or (x["Effect"] == "64" and depth < 2 and drunk(x["EffectTriggerSpell"], depth + 1))
+            for x in by_spell.get(sid, ()))
+
+    def strikes(sid, pct):
+        """What a hit sets off: { pct: the chance, hit<school>: its damage }."""
+        for x in by_spell.get(sid, ()):
+            if x["Effect"] == "2" and amount(x) > 0:
+                school = CONS_SCHOOL.get(int(misc_of.get(sid, {}).get("SchoolMask", 0)))
+                if school: return {"pct": float(pct), "hit" + school: amount(x)}
+        return {}
 
     def stats_of(sid, given=None, depth=0, seated=False):
         """The stats a spell gives while it lasts: { key: amount } (less than 0: a brew that takes one). `given`: the
@@ -764,6 +796,7 @@ def consumables(check):
             elif aura == "13":
                 mask = int(misc)
                 if mask & 126 == 126: out["sp"] += n
+                elif mask == 1: out["hit"] += n # (physical damage: a hit's)
                 elif mask in CONS_SCHOOL: out[CONS_SCHOOL[mask]] += n
             elif aura == "135": out["heal"] += n
             elif aura == "99": out["ap"] += n
@@ -779,6 +812,11 @@ def consumables(check):
             elif aura == "69":
                 mask = int(misc)
                 if mask in CONS_SCHOOL: out["abs" + CONS_SCHOOL[mask]] += n
+        for x in by_spell.get(sid, ()): # (set off by a hit: your own a burst, 1.15.15; an enemy's, what it then takes)
+            if x["Effect"] == "6" and x["EffectAura"] == "42":
+                out.update(strikes(x["EffectTriggerSpell"], odds.get(sid, 0)))
+                for y in by_spell.get(x["EffectTriggerSpell"], ()):
+                    if y["EffectAura"] == "14" and y["EffectMiscValue_0"] == "1": out["foe"] += amount(y)
         return out
 
     def meal(sid, seated, depth=0):
@@ -801,7 +839,8 @@ def consumables(check):
     for it in db2("ItemSparse"):
         i, name = it["ID"], it["Display_lang"]
         kind = items.get(i)
-        if not kind or kind["ClassID"] not in ("0", "12") or UNUSED_ITEM.match(name) or re.search(r"\[(DNT|PH)\]|\bTEST\b|^UNUSED|^Runecarving Test", name):
+        # (7, trade goods: an oil the client files there, 1.15.15: Lesser Wizard and Lesser Mana Oil)
+        if not kind or kind["ClassID"] not in ("0", "7", "12") or UNUSED_ITEM.match(name) or re.search(r"\[(DNT|PH)\]|\bTEST\b|^UNUSED|^Runecarving Test", name):
             continue
         if it["RequiredPVPRank"] != "0":
             continue
@@ -821,7 +860,9 @@ def consumables(check):
             stats = stats_of(sid, seated=seated)
             coat = [x for x in by_spell[sid] if x["Effect"] in ("54", "360")]
             allow = int(it["AllowableClass"])
-            if cls == "0" and coat:
+            if cls == "7" and not coat:
+                continue
+            if cls in ("0", "7") and coat:
                 en = enchants.get(coat[0]["EffectMiscValue_0"], {})
                 label = en.get("Name_lang", "")
                 lure = re.match(r"Fishing Lure \+(\d+)$", label)
@@ -836,7 +877,9 @@ def consumables(check):
                 else:
                     s = defaultdict(float)
                     for j in range(3):
-                        if en.get(f"Effect_{j}") == "2": # (damage a hit)
+                        if en.get(f"Effect_{j}") == "1": # (a chance on hit: Frost and Shadow Oil, 1.15.15)
+                            s.update(strikes(en[f"EffectArg_{j}"], en[f"EffectPointsMin_{j}"]))
+                        elif en.get(f"Effect_{j}") == "2": # (damage a hit)
                             s["hit"] += float(en[f"EffectPointsMin_{j}"])
                         elif en.get(f"Effect_{j}") == "3": # (an equip spell: its stats)
                             for k, v in stats_of(en[f"EffectArg_{j}"]).items():
@@ -846,6 +889,7 @@ def consumables(check):
                         w = wields.get(sid)
                         if w and w["EquippedItemSubclass"] not in ("0", "-1"):
                             extra.append("w" + w["EquippedItemSubclass"])
+                        if allow == 128: extra.append("gimbue") # (a mage's own, beside an oil)
             elif cls == "0" and (heals >= 50 or mana >= 50) and heals < 5000 and mana < 5000:
                 both = {k: v for k, v in (("hp", heals), ("mana", mana)) if v}
                 # (a "discolored" potion: a script, a second effect whose points are the per cent of it lost over time)
@@ -872,11 +916,24 @@ def consumables(check):
                 elif lasts.get(sid, 0) >= 300000: got.append(("buff", stats)) # (five minutes: not a moment's trick)
             if not got:
                 continue
+            # (what counts beside everything else, one at a time: the Blasted Lands' by their shared cooldown, a drink that
+            # makes you drunk, what a hit sets off: 1.15.15)
+            if got[0][0] == "buff":
+                if e["SpellCategoryID"] == "103": extra.append("gblasted")
+                elif drunk(sid): extra.append("gdrink")
+                elif "pct" in stats: extra.append("gproc")
+            # (Hyjal's flasks: aura 4's points are per cent, and the empty aura after it says of what)
+            if got[0][0] == "flask" and any(x["EffectAura"] == "4" for x in by_spell[sid]):
+                k = next((CONS_THERE[x["EffectAura"]] for x in by_spell[sid] if x["EffectAura"] in CONS_THERE), None)
+                n = next(amount(x) for x in by_spell[sid] if x["EffectAura"] == "4")
+                if k: extra.append(f"h{k}{n:g}")
+            if i in CONS_KNOWN: extra.append("o")
             if made.get(i):
                 # (7: a class's spells, conjured or a poison; else a profession's recipe)
                 extra.append("c" if "7" in made[i] else "m")
             if i in season: extra.append("z")
-            if (i in unmade and not made.get(i)) or any(a <= int(i) <= b for a, b in CONS_KITS): extra.append("x")
+            if (i in unmade and not made.get(i)) or any(a <= int(i) <= b for a, b in CONS_KITS) or i in CONS_LATER or (
+                    taught.get(i) and all(recipe[r]["MinFactionID"] in CONS_CLOSED for r in taught[i])): extra.append("x")
             if it["MinFactionID"] != "0": extra.append(f"r{it['MinFactionID']}.{it['MinReputation']}")
             if allow > 0 and allow & 0x5FF != 0x5FF: extra.append(f"k{allow}")
             if it["RequiredSkill"] != "0":
