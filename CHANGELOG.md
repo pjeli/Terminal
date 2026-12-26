@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.14 (in testing)
+
+- **Best consumables, checked against Wowhead and the class guides:**
+  - Items nobody can get are gone: the "Endless" elixirs, the level 1 Superior potions and the other copies made for test
+    characters, and a bandage whose recipe takes a removed item.
+  - The sharpening stone, weightstone or oil is near the top of the list, one for each weapon in your hands, and one is
+    named with no weapon in hand too. An item whose name hasn't loaded yet is no longer left out.
+  - Added the short fight potions (Major Frenzy, Spellblasting, Mender's...), with the best one named.
+  - Better picks: a second elixir counts only for what it adds to the first, critical strike is worth more as you level
+    (the Elemental Sharpening Stone at 60), tank elixirs are named for tanks only, and hunters get Agility food.
+  - A holiday's sweets are named only while you have one, and what a quest gives only from the level the quest takes.
+
 ## 1.15.13 (in testing)
 
 - **Best consumables:** "best consumables" lists the strongest you can use now, one of each: healing and mana potion,
@@ -9,24 +21,6 @@
 - What each does comes from the game's own tables. Stats are judged by your `.weights`, talents or Pawn scale; your level,
   class, professions, standing and weapon decide what you can use. With Questie, only what can be had is listed. Between
   equals, a mage's conjured food comes first, then what you carry. A "discolored" potion counts for the healing it leaves.
-
-## 1.15.12 (in testing)
-
-- **Craft for profit:** "what can i craft for profit", "most profitable tailoring recipes" (`@recipe sort:profit`,
-  `profit:>50s`) list your recipes by what one brings at TradeSkillMaster's or Auctionator's prices: the auction house's
-  price less its 5% cut and the mats, each row with the sum. "What can my alts craft for profit" asks your alts' recipes.
-- **The cheapest craft:** "cheapest boots enchant", "cheapest way to level tailoring" (`sort:craftcost`, `craftcost:<1g`)
-  put the cheapest mats first. A mat with no price that vendors sell is named beside the sum; with any other, no cost is
-  given.
-
-## 1.15.12 (in testing)
-
-- **Craft for profit:** "what can i craft for profit", "most profitable tailoring recipes" (`@recipe sort:profit`,
-  `profit:>50s`) list your recipes by what one brings at TradeSkillMaster's or Auctionator's prices: the auction house's
-  price less its 5% cut and the mats, each row with the sum. "What can my alts craft for profit" asks your alts' recipes.
-- **The cheapest craft:** "cheapest boots enchant", "cheapest way to level tailoring" (`sort:craftcost`, `craftcost:<1g`)
-  put the cheapest mats first. A mat with no price that vendors sell is named beside the sum; with any other, no cost is
-  given.
 
 ## 1.15.12 (in testing)
 

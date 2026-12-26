@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.13", when = "in testing",
+		v = "1.15.14", when = "in testing",
 		items = {
 			"\"Best consumables\" lists the strongest food, potions, elixirs and more you can use now, judged for your spec; \"best healing potion\" or \"best agility food\" list one kind.",
 			"\"What can i craft for profit\" and \"cheapest boots enchant\" weigh the mats against auction house prices.",

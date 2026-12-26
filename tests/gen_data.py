@@ -685,8 +685,13 @@ def locks(check):
 CONS_STAT = {"0": "str", "1": "agi", "2": "sta", "3": "int", "4": "spi"}
 CONS_SCHOOL = {2: "holy", 4: "fire", 8: "nature", 16: "frost", 32: "shadow", 64: "arcane"}
 CONS_CREATE = {"24", "157"} # (Create Item)
-CONS_ORDER = ["heal", "mana", "stone", "gem", "bandage", "food", "drink", "fed", "flask", "elixir", "scroll", "boost", "buff",
-    "weapon", "poison", "protect", "lure"]
+# The items this client has that nobody is given (1.15.14): sets of level 1 copies and endless elixirs with ids side by
+# side, made for test characters. No vendor, quest or recipe has one; QuestieDB lists droppers for four of them, and
+# each of those four's Wowhead page says "This item is not available to players" (read December 26, 2026).
+CONS_KITS = [(287958, 287980), (288896, 288900), (289081, 289088)]
+# (in the order a list says them: what a raid is prepared with, then what mends you, then what's asked for by name)
+CONS_ORDER = ["flask", "elixir", "weapon", "poison", "fed", "scroll", "boost", "buff", "heal", "mana", "stone", "gem",
+    "bandage", "food", "drink", "protect", "lure"]
 
 def consumables(check):
     # An item's use is a spell (ItemXItemEffect, ItemEffect with TriggerType 0), and what the spell does its effects
@@ -717,11 +722,17 @@ def consumables(check):
     enchants = {r["ID"]: r for r in db2("SpellItemEnchantment")}
     # what a class or a profession makes: the items its spells create (SkillLineAbility: a skill line teaches the spell)
     lines = {r["ID"]: r for r in db2("SkillLine")}
-    made = defaultdict(set)
+    # (1.15.14: not a recipe that takes an item the client has no more, or names as deprecated: Crystal Infused Bandage)
+    sparse = {r["ID"]: r["Display_lang"] for r in db2("ItemSparse")}
+    takes = {r["SpellID"]: [r[f"Reagent_{j}"] for j in range(8) if r[f"Reagent_{j}"] != "0"] for r in db2("SpellReagents")}
+    made, unmade = defaultdict(set), set()
     for r in db2("SkillLineAbility"):
         for x in by_spell.get(r["Spell"], ()):
             if x["Effect"] in CONS_CREATE and x["EffectItemType"] != "0":
-                made[x["EffectItemType"]].add(lines.get(r["SkillLine"], {}).get("CategoryID", ""))
+                if any(UNUSED_ITEM.match(sparse.get(m, "deprecated")) for m in takes.get(r["Spell"], ())):
+                    unmade.add(x["EffectItemType"])
+                else:
+                    made[x["EffectItemType"]].add(lines.get(r["SkillLine"], {}).get("CategoryID", ""))
 
     def amount(x):
         return float(x["EffectBasePointsF"])
@@ -799,7 +810,9 @@ def consumables(check):
             if e["TriggerType"] != "0" or sid in areas or not by_spell.get(sid):
                 continue
             cls, sub, s, got, extra = kind["ClassID"], kind["SubclassID"], {}, [], []
-            potion = e["SpellCategoryID"] == "4" # (the potions' shared cooldown)
+            # (the potions' shared cooldown, or the game's own word for it: 1.15.14, the Frenzy, Spellblasting and Mender's
+            # potions carry no cooldown category)
+            potion = e["SpellCategoryID"] == "4" or (cls == "0" and sub == "1")
             heals = sum(amount(x) for x in by_spell[sid] if x["Effect"] == "10" and x["EffectMiscValue_0"] == "0")
             mana = sum(amount(x) for x in by_spell[sid] if x["Effect"] == "30" and x["EffectMiscValue_0"] == "0")
             ticks = sum(amount(x) * lasts.get(sid, 0) / (int(x["EffectAuraPeriod"]) or 1000) for x in by_spell[sid] if x["EffectAura"] == "8")
@@ -863,6 +876,7 @@ def consumables(check):
                 # (7: a class's spells, conjured or a poison; else a profession's recipe)
                 extra.append("c" if "7" in made[i] else "m")
             if i in season: extra.append("z")
+            if (i in unmade and not made.get(i)) or any(a <= int(i) <= b for a, b in CONS_KITS): extra.append("x")
             if it["MinFactionID"] != "0": extra.append(f"r{it['MinFactionID']}.{it['MinReputation']}")
             if allow > 0 and allow & 0x5FF != 0x5FF: extra.append(f"k{allow}")
             if it["RequiredSkill"] != "0":

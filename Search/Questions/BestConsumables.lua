@@ -147,7 +147,6 @@ function BC.Footer()
 	return ns.Join(SEP, role and L["The strongest you can use now, stats judged for %s (.weights)"]:format(F.ROLE_SAY[role] or role)
 		or L["The strongest you can use now, stats judged by .weights"], not CN.Sure() and L["without Questie, some may be impossible to get"] or nil)
 end
-function BC.None(q)
-	if q and (q.purposes[1] == "weapon" or q.purposes[1] == "sharpening") and #CN.Me().weapons == 0 then return { ns.NoteRow(L["You have no weapon in hand"]) } end
+function BC.None()
 	return { ns.NoteRow(L["None you can use now"]) }
 end

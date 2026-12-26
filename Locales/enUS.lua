@@ -2601,7 +2601,6 @@ L["You have every item on that list"] = true
 L["You have it"] = true
 L["You have no Lockpicking (rogues pick locks)"] = true
 L["You have no profession a trainer teaches yet"] = true
-L["You have no weapon in hand"] = true
 L["You haven't learned Fishing: a fishing trainer teaches it"] = true
 L["You haven't met them yet"] = true
 L["You invited %s to %s: waiting for their yes (%d min left)"] = true

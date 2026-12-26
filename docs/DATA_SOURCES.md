@@ -210,15 +210,21 @@ the game, for your level, class, professions, weapon and stat weights.
 | What each needs | DB2 `ItemSparse`: `RequiredLevel`, `AllowableClass`, `RequiredSkill` and its rank, `MinFactionID` and its standing |
 | Made by whom | DB2 `SkillLineAbility`, `SkillLine`: a class's skill line (conjured) or a profession's |
 | Left out | what works only in some areas (`SpellCastingRequirements`) or only in battlegrounds (`SpellMisc` `Attributes_3` 0x800), items named as tests, resistances |
+| Nobody's (1.15.14, flag `x`) | sets made for test characters, by their ids side by side: 287958-287980 and 288896-288900 (level 1 copies of high level potions, food, stones), 289081-289088 (the "Endless" elixirs); and what's made only by a recipe that takes an item the client has no more or names as deprecated (DB2 `SpellReagents`: Crystal Infused Bandage). Never listed unless you have one, though QuestieDB names droppers for four of them |
 | Another season's | items past 100000 that WoW Classic Era's `ItemSparse` (1.15.8.66129) has too: Season of Discovery's. Listed only when Questie knows where one is from, or you have it |
 | Where each is from | live: Questie's item data while it's installed |
+
+Checked by hand on December 26, 2026 (1.15.14), nothing taken from them: Wowhead's item pages (each of those four says
+"This item is not available to players"; the other new items asked about have a source), and the picks for every
+specialization at 60 against the guides of Skycoach, RankedBoost and Warcraft Tavern.
 
 The amounts are the averages the client states. The durations of the stat elixirs are the server's to change (a hotfix
 of December 11, 2026 made them an hour): Terminal doesn't say them.
 
 ## Not used
 
-- Wowhead: its robots.txt doesn't allow automated reading, and it has no public interface.
+- Wowhead: its robots.txt doesn't allow automated reading, and it has no public interface. (Single pages are looked at by
+  hand to check a doubt; no data comes from it.)
 - Other addons' tables: Terminal doesn't copy another addon's data. Where another addon has what Terminal needs
   (Questie's dungeon doors), Terminal reads it in the game through that addon's public interface, and says so in chat
   when it can't. OneForAll - Forever has no interface: its tables (Library Books, hunter pets, the armory, the

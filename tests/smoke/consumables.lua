@@ -22,31 +22,42 @@ do -- the data: every purpose has its label, every item its numbers
 	check(item["6662boost"] and not item["6662elixir"], "Elixir of Giant Growth lasts two minutes: a potion for a fight")
 	check(item["14529bandage"].skill == 129 and item["14529bandage"].rank == 200, "a bandage needs First Aid, by the line you see")
 	check(item["13724food"].faction == 529 and item["241650heal"].season, "Argent Dawn's biscuits need a standing; another season's are marked")
+	-- (1.15.14, the player: "it has beta items in it")
+	for _, id in ipairs({ "289087elixir", "289082elixir", "288896heal", "288897mana", "287980weapon", "23684bandage" }) do
+		check(item[id] and item[id].never and CN.From(item[id]) == false, "a test character's, or made of a removed item: nobody's " .. id)
+	end
+	check(not item["18262weapon"].never and not item["14530bandage"].never and not item["291005lure"].never, "the real ones stay")
+	check(item["250943boost"] and item["250943boost"].gives.ap == 80 and item["250937boost"].gives.sp == 47 and item["250949boost"].gives.heal == 88,
+		"the half minute potions: Major Frenzy, Spellblasting, Mender's")
 	for id, words in pairs(BC.PURPOSE) do check(CN.LABEL[id] or id == "sharpen" or id == "oil", "purpose:" .. words[1] .. " is a purpose") end
 end
 
 -- the game as the tests have it: a level 45 warrior with a sword, First Aid 210
 local was = { class = _G.UnitClass, level = _G.UnitLevel, inv = _G.GetInventoryItemID, instant = C_Item.GetItemInfoInstant, name = C_Item.GetItemNameByID,
 	count = C_Item.GetItemCount, profs = ns.Professions.PlayerProfessions, field = I.ItemField, weights = F.MyWeights, sets = F.MyWeightSets,
-	rep = rawget(_G, "C_Reputation"), easy = ns.db.easyMode }
+	rep = rawget(_G, "C_Reputation"), easy = ns.db.easyMode, db = ns.QuestieData.DB }
 local me = { "Warrior", "WARRIOR", 1 }
-local level, weapon, aid, reaction, held = 45, 7, 210, 4, {}
+local level, weapon, off, aid, reaction, held = 45, 7, nil, 210, 4, {}
 local w = { str = 1, agi = 0.5, ap = 0.5, crit = 6, dps = 7, sta = 0.4, armor = 0.01 }
 _G.UnitClass = function() return me[1], me[2], me[3] end
 _G.UnitLevel = function() return level end
-_G.GetInventoryItemID = function(_, slot) return slot == 16 and weapon and 990001 or nil end
-C_Item.GetItemInfoInstant = function(id) if id == 990001 then return id, "Weapon", "", "", "", 2, weapon end return was.instant and was.instant(id) end
-C_Item.GetItemNameByID = function(id) return "Thing " .. id end
+_G.GetInventoryItemID = function(_, slot) return slot == 16 and weapon and 990001 or slot == 17 and off and 990002 or nil end
+C_Item.GetItemInfoInstant = function(id) if id == 990001 then return id, "Weapon", "", "", "", 2, weapon elseif id == 990002 then return id, "Weapon", "", "", "", 2, off end return was.instant and was.instant(id) end
+C_Item.GetItemNameByID = function(id) return not (_G.CONS_NAMELESS and id == 12404) and "Thing " .. id or nil end
 C_Item.GetItemCount = function(id) return held[id] or 0 end
 ns.Professions.PlayerProfessions = function() return { { name = "First Aid", skillLine = 129, rank = aid } } end
 F.MyWeights = function() return w end
 F.MyWeightSets = function() return { { w, "arms" } } end
 _G.C_Reputation = { GetFactionDataByID = function(id) return { name = "Argent Dawn", reaction = reaction } end }
-local sold, known = { [159] = true }, true
+local sold, known, given, nameless = { [159] = true }, true, {}, {}
+ns.QuestieData.DB = function() return { QueryQuestSingle = function(q, field) return field == "zoneOrSort" and (q == 9 and -22 or 1377) or field == "requiredLevel" and q * 10 or nil end } end
 I.ItemField = function(id, field)
 	if not known then return nil end
 	if field == "vendors" and sold[id] then return { 1 } end
-	if field == "npcDrops" and id == 12820 then return { 2 } end
+	if field == "npcDrops" and (id == 12820 or id == 289087 or id == 288896) then return { 2 } end
+	if field == "questRewards" then return given[id] end
+	if field == "itemDrops" and id == 22239 then return { 21812 } end
+	if field == "name" and nameless[id] then return "Questie " .. id end
 	return nil
 end
 
@@ -69,7 +80,7 @@ local ok, err = pcall(function()
 	-- a tie: the one you carry
 	sold[8932], sold[8950], held[8950] = true, true, 3
 	CN.Forget()
-	check(First("best food", 2) == "8950 8932", "as filling, the one you carry first: " .. First("best food", 3))
+	check(First("@supply purpose:food is:usable sort:strongest", 2) == "8950 8932", "as filling, the one you carry first: " .. First("@supply purpose:food is:usable sort:strongest", 3))
 	-- what can be had
 	check(not Ids("@supply purpose:food"):find("12763", 1, true), "a food nobody can get isn't listed")
 	held[12763] = 1
@@ -82,9 +93,61 @@ local ok, err = pcall(function()
 	check(First("best sharpening stone") == "12404" and not Ids("best sharpening stone"):find("12643", 1, true), "a sword's stones, no weightstone: " .. Ids("best sharpening stone"))
 	weapon = 4 -- (a mace)
 	check(First("best weightstone") == "12643", "a mace's: " .. Ids("best weightstone"))
-	weapon = nil
-	check(UI:SearchText("best sharpening stone")[1].name == L["You have no weapon in hand"] or Ids("best sharpening stone"):find("weapon", 1, true), "no weapon in hand: said")
-	weapon = 7
+	-- (1.15.14: nothing in hand, or a fishing pole: a list without a stone reads as if there were none)
+	for _, hand in ipairs({ false, 20 }) do
+		weapon = hand or nil
+		check(Ids("best sharpening stone"):find("12404", 1, true) and Ids("best consumables"):find("12[46][04][43]") ~= nil, "no weapon to sharpen in hand: stones all the same: " .. tostring(hand))
+	end
+	-- a weapon in each hand: a stone for each
+	weapon, off = 7, 4
+	local two = Ids("@supply is:best purpose:weapon")
+	check(two == "12404 12643" or two == "12643 12404", "a sword and a mace: a stone and a weightstone: " .. two)
+	off = 7
+	check(Ids("@supply is:best purpose:weapon") == "12404", "two swords: one row: " .. Ids("@supply is:best purpose:weapon"))
+	off = nil
+	-- a name the game hasn't loaded: Questie's, not a missing row
+	_G.CONS_NAMELESS, nameless[12404] = true, true
+	check(Ids("best sharpening stone"):find("12404", 1, true) ~= nil, "a stone whose name isn't loaded is listed: " .. Ids("best sharpening stone"))
+	_G.CONS_NAMELESS = nil
+	-- a fighter's list at 60, by Terminal's own weights: what the guides name (1.15.14)
+	local function Best(purpose) local t = Ids("@supply is:best purpose:" .. purpose .. " sort:strongest") return t end
+	local mine = w
+	w, level = F.ROLES.WARRIOR[2][2], 60
+	check(Best("weapon") == "18262", "fury, 60: the Elemental Sharpening Stone: " .. Best("weapon"))
+	check(Best("elixir") == "250351 246948" or Best("elixir") == "250351 12820", "Grizzly and Firewater: no second elixir of the same crit, no tank's: " .. Best("elixir"))
+	check(Best("bufffood") == "20452" or Best("bufffood") == "250071", "as much attack power either way: the Strength food: " .. Best("bufffood"))
+	check(Best("statpotion") == "13442", "Mighty Rage Potion: " .. Best("statpotion"))
+	check(Best("flask") == "13510", "Flask of the Titans: " .. Best("flask"))
+	local at = {}
+	ns:Changed("supply")
+	for i, e in ipairs(UI:SearchText("best consumables")) do at[e.purpose] = at[e.purpose] or i end
+	check(at.flask == 1 and at.weapon <= 5 and at.weapon < at.heal and at.heal < at.food, "the stone is among the first, not below what the window shows: " .. tostring(at.weapon))
+	level = 45
+	check(Best("weapon") == "12404", "45: the Dense one")
+	w, level = F.ROLES.WARRIOR[3][2], 60
+	check(Best("elixir"):find("^250329") ~= nil and Best("statpotion") == "13455", "protection: Phalanx first, Greater Stoneshield: " .. Best("elixir"))
+	-- a hunter: attack power counted once, a melee stone's crit not at all
+	me, w = { "Hunter", "HUNTER", 3 }, F.ROLES.HUNTER[1][2]
+	check(Best("bufffood") == "250069" or Best("bufffood") == "250072", "a hunter's Agility food: " .. Best("bufffood"))
+	check(Best("weapon") ~= "18262" and Best("statpotion") == "250943", "no melee crit for a bow; Major Frenzy Potion: " .. Best("weapon") .. " " .. Best("statpotion"))
+	me = { "Warrior", "WARRIOR", 1 }
+	w = mine
+	-- a quest's: from its level; a holiday's only while you have it
+	given[8410], level = { 4 }, 45
+	CN.Forget()
+	check(Best("otherbuff") == "8410", "R.O.I.D.S. at 45, its quest takes 40: " .. Best("otherbuff"))
+	level = 39
+	check(Best("otherbuff") == "", "at 39: not yet: " .. Best("otherbuff"))
+	held[8410] = 1
+	check(Best("otherbuff") == "8410", "at 39, one in your bags: yes")
+	held[8410], given[8410], given[21812] = nil, nil, { 9 }
+	CN.Forget()
+	level, w = 45, { int = 1, spi = 1, heal = 1 }
+	check(Best("otherbuff") == "" and Ids("@supply purpose:otherbuff"):find("22239", 1, true) ~= nil, "a holiday's sweet is listed, not named: " .. Best("otherbuff"))
+	held[22239] = 1
+	check(Best("otherbuff") == "22239", "named while you have it: " .. Best("otherbuff"))
+	held[22239] = nil
+	w, level = mine, 45
 	-- First Aid, and a standing
 	check(First("best bandage") == "14529", "First Aid 210: a Runecloth Bandage, not the heavy one: " .. Ids("best bandage"))
 	sold[13724] = true
@@ -131,6 +194,6 @@ end)
 
 _G.UnitClass, _G.UnitLevel, _G.GetInventoryItemID, C_Item.GetItemInfoInstant, C_Item.GetItemNameByID = was.class, was.level, was.inv, was.instant, was.name
 C_Item.GetItemCount, ns.Professions.PlayerProfessions, I.ItemField, F.MyWeights, F.MyWeightSets = was.count, was.profs, was.field, was.weights, was.sets
-_G.C_Reputation, ns.db.easyMode = was.rep, was.easy
+_G.C_Reputation, ns.db.easyMode, ns.QuestieData.DB, _G.CONS_NAMELESS = was.rep, was.easy, was.db, nil
 UI:EasyChanged(); CN.Forget(); ns:Changed("supply"); UI:SearchText("")
 check(ok, "consumables: " .. tostring(err))
