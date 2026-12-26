@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.17 (in testing)
+
+- The list of best consumables is made again about sixteen times faster when your bags change: Questie is asked once for where
+  each item is from, not again each time.
+- "best healthstone" names a warlock's own healthstones. "Best shadow oil" and "best frost oil" find them.
+- "best health elixir" lists what gives more health, not healing power, and "best healing bandage" the bandages.
+- "cheap consumables": the tooltip has each row's other choices again, Enter says "show in bags" for one you carry, a vendor's
+  item whose price isn't known is named beside the sum, and no longer makes everything with a price count as too dear.
+- The list is made again when your weights are cleared, `.sources upgrades` changes or your talents change. Without Questie it
+  says it's loading while item names come in, where it said there was nothing you can use.
+
 ## 1.15.16 (in testing)
 
 - "Best consumables" names one or two others beside each pick that do the same for you: "or Elixir of the Grizzly, Elixir of

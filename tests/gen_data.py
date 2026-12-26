@@ -931,6 +931,8 @@ def consumables(check):
             if made.get(i):
                 # (7: a class's spells, conjured or a poison; else a profession's recipe)
                 extra.append("c" if "7" in made[i] else "m")
+            # (a warlock's, handed to whoever asks: made by a script no table says, 1.15.18)
+            elif got[0][0] == "stone" and "Healthstone" in name: extra.append("c")
             if i in season: extra.append("z")
             if (i in unmade and not made.get(i)) or any(a <= int(i) <= b for a, b in CONS_KITS) or i in CONS_LATER or (
                     taught.get(i) and all(recipe[r]["MinFactionID"] in CONS_CLOSED for r in taught[i])): extra.append("x")

@@ -309,6 +309,7 @@ function F.SetCustomWeights(w, name)
 		for _, id in ipairs(db.upgradeRoles[key]) do if id ~= "custom" then kept[#kept + 1] = id end end
 		db.upgradeRoles[key] = #kept > 0 and kept or nil
 	end
+	ns:Changed("supply") -- (the best consumables are judged by them)
 end
 
 -- (scaled, made once per weights kept: the worn gear's values are kept per weights table)
@@ -429,7 +430,7 @@ if ns.Sources then
 			if id == "pawn" then return F.PawnScales() ~= nil end
 			return ns.OneForAllGear ~= nil and ns.OneForAllGear.Available()
 		end,
-		changed = function() if F.ForgetPawn then F.ForgetPawn() end end })
+		changed = function() if F.ForgetPawn then F.ForgetPawn() end ns:Changed("supply") end })
 end
 -- (OneForAll's gear value judging, said as its own .integrations line says it)
 local function OneForAllSay() return "OneForAll: " .. L["its gear value decides is:upgrade"] end

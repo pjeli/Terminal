@@ -1350,6 +1350,7 @@ L["Loaded. Type /term to open. Both ` and CTRL-` are in use; bind a key with: /t
 L["Loading %d item name from the server for %s's records"] = true
 L["Loading %d item names from the server for %s's records"] = true
 L["Loading %d item names from the server for your friends' bags"] = true
+L["Loading item names..."] = true
 L["Lockbox"] = true
 L["Lockout"] = true
 L["Lockout ends"] = true
@@ -3883,7 +3884,7 @@ L["the auction house ran out before"] = true
 L["the average %s"] = true
 L["the bar's Filter, Sort and Group menus: Up/Down move, Enter or Space picks, Left/Right the next menu, Esc closes"] = true
 L["the best consumables"] = true
-L["the best consumables (@supply, \"best consumables\"), by what they're for: healing, mana, bandage, food, bufffood, drink, flask, elixir, scroll, weapon, poison, protection, lure; or what they give: purpose:agility. is:best: the strongest you can use now, one of each; sort:strongest; is:cheap: the most for the money (TradeSkillMaster's or Auctionator's prices); sort:buycost"] = true
+L["the best consumables (@supply, \"best consumables\"), by what they're for: healing, mana, bandage, food, bufffood, drink, flask, elixir, scroll, statpotion, otherbuff, weapon, poison, protection, lure; or what they give: purpose:agility. is:best: the set that counts together, one for each stat; sort:strongest. is:cheap: that set by the most for the money (TradeSkillMaster's or Auctionator's prices); sort:buycost, strong:you (at least half as strong as the best)"] = true
 L["the best match first, or pick one of %s categories"] = true
 L["the console's colours: tokyonight, dracula, gruvbox, nord, catppuccin, solarized or your class's (kept)"] = true
 L["the console's history, panes and folders"] = true

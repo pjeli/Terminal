@@ -4037,4 +4037,5 @@ L["left out for the price: %s"] = "因价格过高未列出：%s"
 L["no price known: %s"] = "价格未知：%s"
 L["the most for the money"] = "性价比最高"
 L["at least half as strong as the best"] = "效果至少为最佳的一半"
+L["Loading item names..."] = "正在加载物品名称..."
 --@end-do-not-package@

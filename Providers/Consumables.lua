@@ -5,7 +5,7 @@ local L = ns.L
 -- lure does, from the client's own tables (tests/gen_data.py consumables, docs/DATA_SOURCES.md), and which of them is the
 -- strongest you can use now. Nobody's hand-made ranking:
 --   what counts  a healing potion by its healing, a drink by its mana; what gives stats by your own weights (.weights,
---                Pawn, OneForAll or your talents: Upgrades.lua), so a warrior's best elixir isn't a mage's
+--                Pawn or your talents: Upgrades.lua), so a warrior's best elixir isn't a mage's
 --   usable       your level, class, profession rank, standing, and the weapon in your hands (a stone for blades only)
 --   obtainable   Questie knows where it's from, a profession makes it, you're the class that does, or you have it: the
 --                client still carries hundreds nobody can get, and sets made for test characters (1.15.14). Without
@@ -135,10 +135,11 @@ CN.DATA = {
 		.. "288897:1:mana=1200:x 2455:5:mana=160:m 2456:5:hp=150,mana=120:m 3385:14:mana=320:m 3827:22:mana=520:m "
 		.. "6149:31:mana=800:m 9144:35:hp=938,mana=938:m 274935:35:hp=1000,mana=800: 13443:41:mana=1200:m "
 		.. "18841:41:mana=1200: 13444:49:mana=1800:m 23578:49:mana=1800: 18253:50:hp=2000,mana=1600:m" },
-	{ "stone", "216619:0:hp=500,mana=900:z 5512:1:hp=150: 19004:1:hp=138: 19005:1:hp=150: 5205:5:hp=94: 5511:12:hp=375: "
-		.. "19006:12:hp=344: 19007:12:hp=375: 5509:24:hp=750: 19008:24:hp=688: 19009:24:hp=750: 5510:36:hp=1200: "
-		.. "19010:36:hp=1100: 19011:36:hp=1200: 11951:45:hp=1000: 11952:45:hp=531,mana=425: 9421:48:hp=1800: "
-		.. "19012:48:hp=1650: 19013:48:hp=1800: 15723:50:hp=1750,mana=1400:" },
+	{ "stone", "216619:0:hp=500,mana=900:z 5512:1:hp=150:c 19004:1:hp=138:c 19005:1:hp=150:c 5205:5:hp=94: "
+		.. "5511:12:hp=375:c 19006:12:hp=344:c 19007:12:hp=375:c 5509:24:hp=750:c 19008:24:hp=688:c "
+		.. "19009:24:hp=750:c 5510:36:hp=1200:c 19010:36:hp=1100:c 19011:36:hp=1200:c 11951:45:hp=1000: "
+		.. "11952:45:hp=531,mana=425: 9421:48:hp=1800:c 19012:48:hp=1650:c 19013:48:hp=1800:c "
+		.. "15723:50:hp=1750,mana=1400:" },
 	{ "gem", "216619:0:hp=500,mana=900:z 5513:38:mana=600:c 11952:45:hp=531,mana=425: 8007:48:mana=850:c "
 		.. "15723:50:hp=1750,mana=1400: 8008:58:mana=1100:c" },
 	{ "bandage", "1251:0:hp=84:m/s129.1 2581:0:hp=144:m/s129.20 3530:0:hp=203:m/s129.50 3531:0:hp=378:m/s129.75 "
@@ -233,11 +234,14 @@ end
 -- Where it's from
 ----------------------------------------------------------------------
 
+local questLevel, questie = {}, nil -- (each item's first quest's level; Questie once its items answered: they stay)
 local from = {} -- item -> "vendor" | "crafted" | "quest" | "drops" | false (nobody can get it)
 local WATER = 159 -- (Refreshing Spring Water: every innkeeper's. No vendor for it, and Questie's items aren't in yet)
 local function Questie()
+	if questie then return questie end
 	local I = ns.Integrations
-	return I and I.ItemField and type(I.ItemField(WATER, "vendors")) == "table" and I or nil
+	questie = I and I.ItemField and type(I.ItemField(WATER, "vendors")) == "table" and I or nil
+	return questie
 end
 -- the client's own quest headings (DB2 QuestSort): Seasonal, Darkmoon Faire, Lunar Festival, Midsummer
 local HOLIDAY = { [-22] = true, [-364] = true, [-366] = true, [-369] = true }
@@ -272,6 +276,7 @@ local function AllClosed(quests)
 end
 --- The level the first of the quests giving an item takes (the Blasted Lands' R.O.I.D.S. name none themselves).
 local function QuestLevel(id)
+	if questLevel[id] then return questLevel[id] end
 	local I, db = Questie(), ns.QuestieData.DB()
 	local quests, least = I and I.ItemField(id, "questRewards"), nil
 	if type(quests) ~= "table" or not (db and db.QueryQuestSingle) then return 0 end
@@ -279,7 +284,8 @@ local function QuestLevel(id)
 		local n = Num(Safe(db.QueryQuestSingle, q, "requiredLevel")) or 0
 		if not least or n < least then least = n end
 	end
-	return least or 0
+	questLevel[id] = least or 0
+	return questLevel[id]
 end
 --- Where an item is from: "conjured", "vendor", "crafted", "quest", "holiday" (its quests'), "drops"; nil when nothing says (no Questie); false
 --- when Questie is there and knows no way to get it.
@@ -313,7 +319,7 @@ function CN.Warm()
 	I.RunSliced("supply: where consumables are from", #list, function(i) CN.From(list[i]) end, function() ns:Changed("supply") end)
 end
 ns:AfterWarm("questie", CN.Warm)
-function CN.Forget() items, from = nil, {} end -- (tests)
+function CN.Forget() items, from, questLevel, questie = nil, {}, {}, nil; wipe(CN.names.asked) end -- (tests)
 
 ----------------------------------------------------------------------
 -- What you can use now, and what it's worth to you
@@ -495,8 +501,8 @@ end
 ----------------------------------------------------------------------
 
 local nameWait = ns.NameWait("supply")
--- is:best is what gives you stats (1.15.15, the player: no plain food, no bandages): the rest is asked for by name
-local NOT_NAMED = { heal = true, mana = true, stone = true, gem = true, bandage = true, food = true, drink = true, protect = true, lure = true }
+CN.names = nameWait
+-- (is:best is what gives you stats, 1.15.15, the player: no plain food, no bandages; MarkBest looks at those purposes only)
 -- beside each pick, what does the same for you: up to MANY_INSTEAD, giving at least NEAR of what it gives (1.15.16)
 CN.NEAR, CN.MANY_INSTEAD = 0.25, 2
 CN.WORTH = 0.02 -- (one more buff is worth naming from a fiftieth of what the best one gives)
@@ -517,7 +523,7 @@ local function Tooltip(e, t)
 	if have then t:AddLine(have, 0.8, 0.8, 0.8) end
 	if e.needs then t:AddLine(e.needs, 1, 0.3, 0.3) end
 	local AN = ns.Auctionator
-	for _, o in ipairs(rawget(e, "instead") or {}) do
+	for _, o in ipairs(e.instead or {}) do
 		local cost = AN and AN.On() and AN.CostOf(o.itemID)
 		t:AddLine(L["or %s"]:format(o.name) .. ": " .. ns.Join(SEP, CN.Says(o.it), cost and ns.Money(cost) or nil), 0.8, 0.8, 0.8, true)
 	end
@@ -711,7 +717,7 @@ function CN.Rows()
 		local source = CN.From(it)
 		-- (what a mage makes is a mage's to have, a rogue's poisons a rogue's; the rest anyone's)
 		local got = source or (source == nil and not it.season)
-		if source == "conjured" then got = me.class == "MAGE" end
+		if source == "conjured" then got = me.class == (it.purpose == "stone" and "WARLOCK" or "MAGE") end
 		-- (a name the game hasn't loaded is Questie's meanwhile: 1.15.14, an item without one was left out, unsaid)
 		local name = (got or bags + bank > 0) and (nameWait.Name(it.id) or I and I.ItemField and Str(I.ItemField(it.id, "name")))
 		if name then
@@ -758,17 +764,21 @@ CN.GOOD = 0.5 -- (at least half as strong as the strongest)
 CN.FEW = 3 -- (this many are never thinned out for their price)
 
 --- The cheap set: { by = { row's key: { e, cost, pick } }, total, dear = { those that cost more than all the rest
---- together }, unpriced = { picks with no price } }; nil without TradeSkillMaster or Auctionator. For each pick the one of
+--- together }, unpriced = { picks with no price }, vendor = { those a vendor sells, for how much isn't known } }; nil without TradeSkillMaster or Auctionator. For each pick the one of
 --- it and its options that gives most for its price; one with no price only when you have it, or a vendor sells it.
 --- One still dearer than all the rest together gives way to a weaker one (CN.NEAR), or is left out.
-local cheap, cheapFor, cheapStamp
+local cheap, cheapFor, cheapStamp, cheapUntil
 function CN.Cheap()
 	local AN, F, jobs = ns.Auctionator, ns.Filters, CN.jobs
 	if not (jobs and AN and AN.On()) then return nil end
-	if cheap and cheapFor == jobs and cheapStamp == AN.Stamp() then return cheap end
+	if cheap and cheapFor == jobs and cheapStamp == AN.Stamp() then
+		if not cheapUntil then return cheap end
+		-- (worked out before every item was in: the same for this search's other rows, not for the next)
+		if (GetTime() or 0) < cheapUntil then F.loading = true return cheap end
+	end
 	local was = F.loading
 	F.loading = nil
-	local out, list, taken = { by = {}, total = 0, dear = {}, unpriced = {} }, {}, {}
+	local out, list, taken = { by = {}, total = 0, dear = {}, unpriced = {}, vendor = {} }, {}, {}
 	-- what gives most for its price of a job's, at least `share` of the pick's worth (`under`: costing less)
 	local function Value(job, share, under)
 		local found, most, free = nil, 0, nil
@@ -795,7 +805,10 @@ function CN.Cheap()
 	-- weaker one, when there is one)
 	local function Dearer(a, b) if (a.cost or 0) ~= (b.cost or 0) then return (a.cost or 0) > (b.cost or 0) end return a.e.itemID < b.e.itemID end
 	table.sort(list, Dearer)
-	while #list > CN.FEW and (list[1].cost or 0) > out.total - (list[1].cost or 0) do
+	-- (counted with a price: what a vendor sells for nobody knows how much made everything priced look dear, 1.15.17)
+	local priced = 0
+	for _, x in ipairs(list) do if x.cost then priced = priced + 1 end end
+	while priced > CN.FEW and (list[1].cost or 0) > out.total - (list[1].cost or 0) do
 		local x = table.remove(list, 1)
 		out.total = out.total - x.cost
 		local less = not x.first and Value(x.job, CN.NEAR, x.cost)
@@ -804,6 +817,7 @@ function CN.Cheap()
 			list[#list + 1], out.total = less, out.total + (less.cost or 0)
 			table.sort(list, Dearer)
 		else out.dear[#out.dear + 1] = x.first or x end
+		if not (less and less.cost) then priced = priced - 1 end
 	end
 	-- (one that only gives what others of the set now give as much of: the Strength scroll under the Grizzly)
 	local function Covered(x)
@@ -820,9 +834,13 @@ function CN.Cheap()
 	for i = #list, 1, -1 do
 		if Covered(list[i]) then out.total = out.total - (list[i].cost or 0); table.remove(list, i) end
 	end
-	for _, x in ipairs(list) do out.by[x.e.key] = x end
+	for _, x in ipairs(list) do
+		out.by[x.e.key] = x
+		if not x.cost and x.e.have == 0 and not x.e.conjured then out.vendor[#out.vendor + 1] = x.e end
+	end
 	-- (an item the game hasn't sent yet: worked out again once it has)
-	if F.loading then cheap = nil else cheap, cheapFor, cheapStamp, F.loading = out, jobs, AN.Stamp(), was end
+	cheap, cheapFor, cheapStamp, cheapUntil = out, jobs, AN.Stamp(), F.loading and (GetTime() or 0) + 0.1 or nil
+	F.loading = F.loading or was
 	return out
 end
 
@@ -830,7 +848,7 @@ end
 function CN.Strong(e, stat)
 	local jobs = CN.jobs
 	if not (jobs and e.usableNow) then return false end
-	local function Of(x) return stat and (x.gives[stat] or x.gives["abs" .. stat] or stat == "ap" and x.gives.rap or 0) or x.score end
+	local function Of(x) return stat and (x.gives[stat] or x.gives["abs" .. stat] or x.gives["hit" .. stat] or stat == "ap" and x.gives.rap or 0) or x.score end
 	jobs.tops = jobs.tops or {}
 	local at = e.purpose .. (stat or "")
 	if not jobs.tops[at] then
@@ -846,6 +864,9 @@ ns:RegisterProvider("supply", {
 	aliases = { "supply", "supplies" },
 	explicit = true, lazy = true, idleDrop = 600,
 	events = { "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
-		"PLAYER_TALENT_UPDATE", "UPDATE_FACTION" }, guard = 1,
+		"PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "CHARACTER_POINTS_CHANGED", "UPDATE_FACTION" }, guard = 1,
+	-- (without Questie's names, an item the game hasn't loaded has none yet)
+	busy = function() return nameWait.count > 0 and not Questie() and L["Loading item names..."] or nil end,
+	onDrop = function() CN.jobs, cheap, cheapFor = nil, nil, nil end,
 	collect = CN.Rows,
 })

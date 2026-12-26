@@ -4037,4 +4037,5 @@ L["left out for the price: %s"] = "не вошло из-за цены: %s"
 L["no price known: %s"] = "цена неизвестна: %s"
 L["the most for the money"] = "лучшее за свои деньги"
 L["at least half as strong as the best"] = "не слабее половины лучшего"
+L["Loading item names..."] = "Загрузка названий предметов..."
 --@end-do-not-package@

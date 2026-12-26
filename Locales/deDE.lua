@@ -4037,4 +4037,5 @@ L["left out for the price: %s"] = "zu teuer, weggelassen: %s"
 L["no price known: %s"] = "kein Preis bekannt: %s"
 L["the most for the money"] = "das meiste fürs Geld"
 L["at least half as strong as the best"] = "mindestens halb so stark wie das beste"
+L["Loading item names..."] = "Lade Gegenstandsnamen..."
 --@end-do-not-package@

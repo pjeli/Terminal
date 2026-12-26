@@ -138,6 +138,22 @@ do
 	C_Item.GetItemNameByID = byName
 end
 Case("quest items no longer needed", function() UI:Open("quest items i no longer need") end, true)
+-- (1.15.17) the best consumables: the list read the first time, then again after your bags changed, with a Questie that
+-- decodes what it's asked (the stand-in's 200 steps): what it said about an item isn't asked again
+do
+	local I, byName = ns.Integrations, C_Item.GetItemNameByID
+	local field = I.ItemField
+	C_Item.GetItemNameByID = function(id) return "Thing " .. id end
+	I.ItemField = function(id, f)
+		local x = 0
+		for i = 1, 200 do x = x + i end
+		return f == "vendors" and id % 3 == 0 and { 1 } or nil
+	end
+	ns.Consumables.Forget(); ns:Changed("supply")
+	Case("best consumables: first time", function() UI:Open("best consumables") end, true)
+	Case("best consumables: bags changed", function() ns:Changed("supply"); UI:Open("best consumables") end, true)
+	C_Item.GetItemNameByID, I.ItemField = byName, field
+end
 return out
 """
 

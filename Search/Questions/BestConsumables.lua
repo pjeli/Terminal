@@ -26,7 +26,7 @@ BC.PURPOSE = {
 }
 BC.STAT = {
 	str = { "strength" }, agi = { "agility" }, sta = { "stamina" }, int = { "intellect" }, spi = { "spirit" },
-	ap = { "attackpower" }, sp = { "spellpower", "spelldamage" }, heal = { "healingpower" }, crit = { "crit", "critical" },
+	maxhp = { "health" }, ap = { "attackpower" }, sp = { "spellpower", "spelldamage" }, heal = { "healingpower" }, crit = { "crit", "critical" },
 	armor = { "armor", "armour" }, mp5 = { "manaregen" }, fish = { "fishing" }, fire = { "fire" }, frost = { "frost" },
 	shadow = { "shadow" }, holy = { "holy" }, nature = { "nature" }, arcane = { "arcane" },
 }
@@ -49,8 +49,8 @@ do
 			-- (a weapon's: a stone or an oil)
 			if want[e.purpose] or want[rawget(e, "onWeapon")] then return true end
 			for _, s in ipairs(stats) do
-				-- (a school's: its damage, or what's absorbed of it; attack power, a bow's too)
-				if gives[s] or gives["abs" .. s] or (s == "ap" and gives.rap) then return true end
+				-- (a school's: its damage, a hit's too, or what's absorbed of it; attack power, a bow's too)
+				if gives[s] or gives["abs" .. s] or gives["hit" .. s] or (s == "ap" and gives.rap) then return true end
 			end
 			return false
 		end or nil
@@ -114,6 +114,7 @@ local CHEAP = { cheap = true, cheapest = true, cheaper = true, budget = true, af
 local ALL = { consumable = true, consumables = true, consumes = true, supply = true, supplies = true }
 local POTION = { potion = true, potions = true, pot = true, pots = true }
 local HEALING = { healing = true, health = true, heal = true }
+local MENDS = { healing = true, bandage = true, healthstone = true } -- (purposes that heal anyway: "best healing bandage")
 local BUFF = { buff = true, buffs = true }
 local STONE = { stone = true, stones = true }
 local FILL = {}
@@ -129,6 +130,7 @@ function BC.Question(text)
 		:gsub(" health ?stone", " healthstone"):gsub(" mana gem ", " managem ")
 	local class = ns.ClassToken()
 	class = class and ns.Lower(class)
+	local health = false -- ("health elixir": more health, not healing power)
 	local cue, all, potion, healing, mana, buff, stone, protect, food, weapon = false, false, false, false, false, false, false, false, false, false
 	local q = { purposes = {}, stats = {} }
 	local function Add(list, w) for _, o in ipairs(list) do if o == w then return end end list[#list + 1] = w end
@@ -137,7 +139,7 @@ function BC.Question(text)
 		elseif CHEAP[w] then cue, q.cheap = true, true
 		elseif ALL[w] then all = true
 		elseif POTION[w] then potion = true
-		elseif HEALING[w] then healing = true
+		elseif HEALING[w] then healing, health = true, health or w == "health"
 		elseif w == "mana" then mana = true
 		elseif BUFF[w] then buff = true
 		elseif STONE[w] then stone = true
@@ -157,16 +159,15 @@ function BC.Question(text)
 	end
 	if stone and not weapon and not q.purposes[1] then return nil end -- ("best stone": which?)
 	if weapon and (stone or buff) then Add(q.purposes, "weapon") elseif weapon and not q.purposes[1] then return nil end
-	if food then
-		if #q.stats > 0 or buff or t:find(" well fed ", 1, true) then Add(q.purposes, "bufffood")
-		else Add(q.purposes, "bufffood") end -- (1.15.15, the player: not what only fills you)
-	end
+	if food then Add(q.purposes, "bufffood") end -- (1.15.15, the player: not what only fills you)
 	if potion then
 		if healing or mana then
 			if healing then Add(q.purposes, "healing") end
 			if mana then Add(q.purposes, "mana") end
 		elseif #q.stats > 0 then Add(q.purposes, "statpotion")
 		else Add(q.purposes, "healing"); if CN.Me().mana then Add(q.purposes, "mana") end end
+	elseif healing and MENDS[q.purposes[1]] then healing = false
+	elseif health then Add(q.stats, "health"); Add(q.stats, "stamina")
 	elseif healing then Add(q.stats, "healingpower")
 	elseif mana then Add(q.stats, "manaregen") end
 	if #q.purposes > 0 then return q end
@@ -199,7 +200,8 @@ end
 function BC.CheapFooter(q)
 	if not AN.On() then return nil end
 	local set = #q.purposes + #q.stats == 0 and CN.Cheap()
-	return ns.Join(SEP, set and set.total > 0 and L["one of each for %s"]:format(ns.Money(set.total)) or nil,
+	return ns.Join(SEP, set and set.total > 0 and ns.Join(" ", L["one of each for %s"]:format(ns.Money(set.total)),
+			#set.vendor > 0 and L["and %s (vendor)"]:format(Names(set.vendor, function(e) return e.name end)) or nil) or nil,
 		set and L["the most for the money"] or L["at least half as strong as the best"],
 		set and #set.dear > 0 and L["left out for the price: %s"]:format(Names(set.dear, function(x) return x.e.name .. " (" .. ns.Money(x.cost) .. ")" end)) or nil,
 		set and #set.unpriced > 0 and L["no price known: %s"]:format(Names(set.unpriced, function(e) return e.name end)) or nil,
