@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.18 (in testing)
+
+- "what recipes do my alts know", "which alts know how to craft thorium belt", "recipes known by my alts": found. "What can I craft
+  for my alt" is no longer answered with your alts' own recipes, nor "who can make a group" with anyone's.
+- "what can <alt's name> make for profit" asks that character's recipes, and "cheapest way to level first aid" knows First Aid.
+- Craft questions with nothing to list say why (open your professions once, or an alt's) rather than that there are no prices.
+- Enter on an alt's recipe writes its mats in plain words in Simple mode.
+- A PvP rank's reward whose item loads late is listed once it has. `.selftest` waits for the enchants to be read.
+- `.explain` and Simple mode's bar say the new sorts and lists in words.
+
 ## 1.15.17 (in testing)
 
 - The list of best consumables is made again about sixteen times faster when your bags change: Questie is asked once for where

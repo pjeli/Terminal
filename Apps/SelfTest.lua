@@ -151,7 +151,7 @@ Check("Legacy: the reward tracks", function()
 		said[#said + 1] = ("%s: %d levels, %d rewards given%s, %d listed"):format(t[1], levels, given, first and " (" .. table.concat(has, ", ") .. ")" or "", listed)
 		if listed == 0 then good = false end
 	end
-	return good, table.concat(said, "; "), LG.names.count > 0 or nil
+	return good, table.concat(said, "; "), LG.names.count + LG.pvpNames.count > 0 or nil
 end)
 Check("enchants: what they take", function()
 	-- (how many the game itself answers for, and any none of the sources know; Chains.lua's P.SpellReagents, 1.15.4)
@@ -164,6 +164,8 @@ Check("enchants: what they take", function()
 			if not ns.Pipes.Reagents(e) then none[#none + 1] = tostring(e.name) end
 		end
 	end
+	local p = ns.providers.enchant
+	if p and p.busy and Safe(p.busy, p) then return nil, "the enchants are still being read", true end
 	if n == 0 then return nil, "no enchants listed (AtlasLoot or OneForAll has them)" end
 	return #none == 0, ("%d, %d answered by the game, %d with none known%s"):format(n, game, #none, none[1] and (" (" .. table.concat(none, ", ", 1, math.min(3, #none)) .. ")") or "")
 end)

@@ -477,15 +477,15 @@ end
 -- a reward's name: the game's (a PvP rank's says what it unlocks in its description: its name is "Rank N Rewards"),
 -- else its item's, mount's or spell's. An item the client hasn't loaded has no name yet: asked for, and the list made again
 -- once it's in (it was left out for good, 1.15.2)
-local nameWait = ns.NameWait("legacyreward")
-LG.names = nameWait -- (.selftest: is one still awaited; the tests)
+local nameWait, pvpWait = ns.NameWait("legacyreward"), ns.NameWait("pvprank") -- (each its own list, made again)
+LG.names, LG.pvpNames = nameWait, pvpWait -- (.selftest: is one still awaited; the tests)
 local function RewardName(r, said, pvp)
 	if said then
 		local n
 		if pvp then n = Str(said.description) or Str(said.toastDescription) else n = Str(said.name) or Str(said.toastDescription) end
 		if n then return n end
 	end
-	return MountName(r[7]) or SpellName(r[6]) or (r[5] ~= 0 and nameWait.Name(r[5])) or nil -- (nothing: the row is left out, "Rank 8" twice says nothing)
+	return MountName(r[7]) or SpellName(r[6]) or (r[5] ~= 0 and (pvp and pvpWait or nameWait).Name(r[5])) or nil -- (nothing: the row is left out, "Rank 8" twice says nothing)
 end
 
 function LG.CollectRewards()

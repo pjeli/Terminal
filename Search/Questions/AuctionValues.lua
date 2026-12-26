@@ -232,8 +232,14 @@ function AN.Said(items)
 	return tsm and TSM.NAME or "Auctionator"
 end
 
---- Has either given a price since they were last asked again?
-function AN.AnyPrice() return used.tsm == true or used.atr == true end
+-- (what every auction house has: Linen, Wool, Silk and Runecloth, Copper Ore, Light Leather, Peacebloom)
+local COMMON = { 2589, 2592, 4306, 14047, 2770, 2318, 2447 }
+--- Has either a price? One given since they were last asked again, else one for what every auction house has (nothing
+--- priced yet isn't no prices: review 1.15.18).
+function AN.AnyPrice()
+	if not (used.tsm or used.atr) then for _, id in ipairs(COMMON) do if AN.Price(id) then break end end end
+	return used.tsm == true or used.atr == true
+end
 
 --- No prices at all: whose, and what to do (`yours`: for your items). Auctionator's come from scanning the auction house
 --- with it; TSM's from its desktop app.

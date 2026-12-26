@@ -61,6 +61,19 @@ do
 			["craft gold bar"] = "none", ["my recipes"] = "none" }) do
 			check(Line(q) == a, "[profit] " .. q .. ": " .. a .. " (" .. Line(q) .. ")")
 		end
+		-- a profession of two words; one of your characters by name (review 1.15.18)
+		local profsWas, named = ns.Professions.PlayerProfessions, ns.AltRecipes.Named
+		ns.Professions.PlayerProfessions = function() return { { name = "First Aid", skillLine = 129, rank = 50, max = 75 } }, true end
+		check(Line("cheapest way to level first aid") == "@recipe is:skillup prof:first_aid craftcost:>0 sort:craftcost " and Line("most profitable first aid recipes") == "@recipe prof:first_aid profit:>0 sort:profit ",
+			"[profit] First Aid: " .. Line("cheapest way to level first aid") .. " / " .. Line("most profitable first aid recipes"))
+		ns.Professions.PlayerProfessions = profsWas
+		ns.AltRecipes.Named = function(who) return who == "plamen warr" and who or nil end
+		check(Line("what can plamen warr make for profit") == "@altrecipe plamen warr profit:>0 sort:profit " and Line("what can i make for profit") == "@recipe profit:>0 sort:profit ",
+			"[profit] a character of yours: " .. Line("what can plamen warr make for profit"))
+		ns.AltRecipes.Named = named
+		-- said in words
+		local say = ns.Easy.Explain("@recipe sort:profit") or ""
+		check(say:find(L["the most profit first"], 1, true) ~= nil, "[profit] the sort in words: " .. tostring(say))
 		local ench = ns.providers.enchant
 		ns.providers.enchant = ench or {}
 		check(Line("cheapest boots enchant") == "@enchant boots craftcost:>0 sort:craftcost " and Line("cheap enchant for bracers") == "@enchant bracer craftcost:>0 sort:craftcost ",
@@ -72,6 +85,18 @@ do
 		ns.db.easyMode = true; UI:EasyChanged()
 		local res = UI:SearchText("what can i craft for profit")
 		check(#res == 1 and res[1].name == L["Nothing there sells for more than its mats cost now"], "[profit] none pays: said: " .. Names(res))
+		-- nothing asked yet isn't no prices; no recipes at all isn't either (review 1.15.18)
+		PRICE[2589] = 7
+		AN.Forget()
+		check(AN.AnyPrice() and CP.None({ kind = "recipe", by = "craftcost" })[1].name == L["Nothing there whose mats all have a price"], "[profit] prices there, none asked: not said to be missing")
+		rows = {}
+		rp._dirty = true; ns:Changed("recipes")
+		check(CP.None({ kind = "recipe", by = "profit" })[1].name == L["No recipes known yet: open your professions once"], "[profit] no recipes: what to do")
+		local alts = ns.providers.altrecipe
+		ns.providers.altrecipe = { id = "altrecipe", label = "x", aliases = {}, _entries = {}, collect = function() return {} end }
+		check(CP.None({ kind = "altrecipe", by = "profit" })[1].name == ns.AltRecipes.None({ words = {} })[1].name, "[profit] no alt's recipes: what to do")
+		ns.providers.altrecipe = alts
+		PRICE[2589] = nil
 		_G.TSM_API, _G.Auctionator = nil, nil
 		AN.Forget()
 		check(CP.None({ by = "profit" })[1].name:find("TradeSkillMaster", 1, true) ~= nil and CP.Cost(rows[1]) == nil, "[profit] no price addon: said")

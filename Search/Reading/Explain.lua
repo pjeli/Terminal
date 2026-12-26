@@ -19,7 +19,7 @@ local KIND_NOUN = { npc = L["NPCs"], items = L["items"], gear = L["gear you wear
 	cookingfire = L["cooking fires"], moonwell = L["moonwells"], flight = L["flight paths"], book = L["Library Books"],
 	itemset = L["item sets"], bis = L["BiS lists"],
 	transport = L["boats, zeppelins and the tram"],
-	lockbox = L["lockboxes"], supply = L["the best consumables"], leyline = L["Ley Lines and Convergences"], crate = L["Waylaid Crates"], minimap = L["minimap buttons"],
+	lockbox = L["lockboxes"], supply = L["consumables"], altrecipe = L["your alts' recipes"], leyline = L["Ley Lines and Convergences"], crate = L["Waylaid Crates"], minimap = L["minimap buttons"],
 	recipes = L["recipes"], professions = L["professions"], stored = L["your alts' and bank's items"], bank = L["your bank"],
 	mounts = L["mounts"], pets = L["pets"], toys = L["toys"], achievements = L["achievements"], maps = L["zones"],
 	consumables = L["consumables"], mats = L["crafting mats"], reputation = L["reputations"], currency = L["currencies"],
@@ -58,7 +58,8 @@ local SORT_SAY = { distance = L["nearest first"], ["-distance"] = L["farthest fi
 	["-slots"] = L["fewest slots first"], ahvalue = L["highest AH value first"], ahprice = L["highest AH price first"],
 	standing = ns.Lower(L["Standing"]), ["-standing"] = ns.Lower(L["Standing"]), list = L["in their list's order"],
 	grey = L["grey ones first, then by level"], cantake = L["the ones you can take first, then by level"],
-	need = L["the least skill needed first"] }
+	need = L["the least skill needed first"], profit = L["the most profit first"], craftcost = ns.Lower(L["The cheapest mats first"]),
+	buycost = L["cheapest first"], strongest = L["strongest first"], xp = L["the most experience first"], pays = L["the most money first"] }
 --- A sort: word ("sort:quality,-level") said: "best quality first, then highest level first"; nil when it isn't one.
 local function SortSay(word)
 	local F = ns.Filters

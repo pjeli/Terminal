@@ -127,12 +127,20 @@ local SLOT = { bracers = "bracer", wrist = "bracer", wrists = "bracer", boot = "
 function CP.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
+	local P, AR = ns.Professions, ns.AltRecipes
+	local mine = {}
+	for _, pr in ipairs(P and P.PlayerProfessions and P.PlayerProfessions() or {}) do
+		-- (a name of two words, First Aid, as one: prof:first_aid)
+		local name = Lower(pr.name)
+		local one = name:gsub(" ", "_")
+		if one ~= name then t = (" " .. t .. " "):gsub(" " .. ns.EscapePattern(name) .. " ", " " .. one .. " "):match("^ (.*) $") end
+		mine[one] = true
+	end
 	local list = {}
 	for w in t:gmatch("%S+") do list[#list + 1] = w end
-	local P, F = ns.Professions, ns.Filters
-	local mine = {}
-	for _, pr in ipairs(P and P.PlayerProfessions and P.PlayerProfessions() or {}) do mine[Lower(pr.name)] = true end
-	for _, n in ipairs(F.VALUES.prof or {}) do mine[n] = true end
+	-- "what can plamen warr make for profit": one of your characters
+	local who = AR and AR.Named and (t:match("^what can (.-) craft ") or t:match("^what can (.-) make "))
+	who = who and AR.Named(who)
 	local q = { profs = {}, words = {} }
 	local craft, make, profit, money, sell, cheap, enchant, skill, alt = false, false, false, false, false, false, false, false, false
 	for i, w in ipairs(list) do
@@ -152,7 +160,7 @@ function CP.Question(text)
 		end
 	end
 	local named = craft or #q.profs > 0
-	q.kind = alt and "altrecipe" or "recipe"
+	q.kind = (alt or who) and "altrecipe" or "recipe"
 	if (profit and (named or make)) or ((money or sell) and craft) then
 		if cheap or enchant or skill then return nil end
 		q.by = "profit"
@@ -172,7 +180,7 @@ end
 function CP.Line(q)
 	local parts = { "@" .. q.kind }
 	if q.skillup then parts[#parts + 1] = "is:skillup" end
-	if #q.profs > 0 and q.kind ~= "enchant" then parts[#parts + 1] = "prof:" .. table.concat(q.profs, "|"):gsub(" ", "_") end
+	if #q.profs > 0 and q.kind ~= "enchant" then parts[#parts + 1] = "prof:" .. table.concat(q.profs, "|") end
 	for _, w in ipairs(q.words) do parts[#parts + 1] = w end
 	parts[#parts + 1] = q.by == "profit" and "profit:>0 sort:profit" or "craftcost:>0 sort:craftcost"
 	return table.concat(parts, " ") .. " "
@@ -184,6 +192,11 @@ function CP.Footer(q)
 end
 function CP.None(q)
 	if not AN.On() then return { ns.NoteRow(L["Needs TradeSkillMaster or Auctionator: they know the auction house's prices"]) } end
+	-- (no recipe to price at all: what to do about that, not about the prices)
+	local p, any = ns.providers[q.kind == "recipe" and "recipes" or q.kind], false
+	for _, e in ipairs(p and ns:GetEntries(p) or {}) do if e.recipeID or e.spell then any = true break end end
+	if not any and q.kind == "altrecipe" then return ns.AltRecipes.None({ words = {} }) end
+	if not any and q.kind == "recipe" then return { ns.NoteRow(L["No recipes known yet: open your professions once"]) } end
 	if not AN.AnyPrice() then return { ns.NoteRow(AN.NoPrices()) } end
 	return { ns.NoteRow(q.by == "profit" and L["Nothing there sells for more than its mats cost now"] or L["Nothing there whose mats all have a price"]) }
 end

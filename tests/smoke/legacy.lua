@@ -209,6 +209,15 @@ do
 		for _, id in ipairs({ 276236, 277714, 277717, 277718 }) do names[id] = "Item " .. id T.Fire("GET_ITEM_INFO_RECEIVED", id, true) end
 		local list = ns:GetEntries(P.legacyreward)
 		check(Names(list) == "Item 276236, Item 277714, Item 277717, Item 277718" and LG.names.count == 0, "their names in: the list made again: " .. Names(list))
+		-- the PvP ranks' own list is made again for its names (review 1.15.18)
+		wipe(LG.pvpNames.asked) wipe(LG.pvpNames.ids) LG.pvpNames.count = 0
+		for k in pairs(names) do names[k] = nil end
+		for k in pairs(asked) do asked[k] = nil end
+		_G.C_MajorFactions = setmetatable({ GetRenownRewardsForLevel = function(f, lvl) return f == 2800 and lvl == 4 and { { renownRewardID = 99003, itemID = 276236 } } or {} end }, { __index = mf })
+		local n = #Rows("pvprank")
+		check(LG.pvpNames.count > 0, "a PvP reward's name awaited")
+		for i = #asked, 1, -1 do local id = asked[i] names[id] = "Item " .. id T.Fire("GET_ITEM_INFO_RECEIVED", id, true) end
+		check(#ns:GetEntries(P.pvprank) > n, "its name in: listed: " .. #ns:GetEntries(P.pvprank))
 		_G.C_MajorFactions, C_Item.GetItemNameByID, C_Item.RequestLoadItemDataByID = mf, item, req
 		-- .selftest says what the game gave and what of it is listed; an empty list fails
 		local c

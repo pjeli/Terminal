@@ -84,6 +84,15 @@ local ok, err = pcall(function()
 		ns.GetEntries = get
 		ns.providers.npc, QD.DB, QD.Source, QD.Zones, QD.Refused = wasNpc, db, src, zones, ref
 	end
+	do -- the enchants while AtlasLoot is read: waited for (review 1.15.18)
+		local en = ns.providers.enchant
+		ns.providers.enchant = { id = "enchant", label = "E", aliases = { "enchant" }, _dirty = true, busy = function() return "reading" end, collect = function() return {} end }
+		for _, c in ipairs(was.checks) do if c.name == "enchants: what they take" then
+			local r = SE.Run(c)
+			check(r.ok == nil and r.waiting == true, "enchants still being read: asked again: " .. r.said)
+		end end
+		ns.providers.enchant = en
+	end
 	do -- its own checks against the tests' game: none breaks
 		SE.CHECKS, ns.providerOrder = was.checks, was.order
 		for _, c in ipairs(SE.CHECKS) do

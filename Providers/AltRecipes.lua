@@ -17,7 +17,7 @@ local function Link(e)
 	return Str(Safe(C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink, e.recipeID))
 		or Str(Safe(C_Spell and C_Spell.GetSpellLink, e.recipeID)) or tostring(e.name)
 end
-local function Mats(e) if ns.UI and ns.UI.WalkTo then ns.UI:WalkTo(tostring(e.name) .. " > mats", e) end end
+local function Mats(e) if ns.UI and ns.UI.WalkTo then ns.UI:WalkTo(ns.Pipes.Phrase(tostring(e.name), "mats"), e) end end
 local function LinkInChat(e) ns.LinkInChat(Link(e)) end
 local CHATBOX
 
@@ -75,10 +75,25 @@ ns:RegisterProvider("altrecipe", {
 
 local ALT = { alt = true, alts = true, character = true, characters = true, toon = true, toons = true, ["alt's"] = true, ["alts'"] = true }
 local MAKE = { craft = true, crafts = true, make = true, makes = true, create = true, creates = true, cook = true, cooks = true,
-	brew = true, smelt = true, know = true, knows = true, recipe = true, recipes = true, enchant = true }
+	brew = true, smelt = true, know = true, knows = true, known = true, recipe = true, recipes = true, enchant = true }
+-- "character" is yours too: another one after these words only ("can my character make a macro" isn't this)
+local WHICH = { which = true, what = true, another = true, other = true }
+-- "who can make a group": nothing a recipe makes
+local NOT_MADE = { group = true, groups = true, guild = true, macro = true, macros = true, party = true, raid = true, portal = true, portals = true,
+	character = true, characters = true }
 local FILL = {}
-for w in ([[which what who can could of my the a an any do does is are that there have has other for to on me show list all your
-	anyone how with some craftable]]):gmatch("%S+") do FILL[w] = true end
+for w in ([[i which what who can could of my the a an any do does is are that there have has other for to on me show list all your
+	anyone how with some craftable list learned by]]):gmatch("%S+") do FILL[w] = true end
+
+--- The name of your character called this (lowercase), whole or its first; nil when none is.
+function AR.Named(who)
+	local hit
+	EachAlt(function(_, name)
+		local ln = Lower(name)
+		if ln == who or ln:match("^%S+") == who then hit = ln end
+	end)
+	return hit
+end
 
 --- The question: { words = the words of what's made (or the character's name) }, or nil.
 function AR.Question(text)
@@ -86,20 +101,20 @@ function AR.Question(text)
 	if not t then return nil end
 	-- "what can plamen warr craft": one of your characters by name, whole or its first
 	local who = t:match("^what can (.+) craft$") or t:match("^what can (.+) make$") or t:match("^what does (.+) craft$")
-	if who then
-		local hit
-		EachAlt(function(_, name)
-			local ln = Lower(name)
-			if ln == who or ln:match("^%S+") == who then hit = ln end
-		end)
-		if hit then return { words = { hit }, who = true } end
-	end
+	local hit = who and AR.Named(who)
+	if hit then return { words = { hit }, who = true } end
+	-- ("what can i craft for my alt": yours, for another: the other way round)
+	if t:find(" for my alts?$") or t:find(" for an alt$") or t:find(" for my other ") then return nil end
 	local asked = t:find("^who can ") ~= nil or t:find("^who knows ") ~= nil or t:find("^who makes ") ~= nil
-	local alt, make, words = false, false, {}
+	local alt, make, words, before = false, false, {}, nil
 	for w in t:gmatch("%S+") do
-		if ALT[w] then alt = true
-		elseif MAKE[w] and not make then make = true
+		if ALT[w] then
+			if w ~= "character" or WHICH[before] then alt = true end
+		-- (each of them: "which recipes can my alts make"; an enchant's name keeps its own word)
+		elseif MAKE[w] and not (make and w == "enchant") then make = true
+		elseif asked and NOT_MADE[w] then return nil
 		elseif not FILL[w] then words[#words + 1] = w end
+		before = w
 	end
 	if not make or not (alt or (asked and #words > 0)) then return nil end
 	return { words = words }
