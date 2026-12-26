@@ -73,6 +73,9 @@ do
 		Npc = Entity({
 			[240] = { name = "Marshal Dughan", spawns = { [12] = { { 42.1, 65.9 } } }, npcFlags = 2, questStarts = { 10, 11 }, questEnds = { 10 } },
 			[241] = { name = "William Pestle", spawns = { [12] = { { 43.1, 65.9 } } }, npcFlags = 2, questEnds = { 11 } },
+			[230] = { name = "Muln Earthfury", npcFlags = 0 }, -- (the same name three times, as Forever has: the first with none)
+			[243] = { name = "Muln Earthfury", npcFlags = 2, questStarts = { 14, 15 } },
+			[244] = { name = "Muln Earthfury", npcFlags = 2, questStarts = { 15 }, questEnds = { 12 } },
 			[242] = { name = "Stormwind Guard", spawns = { [12] = { { 43.1, 65.9 } } }, npcFlags = 0 },
 		}),
 		Item = Entity(ITEMS),
@@ -124,6 +127,16 @@ do
 		res = UI:SearchText("william pestle > quests")
 		check(Names(res) == "Warm Clothes" and Has(res[1].detail, L["Turned in here"]), "[giver] only turned in to him: said: " .. Names(res) .. " / " .. tostring(res[1] and res[1].detail))
 		check(Names(UI:SearchText("@npc dughan > quests")) == "Warm Clothes | A Donation of Wool", "[giver] picked with @npc: " .. Names(UI:SearchText("@npc dughan > quests")))
+		check(Names(UI:SearchText("muln earthfury > quests")) == "The Unsent Letter | Nothing Asked | Old Blankets" and P.Canonical("what quests does muln earthfury give") == "muln earthfury > quests",
+			"[giver] several of one name: every one's, none twice: " .. Names(UI:SearchText("muln earthfury > quests")))
+		check(#I.NpcIdsNamed("muln earthfury") == 3 and I.NpcIdsNamed("muln earthfury")[1] == I.NpcIdNamed("muln earthfury") and #I.NpcIdsNamed("muln") == 0, "[giver] the ids of a name, whole")
+		-- one taken while Terminal is open: the same line says so
+		check(not Has(UI:SearchText("wool cloth > quests")[1].name, "Donation"), "[quests] the donation isn't first yet")
+		inLog[10], inLog[11] = 4, nil
+		T.Fire("QUEST_ACCEPTED", 10)
+		check(UI:SearchText("wool cloth > quests")[1].name == "A Donation of Wool", "[quests] taken meanwhile: in your log now: " .. Names(UI:SearchText("wool cloth > quests")))
+		inLog[10], inLog[11] = nil, 3
+		T.Fire("QUEST_REMOVED", 10)
 		for _, q in ipairs({ "what quest does an unsent letter start", "what quest starts from an unsent letter", "quest started by an unsent letter" }) do
 			check(Names(UI:SearchText(q)) == "The Unsent Letter", "[giver] " .. q .. ": " .. Names(UI:SearchText(q)))
 		end
@@ -134,8 +147,13 @@ do
 		-- what a container holds (1.15.9): an item's (a clam), an object's (every chest of that name), the better first
 		local qual = C_Item.GetItemQualityByID
 		C_Item.GetItemQualityByID = function(id) return id == 5498 and 2 or 1 end
+		ns.Filters.loading = nil
+		P.ClearSteps()
+		local early = Names(UI:SearchText("small barnacled clam > contents"))
+		check(P.loading == true, "[contents] as a link, asked too early: not kept: " .. early)
 		check(P.Canonical("what is in small barnacled clam") == nil and ns.Filters.loading == true, "[contents] Questie's items still being read: searched again once they are")
 		FlushAll()
+		check(Names(UI:SearchText("small barnacled clam > contents")) == "Small Lustrous Pearl | Clam Meat", "[contents] and right once they're in: " .. Names(UI:SearchText("small barnacled clam > contents")))
 		for _, easy in ipairs({ false, true }) do
 			ns.db.easyMode = easy; UI:EasyChanged()
 			for _, q in ipairs({ "what is in small barnacled clam", "what's in a small barnacled clam", "what does small barnacled clam contain", "small barnacled clam contents" }) do
@@ -170,6 +188,13 @@ do
 		I.RunSliced = sliced
 		later(); FlushAll()
 		check(QI.Judge(9005, { kind = "items", itemID = 9005 }) ~= nil, "[judge] read: judged")
+		-- the quests not begun yet (the NPCs come first): the same, not an answer from the item's own list alone
+		local list = I.qdb.list
+		I.qdb.list, I.qdb.busy = nil, false
+		QI.Forget(); ns.Filters.loading = nil
+		check(QI.Judge(9005, { kind = "items", itemID = 9005 }) == nil and ns.Filters.loading == true, "[judge] the quests not read yet: not judged")
+		I.qdb.list = list
+		ns.Filters.loading = nil
 	end)
 	check(ok, "[quests] ran: " .. tostring(err))
 	ns.db.easyMode = save.easy; UI:EasyChanged()

@@ -243,6 +243,24 @@ function I.NpcIdNamed(lname)
 	return tab and tab < lineEnd and tonumber(blob:sub(tab + 1, lineEnd - 1)) or nil
 end
 
+--- Every NPC whose whole name is `lname`, as I.NpcIdNamed finds one: their ids ({} none).
+function I.NpcIdsNamed(lname)
+	local blob, ids = npc.names, {}
+	if type(blob) ~= "string" or type(lname) ~= "string" or lname == "" then return ids end
+	for _, after in ipairs({ "\t", " <" }) do
+		local want, from = "\n" .. lname .. after, 1
+		while true do
+			local at, stop = blob:find(want, from, true)
+			if not at then break end
+			local tab, lineEnd = blob:find("\t", stop, true), blob:find("\n", stop, true) or (#blob + 1)
+			local id = tab and tab < lineEnd and tonumber(blob:sub(tab + 1, lineEnd - 1))
+			if id then ids[#ids + 1] = id end
+			from = stop
+		end
+	end
+	return ids
+end
+
 --- The NPC called `name` in English (as Terminal's own data names someone: the Legacy rewards' innkeeper): its id,
 --- or nil. An English client's names text says. On another, QuestieDB translates names, so its untranslated ones are
 --- read (GetRaw) rather than not finding him: every NPC once, into one text ("\nname\tid") kept for the session (before,

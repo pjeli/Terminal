@@ -421,7 +421,7 @@ end
 --- for rows not from a chain.
 SH.CHAIN = {
 	mats = L["Mats for %s"], rawmats = L["Raw mats for %s"], uses = L["%s is used in"], sources = L["Where to get %s"], -- (alts: the holders say it)
-	learn = L["Where to learn %s"],
+	learn = L["Where to learn %s"], quests = L["Quests with %s"], contents = L["What's in %s"],
 }
 function SH.ChainText(e, text)
 	local rel = e.pipeRel

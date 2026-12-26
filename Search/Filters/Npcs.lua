@@ -184,9 +184,14 @@ end
 function F.QuestieItemIds(lname, pause)
 	local DB = QuestieDB()
 	if not DB or type(lname) ~= "string" or lname == "" then return {} end
-	local ids = {}
-	for found in ItemNames(DB, pause):gmatch("\n" .. lname:gsub("%p", "%%%0") .. "\t(%d+)") do ids[#ids + 1] = tonumber(found) end
-	return ids
+	-- (found as plain text: a pattern over all the names took seven times as long, asked four times a key press)
+	local text, want, ids, from = ItemNames(DB, pause), "\n" .. lname .. "\t", {}, 1
+	while true do
+		local at, stop = text:find(want, from, true)
+		if not at then return ids end
+		ids[#ids + 1] = tonumber(text:match("^%d+", stop + 1))
+		from = stop
+	end
 end
 
 --- Questie's items whose names have each of these (lowercase) words, at most MAX_SOLD: { { id, name, lname } ... }

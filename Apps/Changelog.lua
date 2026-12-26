@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.18", when = "in testing",
+		v = "1.15.19", when = "in testing",
 		items = {
 			"\"Best consumables\" lists what to be prepared with for your spec, all of it counting together, with one or two others for each. \"Cheap consumables\" picks the most for your money.",
 			"\"What can i craft for profit\" and \"cheapest boots enchant\" weigh the mats against auction house prices.",

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.19 (in testing)
+
+- "quest items i no longer need" waits until Questie's quests are read after login: for a while it judged by part of them.
+- "what quests does muln earthfury give": every NPC of that name is looked at; Forever has several, some without a quest.
+- "raw mats for" an armor kit goes down to its leather. Only leather made of leather is left as it is.
+- "where can i learn riding" and "riding trainer" list the riding trainers in both modes, not a pair of enchanted gloves.
+- A container asked for with `>` before Questie's items are read ("clam > contents") is looked up again once they are.
+- Quests in a chain say where you stand after you take or turn one in while Terminal stays open.
+- Rows sent to chat say what they belong to: "Quests with ...", "What's in ...". Item names are found faster while you type.
+
 ## 1.15.18 (in testing)
 
 - "what recipes do my alts know", "which alts know how to craft thorium belt", "recipes known by my alts": found. "What can I craft

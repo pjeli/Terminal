@@ -21,6 +21,7 @@ do
 	local rows = {}
 	for id = 1, 11 do rows[id] = { key = id, name = NAMES[id], itemID = id, kind = "loot" } end
 	ns.providers.loot = { id = "loot", label = "Loot", _entries = rows }
+	P.LEATHER[4] = true -- (Thick Pelt: this test's leather)
 	P.ClearCrafts(); P.ClearSteps()
 	local function Of(line)
 		P.ClearSteps()
@@ -49,11 +50,16 @@ do
 		check(Of("5 runed belt > raw") == Of("raw mats for 5 runed belt"), "[mats] as a link")
 		P.ClearSteps()
 		check(P.Search("5 runed belt > mats")[1].pipeFrom == "5x Runed Belt", "[mats] in chat: for how many: " .. tostring(P.Search("5 runed belt > mats")[1].pipeFrom))
+		-- (what else a leatherworker makes of one thing, an armor kit of five leathers, is taken apart: 1.15.19)
+		P.LEATHER[4] = nil
+		check(Of("raw mats for runed belt") == "1 Bright Essence, 12 Light Pelt, 16 Runed Ore", "[mats] not leather: taken apart: " .. Of("raw mats for runed belt"))
+		P.LEATHER[4] = true
 		-- a craft of itself and one that goes round are left as they are
 		DATA[103] = { 3, 7, 1, 1, 1, { 2 }, { 1 } }
 		P.ClearCrafts()
 		check(Of("raw mats for runed belt") == "1 Bright Essence, 2 Thick Pelt, 8 Runed Bar", "[mats] each made of the other: not taken apart: " .. Of("raw mats for runed belt"))
 	end)
+	P.LEATHER[4] = nil
 	check(ok, "[mats] ran: " .. tostring(err))
 	C_Item.GetItemNameByID, C_Item.GetItemCount, _G.AtlasLoot, C_TradeSkillUI.GetRecipeSchematic = save.name, save.count, save.al, save.ts
 	ns.Integrations.ItemField, ns.providers.loot = save.field, save.loot

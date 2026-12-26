@@ -212,9 +212,7 @@ function TO.Question(text)
 	return t and ns.Easy.TrainerWords(t) or nil -- ("fishing trainer")
 end
 function TO.Line(q)
-	local line = ns.Easy.ToAdvanced(q)
-	-- (a riding trainer is found by its title's words: no trainer: of its own)
-	return line and (line:find("^%s*@") and line or ("@npc " .. line:gsub("%s+$", "") .. " faction:friendly sort:distance ")) or nil
+	return ns.Easy.ToAdvanced(q)
 end
 
 ----------------------------------------------------------------------

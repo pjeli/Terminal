@@ -856,7 +856,7 @@ do
 		local Q, P = ns.Questions, ns.Pipes
 		for q, want in pairs({ ["who teaches fishing"] = "@npc trainer:fishing faction:friendly sort:distance ",
 			["where to learn warrior"] = "@npc trainer:warrior faction:friendly sort:distance ",
-			["where can i learn riding"] = "@npc riding is:trainer faction:friendly sort:distance " }) do
+			["where can i learn riding"] = "@npc trainer:riding faction:friendly sort:distance " }) do
 			local best = Q.Ranked(q)[1]
 			check(P.Canonical(q) == nil and best and best.a.id == "TrainersOf" and best.a.line(best.q) == want,
 				"Advanced, " .. q .. ": its trainers: " .. tostring(best and best.a.id) .. " " .. tostring(best and best.a.line and best.a.line(best.q)))

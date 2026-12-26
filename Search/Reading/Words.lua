@@ -839,6 +839,7 @@ function E.TrainerProfs(words, trainerSaid)
 		end
 		if not prof and F.TrainerClass then prof = F.TrainerClass(w) end
 		if not prof and F.TrainerWeapon then prof = F.TrainerWeapon(w) end -- ("dagger trainer": its weapon masters)
+		if not prof and w == "riding" then prof = w end -- (their title's word: trainer:riding, not "Riding Skill" gloves)
 		if prof then
 			specs = specs or {}
 			local ranked = rank and ProfNamed(w) and not (F.TrainerClass and F.TrainerClass(w))

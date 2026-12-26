@@ -512,6 +512,9 @@ end
 -- leather is skinned (six Light Leather a Medium one), an element drops (a Living Essence, transmuted from another).
 -- (Their item class can't tell: on this client bars, cloth and leather are all plain Trade Goods.) Nor is a craft made
 -- of what it makes itself.
+-- (leather made of leather: Light, Medium, Heavy, Thick, Rugged; an armor kit of one leather is taken apart: 1.15.19)
+local LEATHER = { [2318] = true, [2319] = true, [4234] = true, [4304] = true, [8170] = true }
+P.LEATHER = LEATHER -- (tests)
 local LEATHERWORKING, ALCHEMY = 3, 4 -- (AtlasLoot's numbers; the game's skill lines below)
 local LINES = { [165] = LEATHERWORKING, [171] = ALCHEMY }
 local function CraftProf(spell, own)
@@ -529,7 +532,7 @@ local function Apart(id)
 	if type(rg) ~= "table" or #rg == 0 then return nil end
 	if #rg == 1 then
 		local prof = CraftProf(spell, own)
-		if prof == LEATHERWORKING or (prof == ALCHEMY and Drops(id)) then return nil end
+		if (prof == LEATHERWORKING and LEATHER[id]) or (prof == ALCHEMY and Drops(id)) then return nil end
 	end
 	for _, r in ipairs(rg) do
 		if r[1] == id then return nil end
@@ -890,6 +893,7 @@ ns:RegisterRelation("sells", {
 -- contents (1.15.9): what a clam, a lockbox, a chest or a vein holds, the other way round of "where to get x" 's "Contains
 -- it": "what is in big-mouth clam", "solid chest > contents". The items' names the default lists start from; an object
 -- (a chest) has no list: found by its whole name.
+local function StillReading() P.loading = true; if ns.Filters then ns.Filters.loading = true end end -- (asked again once it's in, nothing kept)
 local function Holding(what) -- items' ids and objects' by this name, true while they're being read
 	local I, F = ns.Integrations, ns.Filters
 	if not (I and I.NpcItems and I.ChestsNamed and F and F.QuestieItemIds) then return {}, {} end
@@ -920,7 +924,8 @@ ns:RegisterRelation("contents", {
 	desc = L["what a clam, a lockbox or a chest holds (Questie)"],
 	available = function() return ns.providers.questie ~= nil end, addon = "Questie",
 	seedExact = function(name)
-		local items, chests = Holding(name)
+		local items, chests, reading = Holding(name)
+		if reading then StillReading() end
 		if #items + #chests == 0 then return nil end
 		local out = {}
 		for _, id in ipairs(items) do out[#out + 1] = NpcItemRow(id, "", nil, ns.Integrations.ItemField(id, "name")) end
@@ -934,6 +939,7 @@ ns:RegisterRelation("contents", {
 		local id, I = ItemOf(e), ns.Integrations
 		local held, busy = nil, nil
 		if id and I and I.NpcItems then held, busy = I.NpcItems(id, "held") end
+		if busy then StillReading() end
 		return busy == true or (held ~= nil and #held > 0)
 	end,
 	run = function(rows)
@@ -956,7 +962,7 @@ ns:RegisterRelation("contents", {
 		local out = {}
 		for _, f in ipairs(found) do
 			if #out >= P.MAX_OUT then break end
-			local r = NpcItemRow(f.id, L["In %s"]:format(f.name), L["found in"], I.ItemField(f.id, "name"))
+			local r = NpcItemRow(f.id, L["In %s"]:format(f.name), nil, I.ItemField(f.id, "name"))
 			if r then out[#out + 1] = r end
 		end
 		return out
