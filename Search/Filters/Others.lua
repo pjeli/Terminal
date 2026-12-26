@@ -982,6 +982,7 @@ F.HELP = {
 	{ "is:broken", L["@macro: broken (a /cast or /use line naming something you don't know or don't have: the row says which line)"] },
 	{ "is:changed", L["@statistic: changed (moved since you logged in; since:login says the same), each row saying how much; sort:change: the most first"] },
 	{ "xp:>2000", L["quests (yours and Questie's): the experience each gives you now (the game's number, else QuestieDB's at your level); sort:xp the most first, each row saying it; pays:>1g and sort:pays: the money it pays, when the game knows it"] },
+	{ "profit:>50s", L["recipes, with TradeSkillMaster or Auctionator: what crafting one brings (the AH price less its cut and the mats); sort:profit the most first; craftcost:<1g and sort:craftcost: what the mats cost (@enchant too)"] },
 	{ "is:free", L["@keybind: free (the keys nothing is bound to: Enter starts Quick Keybind Mode), unbound (actions with no key); bind:ctrl-f: what that key does (bind:f: with any modifier); @spell is:nokey: spells on your bars that no key presses"] },
 	{ "is:known", L["@spell: only your spellbook (without it, the spells you don't know yet are listed too, any class's)"] },
 	{ "is:unknown", L["@recipe: the recipes of your professions you don't know yet, with how each is learned (is:learnable: those your skill allows now)"] },

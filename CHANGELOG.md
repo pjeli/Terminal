@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.15.12 (in testing)
+
+- **Craft for profit:** "what can i craft for profit", "most profitable tailoring recipes" (`@recipe sort:profit`,
+  `profit:>50s`) list your recipes by what one brings at TradeSkillMaster's or Auctionator's prices: the auction house's
+  price less its 5% cut and the mats, each row with the sum. "What can my alts craft for profit" asks your alts' recipes.
+- **The cheapest craft:** "cheapest boots enchant", "cheapest way to level tailoring" (`sort:craftcost`, `craftcost:<1g`)
+  put the cheapest mats first. A mat with no price that vendors sell is named beside the sum; with any other, no cost is
+  given.
+
+## 1.15.12 (in testing)
+
+- **Craft for profit:** "what can i craft for profit", "most profitable tailoring recipes" (`@recipe sort:profit`,
+  `profit:>50s`) list your recipes by what one brings at TradeSkillMaster's or Auctionator's prices: the auction house's
+  price less its 5% cut and the mats, each row with the sum. "What can my alts craft for profit" asks your alts' recipes.
+- **The cheapest craft:** "cheapest boots enchant", "cheapest way to level tailoring" (`sort:craftcost`, `craftcost:<1g`)
+  put the cheapest mats first. A mat with no price that vendors sell is named beside the sum; with any other, no cost is
+  given.
+
+## 1.15.12 (in testing)
+
+- **Craft for profit:** "what can i craft for profit", "most profitable tailoring recipes" (`@recipe sort:profit`,
+  `profit:>50s`) list your recipes by what one brings at TradeSkillMaster's or Auctionator's prices: the auction house's
+  price less its 5% cut and the mats, each row with the sum. "What can my alts craft for profit" asks your alts' recipes.
+- **The cheapest craft:** "cheapest boots enchant", "cheapest way to level tailoring" (`sort:craftcost`, `craftcost:<1g`)
+  put the cheapest mats first. A mat with no price that vendors sell is named beside the sum; with any other, no cost is
+  given.
+
 ## 1.15.11 (in testing)
 
 - **Mats for several:** "mats for 5 thorium belts", "mats for thorium belt x5" (`5 thorium belt > mats`) count them, with

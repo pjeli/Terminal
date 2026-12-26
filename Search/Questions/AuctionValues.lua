@@ -230,6 +230,9 @@ function AN.Said(items)
 	return tsm and TSM.NAME or "Auctionator"
 end
 
+--- Has either given a price since they were last asked again?
+function AN.AnyPrice() return used.tsm == true or used.atr == true end
+
 --- No prices at all: whose, and what to do (`yours`: for your items). Auctionator's come from scanning the auction house
 --- with it; TSM's from its desktop app.
 function AN.NoPrices(yours)

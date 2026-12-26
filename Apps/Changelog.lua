@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.11", when = "in testing",
+		v = "1.15.12", when = "in testing",
 		items = {
+			"\"What can i craft for profit\" and \"cheapest boots enchant\" weigh the mats against auction house prices.",
 			"\"Mats for 5 thorium belts\" counts them together, and \"raw mats for arcanite reaper\" goes down to the ore and herbs.",
 			"\"Which alt can make thorium belt\" and \"what can my alts craft\" list your other characters' recipes.",
 			"\"What is in big-mouth clam\" lists what a clam, a lockbox or a chest can hold.",

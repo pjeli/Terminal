@@ -453,16 +453,19 @@ function I.MissingFor(text)
 	for w in line:gmatch("%w+") do words[w] = true end
 	for _, a in ipairs(I.ADDONS) do if a.asks and a.asks(line, words) and a.missing() then return a end end
 	-- a chain's words, its link an addon's ("quest chain for x", "steps for mc")
+	local first, last = line:match("^%S+"), line:match("%S+$")
 	for _, ph in ipairs(P and P.PHRASES or {}) do
-		local defs = P.relations[ph[2]]
-		local def = defs and defs[1]
-		-- (words that are a chain only when they name a container or a giver, "x loot", "x quests": nobody can say without
-		-- Questie, so nothing is hinted by them, 1.15.9)
-		local what = ph[3] ~= "container" and ph[3] ~= "questgiver" and def and def.addon and not P.Available(ph[2]) and Missing(def.addon) and line:match(ph[1])
-		-- (your own bags and bank are no container of Questie's: "what is in my bank")
-		if what and what:find("^my ") then what = nil end
-		-- (Attune's: an instance's steps, not "dance steps")
-		if what and (def.addon ~= "Attune" or NamesInstance(what)) then return Missing(def.addon) end
+		if P.PhraseFits(ph, first, last) then
+			local defs = P.relations[ph[2]]
+			local def = defs and defs[1]
+			-- (words that are a chain only when they name a container or a giver, "x loot", "x quests": nobody can say without
+			-- Questie, so nothing is hinted by them, 1.15.9)
+			local what = ph[3] ~= "container" and ph[3] ~= "questgiver" and def and def.addon and not P.Available(ph[2]) and Missing(def.addon) and line:match(ph[1])
+			-- (your own bags and bank are no container of Questie's: "what is in my bank")
+			if what and what:find("^my ") then what = nil end
+			-- (Attune's: an instance's steps, not "dance steps")
+			if what and (def.addon ~= "Attune" or NamesInstance(what)) then return Missing(def.addon) end
+		end
 	end
 	-- spirit healers, zeppelin masters: Questie's NPCs ("nearest spirit healer", "graveyard")
 	if (line:find("spirit healer", 1, true) or line:find("graveyard", 1, true) or line:find("zeppelin master", 1, true)) and Missing("Questie") then return Missing("Questie") end

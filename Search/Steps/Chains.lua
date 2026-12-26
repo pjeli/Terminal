@@ -228,6 +228,20 @@ P.FIRST.mat, P.FIRST.material, P.FIRST.reagent, P.FIRST.use, P.FIRST.source = tr
 P.FIRST.prereq = true -- ("^prereqs? for" starts with prereq too)
 P.FIRST.vendor = true -- ("^vendors? that sells?": "vendor that sells x")
 
+--- Could a phrase be a line with these first and last words? By the word its pattern starts with ("^quests? from (.+)$":
+--- quest, quests), else the one it ends with: asked before the pattern is matched, on every search (1.15.12).
+function P.PhraseFits(ph, first, last)
+	local f = ph.f
+	if f == nil then
+		local w, opt = ph[1]:match("^%^(%a[%a']*)(%??)")
+		f = w or false
+		ph.f, ph.fs = f, opt == "?" and w:sub(1, -2) or nil
+		if not w then ph.l = ph[1]:match("(%a+)%$$") end
+	end
+	if f then return first == f or first == ph.fs end
+	return ph.l == nil or last == ph.l
+end
+
 --- The chain a line means: the line itself when it has links, the chain its plain words say ("mats for x" -> "x >
 --- mats"), else nil. `words`: only the plain words (Simple mode: a ">" typed there is Advanced syntax, refused like an
 --- @kind).
@@ -249,8 +263,9 @@ function P.Canonical(text, words)
 	if P.LAST[last:lower()] and ns.Integrations and ns.Integrations.IsName and ns.Integrations.IsName(lt) then return nil end
 	-- (a profession or a class to learn, "who teaches fishing": its trainers, not a recipe by that name; WhereToLearn.lua)
 	if ns.Easy and ns.Easy.TrainerWords and ns.Easy.TrainerWords(lt) then return nil end
+	first, last = lt:match("^%S+"), lt:match("%S+$")
 	for _, ph in ipairs(P.PHRASES) do
-		local what = P.Available(ph[2]) and lt:match(ph[1])
+		local what = P.PhraseFits(ph, first, last) and P.Available(ph[2]) and lt:match(ph[1])
 		if what and what:find("%S") then
 			what = what:gsub("^the ", ""):gsub("^a ", ""):gsub("^an ", "")
 			if not P.NotAName(what) and not (P.PHRASE_NPC[ph[2]] and not P.NpcNamed(what))
@@ -388,7 +403,7 @@ function P.SpellReagents(spell)
 	-- (not kept: the game may answer later, AtlasLoot's pages be opened)
 	return (current and AtlasMats(spell)) or (OA and OA.Reagents and OA.Reagents.Craft and OA.Reagents.Craft(spell)) or AtlasMats(spell)
 end
-P.ClearCrafts = function() crafts, craftCount, bySpell = {}, 0, {} end -- (tests)
+P.ClearCrafts = function() crafts, craftCount, bySpell = {}, 0, {}; P.ClearMade() end -- (tests)
 
 -- the loot rows by item, and the crafted ones (AtlasLoot's crafting pages), made once per loot list
 local lootBy, lootCrafted, lootFrom
@@ -469,11 +484,15 @@ local Pressed = ns.Bags.Pressed
 ----------------------------------------------------------------------
 
 --- How many items one cast of a craft makes: the game's word, else AtlasLoot's; 1 when neither says (an enchant).
+local madeCount = {}
+P.ClearMade = function() madeCount = {} end
 function P.MadeCount(spell)
 	if type(spell) ~= "number" then return 1 end
+	if madeCount[spell] then return madeCount[spell] end
 	local TS = C_TradeSkillUI
 	local s = TS and TS.GetRecipeSchematic and Safe(TS.GetRecipeSchematic, spell, false)
 	local n = type(s) == "table" and ns.Num(s.quantityMin)
+	if n then madeCount[spell] = math.max(1, n) end -- (the game's answer never changes)
 	if not n then
 		local Pr = _G.AtlasLoot and _G.AtlasLoot.Data and _G.AtlasLoot.Data.Profession
 		local data = Pr and Pr.GetProfessionData and Safe(Pr.GetProfessionData, spell)
