@@ -111,6 +111,26 @@ do
 		end
 		check(P.Canonical("what quest needs wool cloth") == "wool cloth > quests", "[quests] Alt+`: the chain")
 
+		-- an NPC's (1.15.8): those he gives and those only turned in to him; one whose name ends in "quests" isn't made up
+		for _, easy in ipairs({ false, true }) do
+			ns.db.easyMode = easy; UI:EasyChanged()
+			for _, q in ipairs({ "what quests does marshal dughan give", "quests from marshal dughan", "marshal dughan's quests", "marshal dughan quests", "quests given by marshal dughan" }) do
+				P.ClearSteps()
+				local r = UI:SearchText(q)
+				check(Names(r) == "Warm Clothes | A Donation of Wool" and Has(r[1].detail, L["Gives it"]), "[giver] " .. q .. ": " .. Names(r))
+			end
+		end
+		ns.db.easyMode = false; UI:EasyChanged()
+		res = UI:SearchText("william pestle > quests")
+		check(Names(res) == "Warm Clothes" and Has(res[1].detail, L["Turned in here"]), "[giver] only turned in to him: said: " .. Names(res) .. " / " .. tostring(res[1] and res[1].detail))
+		check(Names(UI:SearchText("@npc dughan > quests")) == "Warm Clothes | A Donation of Wool", "[giver] picked with @npc: " .. Names(UI:SearchText("@npc dughan > quests")))
+		for _, q in ipairs({ "what quest does an unsent letter start", "what quest starts from an unsent letter", "quest started by an unsent letter" }) do
+			check(Names(UI:SearchText(q)) == "The Unsent Letter", "[giver] " .. q .. ": " .. Names(UI:SearchText(q)))
+		end
+		for _, q in ipairs({ "stormwind guard quests", "tailoring quests", "quests from items", "elite quests", "my quests", "quests from stormwind" }) do
+			check(P.Canonical(q) == nil, "[giver] " .. q .. ": no giver named: " .. tostring(P.Canonical(q)))
+		end
+
 		-- "quest items i no longer need" judges by all of them: an item whose own list has only the quest done, needed by another
 		QR.ForgetFaction()
 		done[12], done[13] = true, nil

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.8 (in testing)
+
+- **An NPC's quests:** "what quests does marshal dughan give", "marshal dughan's quests" (`marshal dughan > quests`) list
+  the quests he gives and those turned in to him, with where you stand on each.
+- "What quest does an unsent letter start" says the quest an item starts.
+
 ## 1.15.7 (in testing)
 
 - **Which quests need an item:** "what quest needs wool cloth", "quests that need runecloth" (`wool cloth > quests`) list

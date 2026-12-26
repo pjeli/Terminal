@@ -329,7 +329,7 @@ end
 ----------------------------------------------------------------------
 -- An item's quests (1.15.7): "what quest needs wool cloth", "wool cloth > quests": those that ask for it and the one it
 -- starts, those in your log first, then those you can still do; each says where you stand. "what uses wool cloth" lists
--- the ones asking for it after the crafts.
+-- the ones asking for it after the crafts. An NPC's (1.15.8): "what quests does marshal dughan give".
 ----------------------------------------------------------------------
 
 local P = ns.Pipes
@@ -342,25 +342,54 @@ local function Loading() -- (still being read: the search made again once they'r
 	if ns.Filters then ns.Filters.loading = true end
 end
 
---- Those quests as rows: how each stands to the item (`asked`: only those asking for it), the ones to do first.
-function QI.QuestRows(id, asked)
+-- quests ({ quest id, what it is to the thing asked about, the same for chat }) as rows, the ones to do first
+local function Rows(quests)
 	local I = ns.Integrations
-	local ids, start, reading = QI.QuestsOf(id)
-	if reading then Loading() end
 	local memo, list = {}, {}
-	for i, q in ipairs(ids) do
-		local row = not (asked and q == start) and I and I.QuestRow and I.QuestRow(q)
+	for i, x in ipairs(quests) do
+		local row = I and I.QuestRow and I.QuestRow(x[1])
 		if row then
-			local s = QI.QuestState(q, memo)
+			local s = QI.QuestState(x[1], memo)
 			local d = row.detail
-			list[#list + 1] = { i = i, o = QI.ORDER[s] or 2, row = P.View(row, ns.Join(ns.DETAIL_SEP, q == start and L["It starts this quest"] or L["A quest needs it"],
-				STATE_SAID[s] and QI.SAY[s], d ~= "" and d or nil), nil, q == start and L["it starts"] or L["needed for"]) }
+			list[#list + 1] = { i = i, o = QI.ORDER[s] or 2, row = P.View(row, ns.Join(ns.DETAIL_SEP, x[2], STATE_SAID[s] and QI.SAY[s],
+				d ~= "" and d or nil), nil, x[3]) }
 		end
 	end
 	table.sort(list, function(a, b) if a.o ~= b.o then return a.o < b.o end return a.i < b.i end)
 	local out = {}
 	for k, x in ipairs(list) do out[k] = x.row end
 	return out
+end
+--- An item's quests as rows: how each stands to it (`asked`: only those asking for it).
+function QI.QuestRows(id, asked)
+	local ids, start, reading = QI.QuestsOf(id)
+	if reading then Loading() end
+	local quests = {}
+	for _, q in ipairs(ids) do
+		if q ~= start then quests[#quests + 1] = { q, L["A quest needs it"], L["needed for"] }
+		elseif not asked then quests[#quests + 1] = { q, L["It starts this quest"], L["it starts"] } end
+	end
+	return Rows(quests)
+end
+--- An NPC's quests ("what quests does marshal dughan give", 1.15.8): { quest id, ... } he gives, and those only turned
+--- in to him.
+function QI.QuestsOfNpc(id)
+	local db = DB()
+	local function Of(field)
+		local list = type(id) == "number" and db and db.QueryNPCSingle and Safe(db.QueryNPCSingle, id, field)
+		return type(list) == "table" and list or {}
+	end
+	local gives, takes, mine = Of("questStarts"), {}, {}
+	for _, q in ipairs(gives) do mine[q] = true end
+	for _, q in ipairs(Of("questEnds")) do if not mine[q] then takes[#takes + 1] = q end end
+	return gives, takes
+end
+function QI.NpcQuestRows(id)
+	local quests = {}
+	local gives, takes = QI.QuestsOfNpc(id)
+	for _, q in ipairs(gives) do quests[#quests + 1] = { q, L["Gives it"], L["given by"] } end
+	for _, q in ipairs(takes) do quests[#quests + 1] = { q, L["Turned in here"], L["turned in to"] } end
+	return Rows(quests)
 end
 
 local function On() return ns.providers.questie ~= nil end
@@ -401,6 +430,42 @@ if P and ns.RegisterRelation then
 			return reading or #ids > 0
 		end,
 		run = function(rows) return RowsOf(rows) end,
+	})
+	-- an NPC's: "what quests does marshal dughan give", "marshal dughan > quests" (1.15.8)
+	local function NpcOf(e) return e.kind == "npc" and (e.npcID or rawget(e, "key")) or nil end
+	local function GiverNamed(what)
+		local I = ns.Integrations
+		local id = On() and I and I.NpcIdNamed and I.NpcIdNamed(what)
+		if not id then return nil end
+		local gives, takes = QI.QuestsOfNpc(id)
+		return (#gives > 0 or #takes > 0) and id or nil
+	end
+	--- Do these (lowercase) words name an NPC, whole, who gives or takes a quest?
+	function P.QuestGiverNamed(what) return GiverNamed(what) ~= nil end
+	ns:RegisterRelation("quests", {
+		aliases = {}, desc = L["the quests an NPC gives and takes (Questie)"], available = On, addon = "Questie",
+		-- (his whole name, before any item that has it in its own; no NPC list built for it)
+		seedExact = function(name)
+			local id = GiverNamed(name)
+			local row = id and ns.Integrations.NpcRow and ns.Integrations.NpcRow(id)
+			return row and { row } or nil
+		end,
+		applies = function(e)
+			local id = NpcOf(e)
+			if not id then return false end
+			local gives, takes = QI.QuestsOfNpc(id)
+			return #gives > 0 or #takes > 0
+		end,
+		run = function(rows)
+			local out = {}
+			for _, e in ipairs(rows) do
+				for _, r in ipairs(QI.NpcQuestRows(NpcOf(e))) do
+					if #out >= P.MAX_OUT then return out end
+					out[#out + 1] = r
+				end
+			end
+			return out
+		end,
 	})
 	-- "what uses wool cloth": the quests asking for it too, after what's made of it
 	ns:RegisterRelation("uses", {

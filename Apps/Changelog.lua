@@ -14,8 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.15.7", when = "in testing",
+		v = "1.15.8", when = "in testing",
 		items = {
+			"\"What quests does marshal dughan give\" lists an NPC's quests, \"what quest does an unsent letter start\" the one an item starts.",
 			"\"What quest needs wool cloth\" lists every quest that asks for an item, and \"what uses wool cloth\" includes them.",
 			"Fixed: \"who teaches fishing\" in Advanced mode showed an enchanting formula, not the fishing trainers.",
 			"\"Mats for enchant boots agility\" lists what an enchant takes, like a crafted item, and Find mats is in the right-click menu of enchants and crafted items. \"What uses strange dust\" lists enchants too.",

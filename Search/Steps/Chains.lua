@@ -103,6 +103,14 @@ P.PHRASES = {
 	{ "^quests? that uses? (.+)$", "quests", "questitem" }, { "^quests? that wants? (.+)$", "quests", "questitem" },
 	{ "^quests? with (.+)$", "quests", "questitem" }, { "^is (.+) for a quest$", "quests", "questitem" },
 	{ "^is (.+) needed for a quest$", "quests", "questitem" }, { "^is (.+) a quest item$", "quests", "questitem" },
+	-- ... an NPC's (1.15.8), or the one an item starts
+	{ "^what quests? does (.+) give$", "quests", "questany" }, { "^what quests? does (.+) have$", "quests", "questany" },
+	{ "^what quests? does (.+) offer$", "quests", "questany" }, { "^what quests? does (.+) start$", "quests", "questany" },
+	{ "^what quests? starts? from (.+)$", "quests", "questany" }, { "^what quests? starts? with (.+)$", "quests", "questany" },
+	{ "^quests? from (.+)$", "quests", "questany" }, { "^quests? by (.+)$", "quests", "questany" },
+	{ "^quests? given by (.+)$", "quests", "questany" }, { "^quests? started by (.+)$", "quests", "questany" },
+	{ "^quests? (.+) gives$", "quests", "questany" }, { "^quests? (.+) starts$", "quests", "questany" },
+	{ "^(.+)'s quests$", "quests", "questgiver" }, { "^(.+) quests$", "quests", "questgiver" },
 	{ "^mats? for (.+)$", "mats" }, { "^materials? for (.+)$", "mats" }, { "^reagents? for (.+)$", "mats" },
 	{ "^mats (.+)$", "mats" }, { "^(.+) mats$", "mats" }, { "^(.+) reagents$", "mats" }, { "^(.+) materials$", "mats" },
 	{ "^what do i need for (.+)$", "mats" }, { "^what does (.+) need$", "mats" }, { "^how do i make (.+)$", "mats" },
@@ -233,6 +241,8 @@ function P.Canonical(text, words)
 			if not P.NotAName(what) and not (P.PHRASE_NPC[ph[2]] and not P.NpcNamed(what))
 				and not (ph[3] == "thing" and P.NotAThing(what)) and not (ph[3] == "quest" and not P.QuestNamed(what))
 				and not (ph[3] == "questitem" and not (P.QuestItemNamed and P.QuestItemNamed(what)))
+				and not (ph[3] == "questgiver" and not (P.QuestGiverNamed and P.QuestGiverNamed(what)))
+				and not (ph[3] == "questany" and not (P.QuestGiverNamed and (P.QuestGiverNamed(what) or P.QuestItemNamed(what))))
 				and not (ph[3] == "token" and not (P.TokenNamed and P.TokenNamed(what))) then
 				return what .. " > " .. ph[2]
 			end

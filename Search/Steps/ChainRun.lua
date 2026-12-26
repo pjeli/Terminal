@@ -453,6 +453,13 @@ local function SeedRows(key, stages)
 	-- too. "copper > mats" then "copper > uses" offered mats' names, Copper Ore missing)
 	if name then key = key .. " @" .. name end
 	local rows = Cached(key)
+	-- (a definition's own exact name, an NPC's for "> quests": its row, before the lists are looked through)
+	for _, d in ipairs(not rows and name and P.relations[name] or {}) do
+		if d.seedExact and (not d.available or d.available()) then
+			rows = d.seedExact(ns.Lower(stages[1].text):gsub("^%s+", ""):gsub("%s+$", ""), nil)
+			if rows then Keep(key, rows) break end
+		end
+	end
 	if not rows then
 		local near, choices
 		rows, near, choices = P.Seed(stages[1].text, kinds, also, name and function(e)
