@@ -270,7 +270,7 @@ Scan.ANSWERS = {
 	Asks("Bis", { examples = { "my bis", "bis for my spec", "bis im missing", "bis trinkets", "bis for fire mage" },
 		custom = "another class's lists: @bis holds your class's" }),
 	-- "best consumables", "best healing potion", "best agility food": the strongest you can use now (BestConsumables.lua)
-	Asks("BestConsumables", { over = { "Group" }, examples = { "best consumables", "best healing potion", "best food", "best agility elixir" } }),
+	Asks("BestConsumables", { over = { "Group" }, examples = { "best consumables", "best healing potion", "best food", "best agility elixir", "cheap consumables", "cheap healing potion" } }),
 	-- "what can my pet eat", "who sells pet food", "nearest pet food vendor": a hunter's pet's food (@item is:petfood,
 	-- @npc sells:petfood; Search/Questions/PetFood.lua)
 	Asks("PetFood", { examples = { "what can my pet eat", "pet food", "who sells pet food", "nearest pet food vendor" } }),

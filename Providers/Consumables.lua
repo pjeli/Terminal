@@ -415,8 +415,8 @@ function CN.Score(it, w, had)
 	-- (attack power for bow and blade both is one amount: a hunter's weights count each, 1.15.14)
 	local ap, rap = it.gives.ap, it.gives.rap
 	local both = ap and rap and ((w.rap or 0) * rap > (w.ap or 0) * ap and "ap" or "rap")
-	-- (a stone's crit is the melee weapon's: nothing to one who shoots)
-	local shoots = it.purpose == "weapon" and (w.rdps or 0) > (w.dps or 0)
+	-- (a stone's crit is the melee weapon's: nothing to one who shoots or casts)
+	local shoots = it.purpose == "weapon" and ((w.rdps or 0) > (w.dps or 0) or (w.ap or 0) + (w.str or 0) + (w.agi or 0) == 0)
 	local moment = it.purpose == "boost" -- (what comes back every five seconds is nothing in a potion's half minute)
 	for k, v in pairs(it.gives) do
 		local as = AS[k]
@@ -497,6 +497,8 @@ end
 local nameWait = ns.NameWait("supply")
 -- is:best is what gives you stats (1.15.15, the player: no plain food, no bandages): the rest is asked for by name
 local NOT_NAMED = { heal = true, mana = true, stone = true, gem = true, bandage = true, food = true, drink = true, protect = true, lure = true }
+-- beside each pick, what does the same for you: up to MANY_INSTEAD, giving at least NEAR of what it gives (1.15.16)
+CN.NEAR, CN.MANY_INSTEAD = 0.25, 2
 CN.WORTH = 0.02 -- (one more buff is worth naming from a fiftieth of what the best one gives)
 -- Elixirs, Juju and scrolls all count together, one for each thing they give, the highest of it (Wowhead's guides:
 -- "Limit: 1 per buff type"; only flasks say in the game that you can have one). Beside them, one of each `group`.
@@ -514,17 +516,28 @@ local function Tooltip(e, t)
 	local have = ns.Lockboxes.HaveLine(e.itemID)
 	if have then t:AddLine(have, 0.8, 0.8, 0.8) end
 	if e.needs then t:AddLine(e.needs, 1, 0.3, 0.3) end
+	local AN = ns.Auctionator
+	for _, o in ipairs(rawget(e, "instead") or {}) do
+		local cost = AN and AN.On() and AN.CostOf(o.itemID)
+		t:AddLine(L["or %s"]:format(o.name) .. ": " .. ns.Join(SEP, CN.Says(o.it), cost and ns.Money(cost) or nil), 0.8, 0.8, 0.8, true)
+	end
 end
 
 --- What you're judged as: a tank (Stamina weighs as much as any attribute), a healer.
 local function Tank(w) return (w.sta or 0) > 0 and w.sta >= math.max(w.str or 0, w.agi or 0, w.int or 0) end
 local function Healer(w) return (w.heal or 0) > (w.sp or 0) end
 
---- Marks is:best among all the rows (`by`: { purpose: its rows, the strongest first }); `w`: your weights.
+local Stronger
+--- Marks is:best among all the rows (`by`: { purpose: its rows, the strongest first }); `w`: your weights. Returns the jobs:
+--- { pick, worth, second (Hyjal's flask, beside the other), options = { { e, n = its worth in the pick's place } } the best first }.
 local function MarkBest(by, me, w)
 	local function Can(e) return e.usableNow and e.score > 0 and (e.gotBy ~= "holiday" or e.have > 0) end -- (the holiday may be months away)
 	-- what's left out of the count: what only keeps you alive is a tank's to look for, health everyone's but a healer's
-	local had = {}
+	local had, jobs, taken = {}, {}, {}
+	-- (`worth`: what one is worth in the pick's place; the options are looked for once every pick is made)
+	local function Job(pick, rows, worth, second)
+		if pick and not taken[pick] then taken[pick] = true; jobs[#jobs + 1] = { pick = pick, rows = rows, Worth = worth, second = second } end
+	end
 	if not Tank(w) then
 		had.sta, had.armor, had.hp5, had.foe = math.huge, math.huge, math.huge, math.huge
 		if Healer(w) then had.maxhp = math.huge end
@@ -536,7 +549,10 @@ local function MarkBest(by, me, w)
 			local n = Can(e) and e.group == (group or false) and worth(e) or 0
 			if n > most then pick, most = e, n end
 		end
-		if pick then pick.best = true end
+		if pick then
+			pick.best = true
+			Job(pick, by[purpose], function(e) return e.group == (group or false) and worth(e) or 0 end)
+		end
 		return pick, most
 	end
 	local function Own(e) return e.score end
@@ -548,7 +564,7 @@ local function MarkBest(by, me, w)
 		local n = Can(e) and e.there and e.score + e.there or 0
 		if n > most then flask, most = e, n end
 	end
-	if flask then flask.best = true end
+	if flask then flask.best = true; Job(flask, by.flask, Own, true) end
 
 	-- the strongest for each weapon in hand: a sword's stone isn't a mace's
 	if me.weapons[1] then
@@ -556,7 +572,10 @@ local function MarkBest(by, me, w)
 	else First("weapon", Own) end
 	local seen = {}
 	for _, e in ipairs(by.poison or {}) do
-		if STRIKING[e.family] and Can(e) and not seen[e.family] then seen[e.family], e.best = true, true end
+		if STRIKING[e.family] and Can(e) and not seen[e.family] then
+			seen[e.family], e.best = true, true
+			Job(e, by.poison, function(o) return o.family == e.family and o.score or 0 end)
+		end
 	end
 	for _, purpose in ipairs({ "fed", "boost" }) do if not First(purpose, Adds) then First(purpose, Own) end end
 
@@ -612,15 +631,46 @@ local function MarkBest(by, me, w)
 		with = Needed(with)
 		if #with < #set and Worth(with) >= Worth(set) * (1 - CN.WORTH) then set = with end
 	end
-	for _, e in ipairs(set) do e.best = true end
+	for _, e in ipairs(set) do
+		e.best = true
+		local beside = Beside(set, e, true)
+		Job(e, pool, function(o) return CN.Score(o, w, beside) end)
+	end
 	-- (a mage's own on the weapon beside the oil, when it does something for a spell)
 	First("weapon", function(e) return e.score > first * CN.WORTH and e.score or 0 end, "imbue")
+	local brew = { spi = had.spi } -- (a fighter's Spirit is nothing here either: 1.15.16)
 	for _, group in ipairs({ "blasted", "drink", "proc" }) do
-		First("buff", function(e) return e.score > first * CN.WORTH and e.score or 0 end, group)
+		First("buff", function(e) local n = CN.Score(e, w, brew) return n > first * CN.WORTH and n or 0 end, group)
 	end
+
+	-- (made for others: the Whale's Spirit beside its crit, to a warrior; true, but not what anyone would drink for it.
+	-- A hunter's Mongoose isn't the Owl's Intellect either, though both do something)
+	local function Kinds(g) return (g.str or 0) > 0 or (g.agi or 0) > 0, (g.int or 0) > 0 or (g.spi or 0) > 0 end
+	local function Foreign(e, pick)
+		local body, mind = Kinds(pick.gives)
+		local isBody, isMind = Kinds(e.gives)
+		if (body and not mind and isMind and not isBody) or (mind and not body and isBody and not isMind) then return true end
+		for k in pairs(ATTRIBUTE) do
+			if k ~= "sta" and (e.gives[k] or 0) > 0 and not pick.gives[k] and (w[k] or 0) < 0.25 then return true end
+		end
+		return false
+	end
+	for _, job in ipairs(jobs) do
+		local options, rows, Worth = {}, job.rows, job.Worth
+		job.worth, job.options, job.rows, job.Worth = Worth(job.pick), options, nil, nil
+		for _, e in ipairs(rows) do
+			-- (its whole score first: beside the others it's never worth more)
+			local least = job.worth * CN.NEAR
+			local n = not e.best and e.score >= least and Can(e) and not Foreign(e, job.pick) and Worth(e) or 0
+			if n > 0 and n >= least then options[#options + 1] = { e = e, n = n } end
+		end
+		table.sort(options, function(a, b) if a.n ~= b.n then return a.n > b.n end return Stronger(a.e, b.e) end)
+	end
+	jobs.by = by
+	return jobs
 end
 
-local function Stronger(a, b)
+function Stronger(a, b)
 	if a.usableNow ~= b.usableNow then return a.usableNow end
 	if a.score ~= b.score then return a.score > b.score end
 	local x, y = ATTRIBUTE[a.mainStat] or 0, ATTRIBUTE[b.mainStat] or 0
@@ -631,6 +681,12 @@ local function Stronger(a, b)
 	if a.ease ~= b.ease then return a.ease < b.ease end
 	if a.level ~= b.level then return a.level > b.level end
 	return a.itemID < b.itemID
+end
+
+--- A row's detail; a pick's (`instead`: "or Elixir of Giants, Scroll of Strength IV") says those in its level's place.
+local function Detail(e, instead)
+	return ns.Join(SEP, CN.LABEL[e.purpose], CN.Says(e.it), instead, e.needs, not instead and e.level > 1 and L["Lv %d"]:format(e.level) or nil,
+		e.have > 0 and "x" .. e.have .. (e.carried and "" or SEP .. L["bank"]) or nil, e.gotBy and CN.FROM[e.gotBy] or nil)
 end
 
 --- @supply's rows: one an item and purpose, by purpose, the strongest you can use first.
@@ -673,18 +729,116 @@ function CN.Rows()
 				group = it.group or false, there = CN.There(it, w, me),
 				wield = it.wield, gotBy = source, ease = EASE[source] or 9, mainStat = main, score = score,
 				usableNow = now, needs = needs, conjured = it.conjured == true, carried = bags > 0, have = bags + bank, best = false,
-				detail = ns.Join(SEP, label, CN.Says(it), needs, level > 1 and L["Lv %d"]:format(level) or nil,
-					bags > 0 and "x" .. bags or bank > 0 and "x" .. bank .. SEP .. L["bank"] or nil, source and CN.FROM[source] or nil),
-				text = Lower(label), tipMore = Tooltip,
+				it = it, text = Lower(label), tipMore = Tooltip,
 				secondary = LinkInChat, secondarySecure = CHATBOX, secondaryIsOpen = ns.ChatBoxNeverOpen,
 			}
+			row.detail = Detail(row)
 			if bags > 0 then row = ns.Bags.Pressed(row, LB.Show) else row.activate, row.staysOpen = LB.Show, true end
 			list[#list + 1] = row
 		end
 	end
 	Close()
-	MarkBest(by, me, w)
+	CN.jobs = MarkBest(by, me, w)
+	for _, job in ipairs(CN.jobs) do
+		local e, names = job.pick, {}
+		for i = 1, math.min(CN.MANY_INSTEAD, #job.options) do
+			e.instead = e.instead or {}
+			e.instead[i], names[i] = job.options[i].e, job.options[i].e.name
+		end
+		if names[1] then e.detail = Detail(e, L["or %s"]:format(table.concat(names, ", "))) end
+	end
 	return out
+end
+
+----------------------------------------------------------------------
+-- Cheap and good (1.15.16): is:cheap, what each job of the best set costs least for what it gives
+----------------------------------------------------------------------
+
+CN.GOOD = 0.5 -- (at least half as strong as the strongest)
+CN.FEW = 3 -- (this many are never thinned out for their price)
+
+--- The cheap set: { by = { row's key: { e, cost, pick } }, total, dear = { those that cost more than all the rest
+--- together }, unpriced = { picks with no price } }; nil without TradeSkillMaster or Auctionator. For each pick the one of
+--- it and its options that gives most for its price; one with no price only when you have it, or a vendor sells it.
+--- One still dearer than all the rest together gives way to a weaker one (CN.NEAR), or is left out.
+local cheap, cheapFor, cheapStamp
+function CN.Cheap()
+	local AN, F, jobs = ns.Auctionator, ns.Filters, CN.jobs
+	if not (jobs and AN and AN.On()) then return nil end
+	if cheap and cheapFor == jobs and cheapStamp == AN.Stamp() then return cheap end
+	local was = F.loading
+	F.loading = nil
+	local out, list, taken = { by = {}, total = 0, dear = {}, unpriced = {} }, {}, {}
+	-- what gives most for its price of a job's, at least `share` of the pick's worth (`under`: costing less)
+	local function Value(job, share, under)
+		local found, most, free = nil, 0, nil
+		local function Look(e, n)
+			if taken[e] or n < job.worth * share then return end
+			local cost = AN.CostOf(e.itemID)
+			if cost then
+				if n / math.max(cost, 1) > most and cost < (under or math.huge) then found, most = { e = e, cost = cost, job = job, pick = job.pick }, n / math.max(cost, 1) end
+			elseif not free and (e.have > 0 or e.conjured or e.gotBy == "vendor") then free = { e = e, job = job, pick = job.pick } end
+		end
+		Look(job.pick, job.worth)
+		for _, o in ipairs(job.options) do Look(o.e, o.n) end
+		return found or free
+	end
+	for _, job in ipairs(jobs) do
+		if not job.second then
+			local found = Value(job, CN.GOOD)
+			if found then
+				taken[found.e], list[#list + 1], out.total = true, found, out.total + (found.cost or 0)
+			else out.unpriced[#out.unpriced + 1] = job.pick end
+		end
+	end
+	-- (a flask at a hundred gold isn't cheap, though nothing else does its job; the Mongoose at eight gives way to a
+	-- weaker one, when there is one)
+	local function Dearer(a, b) if (a.cost or 0) ~= (b.cost or 0) then return (a.cost or 0) > (b.cost or 0) end return a.e.itemID < b.e.itemID end
+	table.sort(list, Dearer)
+	while #list > CN.FEW and (list[1].cost or 0) > out.total - (list[1].cost or 0) do
+		local x = table.remove(list, 1)
+		out.total = out.total - x.cost
+		local less = not x.first and Value(x.job, CN.NEAR, x.cost)
+		if less then
+			less.first, taken[less.e] = x, true
+			list[#list + 1], out.total = less, out.total + (less.cost or 0)
+			table.sort(list, Dearer)
+		else out.dear[#out.dear + 1] = x.first or x end
+	end
+	-- (one that only gives what others of the set now give as much of: the Strength scroll under the Grizzly)
+	local function Covered(x)
+		if x.e.group or not POOL[x.e.purpose] then return false end
+		for k, v in pairs(x.e.gives) do
+			local best = 0
+			for _, o in ipairs(list) do
+				if o ~= x and not o.e.group and POOL[o.e.purpose] then best = math.max(best, o.e.gives[k] or 0) end
+			end
+			if v > best then return false end
+		end
+		return true
+	end
+	for i = #list, 1, -1 do
+		if Covered(list[i]) then out.total = out.total - (list[i].cost or 0); table.remove(list, i) end
+	end
+	for _, x in ipairs(list) do out.by[x.e.key] = x end
+	-- (an item the game hasn't sent yet: worked out again once it has)
+	if F.loading then cheap = nil else cheap, cheapFor, cheapStamp, F.loading = out, jobs, AN.Stamp(), was end
+	return out
+end
+
+--- At least half as strong as the strongest of its purpose you can use: for you, or (`stat`) by what it gives of one.
+function CN.Strong(e, stat)
+	local jobs = CN.jobs
+	if not (jobs and e.usableNow) then return false end
+	local function Of(x) return stat and (x.gives[stat] or x.gives["abs" .. stat] or stat == "ap" and x.gives.rap or 0) or x.score end
+	jobs.tops = jobs.tops or {}
+	local at = e.purpose .. (stat or "")
+	if not jobs.tops[at] then
+		local top = 0
+		for _, x in ipairs(jobs.by[e.purpose] or {}) do if x.usableNow then top = math.max(top, Of(x)) end end
+		jobs.tops[at] = top
+	end
+	return Of(e) > 0 and Of(e) >= jobs.tops[at] * CN.GOOD
 end
 
 ns:RegisterProvider("supply", {

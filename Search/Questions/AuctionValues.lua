@@ -79,10 +79,12 @@ local prices, ages, by, used, askedAt = {}, {}, {}, {}, nil
 local vendors = {} -- (what a vendor asks for one, TSM's: AN.VendorBuy)
 AN.KEEP = 300 -- (seconds a price is kept without word from Auctionator, TSM never saying: both catch up)
 AN.TSM_SETTLE = 10 -- (seconds after login the prices are asked again: TSM has read its data by then)
-function AN.Forget() prices, ages, by, used, vendors, askedAt = {}, {}, {}, {}, {}, nil end
+local stamp = 0 -- (another number each time the prices are asked again: what's worked out from them is too)
+function AN.Stamp() return stamp end
+function AN.Forget() stamp = stamp + 1; prices, ages, by, used, vendors, askedAt = {}, {}, {}, {}, {}, nil end
 local function Fresh()
 	local now = (type(GetTime) == "function" and GetTime()) or 0
-	if askedAt and now - askedAt > AN.KEEP then prices, ages, by, used, vendors = {}, {}, {}, {}, {} ; askedAt = nil end
+	if askedAt and now - askedAt > AN.KEEP then stamp = stamp + 1; prices, ages, by, used, vendors = {}, {}, {}, {}, {} ; askedAt = nil end
 	askedAt = askedAt or now
 end
 

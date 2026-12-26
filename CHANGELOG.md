@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.16 (in testing)
+
+- "Best consumables" names one or two others beside each pick that do the same for you: "or Elixir of the Grizzly, Elixir of
+  Greater Agility" beside Elixir of the Mongoose. The tooltip says what each of them gives and costs.
+- New: "cheap consumables" ("budget consumables", or `@supply is:cheap`), the same set by what gives most for its price, with
+  TradeSkillMaster's or Auctionator's prices. Each row says its price and what it stands in for; the footer, what one of each
+  comes to. What costs more than all the rest together, a flask mostly, gives way to a weaker one or is left out, and said.
+- "cheap healing potion", "cheap food", "cheap agility elixir": one kind, those at least half as strong as the best, the
+  cheapest first (`strong:you`, `strong:agility`, `sort:buycost`, `buycost:<1g`).
+- A sharpening stone's critical strike no longer counts for a healer or a caster: it is the weapon's.
+
 ## 1.15.15 (in testing)
 
 - "Best consumables" is now a whole set that counts together, as Wowhead's guides of each specialization have it: elixirs,
