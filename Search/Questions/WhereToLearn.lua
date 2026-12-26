@@ -201,6 +201,23 @@ ns:RegisterRelation("learn", {
 })
 
 ----------------------------------------------------------------------
+-- "who teaches fishing", "where to learn warrior": a profession's or a class's trainers, the nearest first. Simple mode
+-- reads the line as "fishing trainer" already (E.TrainerAsked); in Advanced mode this says the same search (1.15.6).
+----------------------------------------------------------------------
+
+local TO = {}
+ns.TrainersOf = TO
+function TO.Question(text)
+	local t = ns.QuestionText(text)
+	return t and ns.Easy.TrainerWords(t) or nil -- ("fishing trainer")
+end
+function TO.Line(q)
+	local line = ns.Easy.ToAdvanced(q)
+	-- (a riding trainer is found by its title's words: no trainer: of its own)
+	return line and (line:find("^%s*@") and line or ("@npc " .. line:gsub("%s+$", "") .. " faction:friendly sort:distance ")) or nil
+end
+
+----------------------------------------------------------------------
 -- The question: "what can i train", "what do i learn next level", "how much is training"
 ----------------------------------------------------------------------
 

@@ -215,6 +215,8 @@ function P.Canonical(text, words)
 	local lt = ns.Lower(text):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
 	-- (a quest's or an NPC's whole name that ends as a phrase does, "Gathering Materials": the name, searched)
 	if P.LAST[last:lower()] and ns.Integrations and ns.Integrations.IsName and ns.Integrations.IsName(lt) then return nil end
+	-- (a profession or a class to learn, "who teaches fishing": its trainers, not a recipe by that name; WhereToLearn.lua)
+	if ns.Easy and ns.Easy.TrainerWords and ns.Easy.TrainerWords(lt) then return nil end
 	for _, ph in ipairs(P.PHRASES) do
 		local what = P.Available(ph[2]) and lt:match(ph[1])
 		if what and what:find("%S") then

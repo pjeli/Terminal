@@ -171,6 +171,8 @@ Scan.ANSWERS = {
 		examples = { "healing talents", "shaman crit talents" },
 		ask = function(text) local T = ns.TalentsQ return T and T.Question(text) end,
 		answer = function(q) return ns.TalentsQ.Answer(q) end },
+	-- "who teaches fishing", "where to learn warrior": their trainers (WhereToLearn.lua, 1.15.6)
+	Asks("TrainersOf", { examples = { "who teaches fishing", "where to learn mining", "where can i learn warrior" } }),
 	-- a chain ("thorium belt > mats", "mats for thorium belt"): Chains.lua. (a ">" chain runs whichever way it came, in
 	-- either mode)
 	-- (its second value: the line when said in plain words, which may mean something else: with no name to start from it

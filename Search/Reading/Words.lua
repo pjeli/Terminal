@@ -479,6 +479,11 @@ local LEARN_LEADS = { "where to learn ", "where do i learn ", "where can i learn
 --- Simple mode: the line asking where to learn a profession or a class, as "<it> trainer"; else nil.
 function E.TrainerAsked(text)
 	if not (E.On and E.On()) then return nil end
+	return E.TrainerWords(text)
+end
+--- The same in either mode (1.15.6: in Advanced mode "who teaches fishing" was the chains', which found the formula of
+--- Enchant Gloves - Fishing): Pipes.Canonical leaves such a line, WhereToLearn.lua's ns.TrainersOf answers it.
+function E.TrainerWords(text)
 	local lt = Lower(text):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
 	for _, lead in ipairs(LEARN_LEADS) do
 		if lt:sub(1, #lead) == lead then

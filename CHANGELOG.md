@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.6 (in testing)
+
+- **"Who teaches fishing"** in Advanced mode lists the fishing trainers, the nearest first, as Simple mode does; it gave
+  the formula of Enchant Gloves - Fishing. So do "where to learn warrior" and "where can i learn riding".
+
 ## 1.15.5 (in testing)
 
 - **"What uses strange dust"** (`> uses`) lists the enchants that take it too, beside your recipes and crafted items.

@@ -851,6 +851,19 @@ do
 	UI:Hide(); FlushAll()
 	ns.db.easyMode = false
 	check(TA("where to learn mining") == nil, "Advanced: as typed")
+	-- (1.15.6: in Advanced mode "who teaches fishing" was a chain, which found Formula: Enchant Gloves - Fishing)
+	do
+		local Q, P = ns.Questions, ns.Pipes
+		for q, want in pairs({ ["who teaches fishing"] = "@npc trainer:fishing faction:friendly sort:distance ",
+			["where to learn warrior"] = "@npc trainer:warrior faction:friendly sort:distance ",
+			["where can i learn riding"] = "@npc riding is:trainer faction:friendly sort:distance " }) do
+			local best = Q.Ranked(q)[1]
+			check(P.Canonical(q) == nil and best and best.a.id == "TrainersOf" and best.a.line(best.q) == want,
+				"Advanced, " .. q .. ": its trainers: " .. tostring(best and best.a.id) .. " " .. tostring(best and best.a.line and best.a.line(best.q)))
+		end
+		check(P.Canonical("where to learn linen bandage") == "linen bandage > learn" and P.Canonical("who teaches enchant gloves fishing") == "enchant gloves fishing > learn",
+			"a recipe is the chains' still")
+	end
 	ns.db.easyMode = true
 	UI:Open("vendor ratchet") -- (shown again: the arrow's test below reads it)
 	-- Advanced: sort:distance puts Questie's NPCs closest first (with how far), near:<yards> keeps those within reach
