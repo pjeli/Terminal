@@ -4064,7 +4064,6 @@ L["What your alts can craft"] = "Что могут изготовить ваши
 L["What's in %s"] = "Что внутри: %s"
 L["a vendor's mat"] = "материал от торговца"
 L["and %s (vendor)"] = "и %s (торговец)"
-L["brings %s"] = "приносит %s"
 L["craft profit"] = "прибыль от изготовления"
 L["loses %s"] = "убыток %s"
 L["mats %s"] = "материалы %s"

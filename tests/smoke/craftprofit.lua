@@ -8,6 +8,12 @@ local function Names(rows)
 	for i, e in ipairs(rows) do t[i] = tostring(e.name) end
 	return table.concat(t, " | ")
 end
+local function TipOf(e)
+	local out = {}
+	e = ns.Bar.NoteRows({ e }, "profit")[1]
+	e.tipMore(e, { AddLine = function(_, a) out[#out + 1] = tostring(a) end, AddDoubleLine = function(_, a, b) out[#out + 1] = a .. " / " .. b end })
+	return table.concat(out, "\n")
+end
 local function Has(s, w) return tostring(s):find(w, 1, true) ~= nil end
 io.write("[what a craft costs and brings]\n")
 do
@@ -43,12 +49,12 @@ do
 		check(CP.Profit(rows[1]) == 1400 and CP.Cost(rows[1]) == 500, "[profit] what it brings: " .. tostring(CP.Profit(rows[1])))
 		check(CP.Profit(rows[2]) == -115 and CP.Profit(rows[3]) == -99 and CP.Profit(rows[5]) == nil and CP.Cost(rows[5]) == nil,
 			"[profit] a loss is one; what binds, only a vendor's price; a mat with no price: nothing said: " .. tostring(CP.Profit(rows[2])))
-		check(CP.Profit(rows[4]) == 280 and Has(CP.ProfitNote(rows[4]), "Thing 3"), "[profit] ten at a time; the vendor's mat named: " .. tostring(CP.ProfitNote(rows[4])))
+		check(CP.Profit(rows[4]) == 280 and Has(TipOf(rows[4]), "Thing 3"), "[profit] ten at a time; the vendor's mat named: " .. TipOf(rows[4]))
 		for _, easy in ipairs({ true, false }) do
 			ns.db.easyMode = easy; UI:EasyChanged()
 			local q = easy and "what can i craft for profit" or "@recipe profit:>0 sort:profit"
 			local res = UI:SearchText(q)
-			check(Names(res) == "Runed Belt | Runed Darts" and Has(res[1].detail, L["brings %s"]:format(ns.Money(1400))), "[profit] " .. q .. ": " .. Names(res) .. " / " .. tostring(res[1] and res[1].detail))
+			check(Names(res) == "Runed Belt | Runed Darts" and Has(res[1].detail, L["%s profit"]:format(ns.Money(1400))), "[profit] " .. q .. ": " .. Names(res) .. " / " .. tostring(res[1] and res[1].detail))
 		end
 		check(Names(UI:SearchText("@recipe sort:craftcost craftcost:>0")) == "Runed Crown | Runed Darts | Runed Vest | Runed Belt", "[profit] cheapest mats first: " .. Names(UI:SearchText("@recipe sort:craftcost craftcost:>0")))
 		check(Names(UI:SearchText("@recipe craftcost:<2s sort:name")) == "Runed Crown | Runed Darts", "[profit] craftcost: a range")

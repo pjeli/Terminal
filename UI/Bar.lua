@@ -507,22 +507,28 @@ B.SortSpec = SortSpec
 --- The rows kept after a sort whose value isn't on them otherwise (sort:xp: "+3,450 xp"): each a view with the value
 --- before its own detail (one copy, as a distance's view: Distances.lua's I.NearView). `rows` is changed in place.
 --- (review 1.13.12: one small table a row, its detail made only when it's drawn; the row it shows is `_of`, as
---- QuestAccess.lua's views keep it, and ChainRun's Id reads it)
+--- QuestAccess.lua's views keep it, and ChainRun's Id reads it) A sort's `note` giving true too: instead of the row's own
+--- detail. Its `tip(e, tooltip)`: lines after the row's tooltip (the sum behind a craft's profit, 1.16.2).
+local function NoteTip(t, tip)
+	local own = rawget(t, "_of").tipMore
+	if own then own(t, tip) end
+	rawget(t, "_tip")(t, tip)
+end
 local NOTE_VIEW = { __index = function(t, k)
 	local e = rawget(t, "_of")
 	if k == "detail" then
-		local ok, n = pcall(rawget(t, "_note"), e)
-		local d = (ok and n) and ns.Detail(n, e.detail) or e.detail
+		local ok, n, alone = pcall(rawget(t, "_note"), e)
+		local d = (ok and n) and (alone and n or ns.Detail(n, e.detail)) or e.detail
 		rawset(t, "detail", d)
 		return d
-	end
+	elseif k == "tipMore" and rawget(t, "_tip") then return NoteTip end
 	return e[k]
 end }
 function B.NoteRows(rows, id)
 	local s = SortSpec(id)
 	if not (s and s.note) then return rows end
 	for i, e in ipairs(rows) do
-		if not rawget(e, "_note") then rows[i] = setmetatable({ _of = e, _note = s.note }, NOTE_VIEW) end
+		if not rawget(e, "_note") then rows[i] = setmetatable({ _of = e, _note = s.note, _tip = s.tip }, NOTE_VIEW) end
 	end
 	return rows
 end

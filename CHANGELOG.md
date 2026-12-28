@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.2 (in testing)
+
+**What to cook for profit**
+- The answer is easy to see: the best dish is on top in gold, "Best: Barbecued Buzzard Wing", and listed once.
+- Rows are short enough not to be cut off: what one craft brings and what 20 of them do, and "to a vendor" where that pays
+  more. "What can i craft for profit" too, which marks its best as well.
+- The sum behind a row is in its tooltip, line by line: the price, the auction house's cut, the mats, the profit and how many
+  sell in a day. The best dish's also has your Master Chef and Bartering ranks and what more ranks would bring.
+
 ## 1.16.1 (in testing)
 
 **What to cook for profit**

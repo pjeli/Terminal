@@ -26,7 +26,7 @@ local function Asks(name, more)
 	local a = {
 		id = name,
 		ask = Of("Question"), -- (both its values: the zones' level said, "where should i level at 30")
-		line = Of("Line"), note = Of("Footer"), empty = Of("None"), lead = Of("Lead"),
+		line = Of("Line"), note = Of("Footer"), empty = Of("None"), lead = Of("Lead"), mark = Of("Mark"),
 		answer = Of("Answer"), toAdvanced = Of("ToAdvanced"),
 	}
 	for k, v in pairs(more or {}) do a[k] = v end
@@ -587,6 +587,7 @@ function Scan.SearchLine(self, line, got)
 	if #real == 0 and a.empty then rows = a.empty(got.q) or rows end
 	local note = a.note and a.note(got.q, real)
 	if note ~= nil then self.answerNote = note end
+	if #real > 0 and a.mark then a.mark(got.q, rows) end -- (which of them is the answer, "Best: ...": on its own row)
 	-- (a row on top doing it to them all, "Drop all 5": made from the rows found; not a result, the same either way)
 	local lead = #real > 0 and a.lead and a.lead(got.q, real)
 	if lead and #lead > 0 then

@@ -6,7 +6,7 @@ local L = ns.L
 -- i cook for profit".
 --   craftcost    a recipe's or an enchant's mats, bought: sort:craftcost the cheapest first, craftcost:<1g
 --   profit       what it sells for on the auction house, less its cut and the mats, or to a vendor when that's more:
---                sort:profit, profit:>50s; each row saying the sum. None for what makes no item
+--                sort:profit, profit:>50s; each row saying it, its tooltip the sum. None for what makes no item
 --   sort:daily   what a day of making it brings: CP.BATCH crafts, or as many as sell in a day (TSM's word for its region;
 --                without it, all of them): a smoothie bringing 18s that sells six a day after a pasta that brings 3s and
 --                sells by the hundred
@@ -20,7 +20,8 @@ local L = ns.L
 local CP = {}
 ns.CraftProfit = CP
 local AN, SEP, Lower = ns.Auctionator, ns.DETAIL_SEP, ns.Lower
-local Money, UI = ns.Money, ns.UI
+local Money = ns.Money
+local BEST_HEX = "|cffffd200"
 
 CP.CUT = 0.05 -- (the auction house's share of a sale: the client's AuctionHouse table, ConsignmentRate, 5 in every one of your
 -- faction's; the goblins' neutral one takes 15. The deposit comes back with a sale)
@@ -125,25 +126,74 @@ function CP.CostNote(e)
 	local cost, without = CP.Cost(e)
 	return cost and ns.Join(" ", L["mats %s"]:format(Money(cost)), Without(without)) or nil
 end
--- "brings 55s, sold a day: 4, AH 39s, AH cut 3s, mats 1s, makes 1.5 on average"
-local function Said(f, toVendor, daily, sold)
-	local got = toVendor and f.vendor or f.ah
-	local made
-	if f.made % 1 ~= 0 then made = L["makes %s on average"]:format(("%.1f"):format(f.made))
-	elseif f.made > 1 then made = L["makes %d"]:format(f.made) end
-	return ns.Join(SEP, got >= 0 and L["brings %s"]:format(Money(got)) or L["loses %s"]:format(Money(-got)),
-		daily and not toVendor and sold and (sold >= 1 and L["sold a day: %s"]:format(ns.Thousands(math.floor(sold))) or L["hardly sells"]) or nil,
-		(toVendor and L["a vendor pays %s"] or f.usual and L["AH usually %s"] or L["AH %s"]):format(Money(toVendor and f.pays or f.price)),
-		not toVendor and L["AH cut %s"]:format(Money(math.ceil(f.cut))) or nil,
-		ns.Join(" ", L["mats %s"]:format(Money(f.cost)), Without(f.without)), made)
-end
+-- (1.16.2, the player's screenshot: "it's not very easy to tell what the answer is", rows cut off) a row says what's in it
+-- for you and no more, "1s 95c profit, 39s for 20"; the sum behind it is its tooltip's
+local function Profit(got) return got >= 0 and L["%s profit"]:format(Money(got)) or L["loses %s"]:format(Money(-got)) end
 function CP.ProfitNote(e)
-	local got, f, toVendor = CP.Profit(e)
-	return got and Said(f, toVendor) or nil
+	local got, _, toVendor = CP.Profit(e)
+	return got and ns.Join(SEP, Profit(got), toVendor and L["to a vendor"] or nil) or nil
 end
+--- (true: instead of the row's own detail, which for a dish of yours is only "Cooking")
 function CP.DailyNote(e)
+	local day, crafts, f, toVendor = CP.Daily(e)
+	if not day then return nil end
+	local each = toVendor and f.vendor or f.ah
+	return ns.Join(SEP, Profit(each), each > 0 and (crafts >= CP.BATCH and L["%s for %d"]:format(Money(day), crafts) or L["%s a day: few sell"]:format(Money(day))) or nil,
+		toVendor and L["to a vendor"] or nil), e.kind == "recipes" and e.profName == CP.CookingName()
+end
+
+--- What the Legacy Tree does for cooking, in the best dish's tooltip: the ranks counted, what the rest would bring, the
+--- points to spend, Bartering.
+local function ChefTip(t)
+	local LG = ns.Legacy
+	local chef = ns.SpellName(LG.PERKS.chef.spell) or "Master Chef"
+	local rank, max, pct = LG.Perk("chef")
+	t:AddLine(" ")
+	if not rank then t:AddLine(L["%s: not read, so not counted"]:format(chef), 0.6, 0.6, 0.6, true) return end
+	t:AddLine(("%s %d/%d"):format(chef, rank, max), 1, 0.82, 0)
+	t:AddLine(pct > 0 and L["%d%% chance of one more dish, counted"]:format(pct) or L["not taken"], 1, 1, 1, true)
+	if rank < max then
+		-- (with every rank: the best then, maybe another dish; one that loses now may be)
+		local best, bestGot
+		for _, e in ipairs(ns:GetEntries(ns.providers.recipes)) do
+			local g = e.recipeID and CP.Extra(e, true) > 0 and CP.Daily(e, true)
+			if g and (not bestGot or g > bestGot) then best, bestGot = e, g end
+		end
+		if best and bestGot > 0 then
+			local _, _, b, v = CP.Daily(best, true)
+			t:AddLine(L["At %d/%d the best is %s: %s profit"]:format(max, max, tostring(best.name), Money(v and b.vendor or b.ah)), 1, 1, 1, true)
+		end
+		local unspent = LG.Unspent()
+		if unspent and unspent > 0 then t:AddLine(L["Legacy Points to spend: %d"]:format(unspent), 0.25, 1, 0.25, true) end
+	end
+	local br, bmax, off = LG.Perk("barter")
+	if br and br > 0 then t:AddLine(L["%s %d/%d: vendors' mats %d%% cheaper"]:format(ns.SpellName(LG.PERKS.barter.spell) or "Bartering", br, bmax, off), 1, 1, 1, true) end
+end
+--- The sum behind a row's profit, line by line, in its tooltip (Bar.lua's B.NoteRows: a sort's `tip`).
+local function Sum(e, t, f, toVendor, sold)
+	local net = toVendor and f.vendor or f.ah
+	local all = math.floor((toVendor and f.pays or f.price) * f.made) -- (before the cut and the mats: the lines add up)
+	local each = Money(toVendor and f.pays or f.price)
+	local made = f.made % 1 ~= 0 and ("%.1f"):format(f.made) or tostring(f.made)
+	t:AddLine(" ")
+	t:AddLine(L["What one craft brings"], 1, 0.82, 0)
+	t:AddDoubleLine((toVendor and L["A vendor pays"] or L["Sells for"]) .. (f.made ~= 1 and (" (%s x %s)"):format(made, each) or ""), Money(all), 1, 1, 1, 1, 1, 1)
+	if not toVendor then t:AddDoubleLine(L["The AH's %d%% cut"]:format(CP.CUT * 100), "-" .. Money(all - net - f.cost), 1, 1, 1, 1, 1, 1) end
+	t:AddDoubleLine(L["Mats"], "-" .. Money(f.cost), 1, 1, 1, 1, 1, 1)
+	if f.without then t:AddLine(Without(f.without), 0.6, 0.6, 0.6, true) end
+	local good = net >= 0
+	t:AddDoubleLine(good and L["Profit"] or L["Loss"], Money(math.abs(net)), 1, 0.82, 0, good and 0.25 or 1, good and 1 or 0.25, 0.25)
+	if not toVendor and f.usual then t:AddLine(L["At its usual price: the ones listed now ask far more"], 0.6, 0.6, 0.6, true) end
+	if sold and not toVendor then t:AddLine(ns.UpperFirst(sold >= 1 and L["sold a day: %s"]:format(ns.Thousands(math.floor(sold))) or L["hardly sells"]), 0.6, 0.6, 0.6) end
+	if rawget(e, "bestCook") then ChefTip(t) end
+end
+function CP.ProfitTip(e, t)
+	local got, f, toVendor = CP.Profit(e)
+	if got then Sum(e, t, f, toVendor, f.ah and AN.SoldPerDay(f.id)) end
+end
+function CP.DailyTip(e, t)
 	local got, _, f, toVendor, sold = CP.Daily(e)
-	return got and Said(f, toVendor, true, sold) or nil
+	if got then Sum(e, t, f, toVendor, sold) end
 end
 
 do
@@ -168,8 +218,8 @@ do
 	F._.KEYS.craftcost, F._.KEYS.profit = Key(CP.Cost), Key(CP.Profit)
 	if B and B.SORTS then
 		B.SORTS[#B.SORTS + 1] = { id = "craftcost", label = L["Mats' cost"], field = "craftcost", asc = true, note = CP.CostNote }
-		B.SORTS[#B.SORTS + 1] = { id = "profit", label = L["Craft profit"], field = "profit", note = CP.ProfitNote }
-		B.SORTS[#B.SORTS + 1] = { id = "daily", label = L["Profit a day"], field = "daily", note = CP.DailyNote }
+		B.SORTS[#B.SORTS + 1] = { id = "profit", label = L["Craft profit"], field = "profit", note = CP.ProfitNote, tip = CP.ProfitTip }
+		B.SORTS[#B.SORTS + 1] = { id = "daily", label = L["Profit a day"], field = "daily", note = CP.DailyNote, tip = CP.DailyTip }
 	end
 end
 
@@ -272,56 +322,31 @@ function CP.Line(q)
 	parts[#parts + 1] = q.cook and "profit:>0 sort:daily" or q.by == "profit" and "profit:>0 sort:profit" or "craftcost:>0 sort:craftcost"
 	return table.concat(parts, " ") .. " "
 end
---- What to cook, on top ("Cook Spinefin Halibut, brings 55s"), and what the Legacy Tree does for it: the ranks taken and
---- counted, else what the rest would bring.
-function CP.Lead(q, rows)
-	-- (the best of the rows, however the bar sorts them)
+--- The answer among the rows: "Best: Barbecued Buzzard Wing" in gold, on the row of the most profit, however the bar sorts
+--- them. Still that row (Enter, sending it, its name), drawn otherwise.
+function CP.Mark(q, rows)
+	if q.by ~= "profit" then return end
+	local of = q.cook and CP.Daily or CP.Profit
 	local top, most
-	for _, e in ipairs(q.cook and rows or {}) do
-		local g = CP.Daily(e)
-		if g and (not most or g > most) then top, most = e, g end
-	end
-	if not top then return nil end
-	local got, crafts, f, toVendor = CP.Daily(top)
-	local each = toVendor and f.vendor or f.ah
-	-- (the dish itself: Enter does what its own row does)
-	local out = { setmetatable({ _of = top, lead = true, _pos = UI.NO_POS, name = L["Cook %s"]:format(tostring(top.name)), detail = ns.Join(SEP, L["brings %s"]:format(Money(each)),
-		toVendor and L["%d of them: %s, sold to a vendor"]:format(crafts, Money(got))
-			or crafts >= CP.BATCH and L["%d of them: %s"]:format(crafts, Money(got))
-			or L["about %s a day: as many as sell"]:format(Money(got)),
-		not toVendor and L["after the mats and the AH's %d%% cut"]:format(CP.CUT * 100) or nil) }, { __index = top }) }
-	local LG = ns.Legacy
-	local rank, max, pct = LG.Perk("chef")
-	local chef = ns.SpellName(LG.PERKS.chef.spell) or "Master Chef"
-	if not rank then
-		out[2] = ns.NoteRow(L["%s: not read, so not counted"]:format(chef))
-		return out
-	end
-	local said = {}
-	said[1] = pct > 0 and L["%d%% chance of one more dish, counted"]:format(pct) or L["not taken"]
-	if rank < max then
-		-- (with every rank: the best then, maybe another dish; one that loses now may be)
-		local best, bestGot
-		for _, e in ipairs(ns:GetEntries(ns.providers.recipes)) do
-			local g = e.recipeID and CP.Extra(e, true) > 0 and CP.Daily(e, true)
-			if g and (not bestGot or g > bestGot) then best, bestGot = e, g end
+	for _, e in ipairs(rows) do
+		if rawget(e, "_note") then -- (a view of this search's own: B.NoteRows)
+			e.shownName, e.color, e.bestCook = nil, nil, nil
+			local g = of(e)
+			if g and (not most or g > most) then top, most = e, g end
 		end
-		if best and bestGot > 0 then
-			local _, _, b, v = CP.Daily(best, true)
-			said[2] = L["at %d/%d, %s would bring %s"]:format(max, max, tostring(best.name), Money(v and b.vendor or b.ah))
-		end
-		local unspent = LG.Unspent()
-		if unspent and unspent > 0 then said[#said + 1] = L["Legacy Points to spend: %d"]:format(unspent) end
 	end
-	local br, bmax, off = LG.Perk("barter")
-	if br and br > 0 then said[#said + 1] = L["%s %d/%d: vendors' mats %d%% cheaper"]:format(ns.SpellName(LG.PERKS.barter.spell) or "Bartering", br, bmax, off) end
-	out[2] = ns.NoteRow(("%s %d/%d"):format(chef, rank, max), table.concat(said, SEP))
-	return out
+	if top then top.shownName, top.color, top.bestCook = L["Best: %s"]:format(tostring(top.name)), BEST_HEX, q.cook end
 end
 function CP.Footer(q)
 	if not AN.On() then return nil end
-	return ns.Join(SEP, q.cook and L["By what %d of them bring in a day, or as many as sell"]:format(CP.BATCH) or q.by == "profit" and L["What crafting one brings: the AH price less its cut and the mats, or a vendor's"]
-		or q.skillup and L["What still raises your skill, the cheapest mats first"] or L["The cheapest mats first"], L["prices: %s"]:format(AN.Said()))
+	local chef
+	if q.cook then
+		local rank, max = ns.Legacy.Perk("chef")
+		local name = ns.SpellName(ns.Legacy.PERKS.chef.spell) or "Master Chef"
+		chef = not rank and L["%s: not read, so not counted"]:format(name) or rank > 0 and L["%s %d/%d counted"]:format(name, rank, max) or nil
+	end
+	return ns.Join(SEP, q.by == "profit" and L["After the mats and the AH's %d%% cut"]:format(CP.CUT * 100)
+		or q.skillup and L["What still raises your skill, the cheapest mats first"] or L["The cheapest mats first"], chef, L["prices: %s"]:format(AN.Said()))
 end
 function CP.None(q)
 	if not AN.On() then return { ns.NoteRow(L["Needs TradeSkillMaster or Auctionator: they know the auction house's prices"]) } end

@@ -51,7 +51,7 @@ Q.Add({
 ```
 
 `Asks("Name")` stays the shorthand for a module: its `Question`; `Line` (nil for a question it answers itself),
-`Footer`, `None` and `Lead` (rows on top, "Drop all N") for a search question; `Answer` and `ToAdvanced` for an own
+`Footer`, `None`, `Lead` (rows on top, "Drop all N") and `Mark` (which row is the answer) for a search question; `Answer` and `ToAdvanced` for an own
 answer, or where `Line` gives none ("my mail"). (Not `Note`/`Empty`: Plan.lua's `PL.Note` and CombatLog.lua's `CB.Line`
 were taken; CombatLog passes its `QuestionLine` explicitly.) Tests ask a question as the search does with
 `ns.Questions.Answer(text)` -> rows, note.
@@ -91,7 +91,8 @@ and Alt+` can't differ, because there is one of them.
   recognizer (now in Questions.lua, `Q.StepLine`) claims the line and TakeAggregate searches its query with its steps.
   A line without steps is searched straight from `Scan.Answer` (`Scan.SearchLine`: `UI:SearchText(line)`).
 - `note(q, rows)` (a module's `Footer`) puts the question's title in the footer; `empty(q)` (`None`) gives the row shown
-  when nothing is found (why there is none); `lead(q, rows)` (`Lead`) a row on top doing it to them all ("Drop all N").
+  when nothing is found (why there is none); `lead(q, rows)` (`Lead`) a row on top doing it to them all ("Drop all N");
+  `mark(q, rows)` (`Mark`) draws the row that is the answer as such ("Best: ..." in gold, still that row).
   These are the only things a question adds to the search's rows, and only when asked as a question.
 - A field the answer showed in the detail is the search's: a sort's or a word's `ns.FIELD_DETAIL` (sort:slots,
   sort:ahvalue, sort:cantake, is:itemstart), so Advanced mode shows it too.
@@ -448,9 +449,12 @@ What can't be moved without losing something the player sees stays an own answer
   no recipes are known, then that nothing gives a price, then that nothing passed.
   Cooking has its own order and advice ("what should i cook for profit", "chef profit", "most profitable food", 1.16.1):
   `@recipe prof:cooking profit:>0 sort:daily`, by what 20 of them bring in a day, or as many as sell in one (TSM's
-  region average; Auctionator says none: twenty of each). Its Lead says what to cook, then the Legacy Tree's Master Chef:
-  what your ranks add (counted in every profit), what the rest would bring, the points you have left. Your alts' dishes
-  are counted without it: each character spends the account's points itself.
+  region average; Auctionator says none: twenty of each). Its footer says the Legacy Tree's Master Chef is counted;
+  the best dish's tooltip what your ranks add, what the rest would bring, the points you have left. Your alts' dishes are
+  counted without it: each character spends the account's points itself.
+  The most profitable row is the answer, "Best: ..." (its Mark, 1.16.2). A row says only its profit and what twenty bring;
+  the sum behind it (price, cut, mats, how many sell) is in its tooltip (a sort's `tip`, Bar.lua): rows saying it all were
+  cut off.
 - What a craft brings (`CP.Figures`): the AH price now, or TSM's market value when that's less (`AN.SellPrice`), less the
   cut; a vendor's price when it's more. A vendor's mat costs what the client says (`AN.VENDOR`, less Bartering), or what a
   vendor's window asked you for it, before TSM's word.

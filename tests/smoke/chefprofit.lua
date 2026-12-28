@@ -9,6 +9,12 @@ local function Names(rows)
 	for i, e in ipairs(rows) do t[i] = tostring(e.name) end
 	return table.concat(t, " | ")
 end
+--- A row's tooltip after the game's lines: "Mats / -3s", one line each.
+local function TipOf(e)
+	local out = {}
+	e.tipMore(e, { AddLine = function(_, a) out[#out + 1] = tostring(a) end, AddDoubleLine = function(_, a, b) out[#out + 1] = a .. " / " .. b end })
+	return table.concat(out, "\n")
+end
 local function Has(s, w) return tostring(s):find(w, 1, true) ~= nil end
 io.write("[what to cook for profit]\n")
 do
@@ -42,7 +48,7 @@ do
 	ns.Professions.PlayerProfessions = function() return { { name = "Cooking", skillLine = 185, rank = 300, max = 300 }, { name = "Tailoring", skillLine = 197, rank = 300, max = 300 } }, true end
 	ns.db.vendorItems = {}
 	local function R(id, name, item, reagents, tailor)
-		return { key = id, name = name, recipeID = id, makesItem = item, reagents = reagents, kind = "recipes", profName = tailor and "Tailoring" or "Cooking", profID = tailor and 197 or 185, difficulty = 1 }
+		return { key = id, name = name, recipeID = id, makesItem = item, reagents = reagents, kind = "recipes", detail = tailor and "Tailoring" or "Cooking", profName = tailor and "Tailoring" or "Cooking", profID = tailor and 197 or 185, difficulty = 1 }
 	end
 	local chops, wings, soup, bread, belt = R(601, "Chops", 11, { { 1, 1 }, { 2692, 2 } }), R(602, "Wings", 12, { { 2, 1 } }), R(603, "Soup", 13, { { 1, 1 } }),
 		R(604, "Bread", 14, { { 1, 1 } }), R(605, "Belt", 16, { { 1, 1 } }, true)
@@ -53,6 +59,7 @@ do
 	rp._dirty = true; ns:Changed("recipes")
 	local function Again() LG.ForgetPerks(); AN.Forget(); P.ClearCrafts(); P.ClearSteps(); ns.Filters.ClearCache() end
 	Again()
+	local function Tip(e) return TipOf(ns.Bar.NoteRows({ e }, "profit")[1]) end
 	local ok, err = pcall(function()
 		-- the tree's ranks
 		local rank, max, pct, most = LG.Perk("chef")
@@ -70,46 +77,70 @@ do
 		local alt = R(601, "Chops", 11, { { 1, 1 }, { 2692, 2 } }); alt.kind = "altrecipe"
 		check(CP.Figures(alt).made == 1, "[chef] an alt's dish: your ranks aren't theirs")
 		-- one up far above what it usually sells for: the usual price (2000 * 1.2 * 0.95 - 300)
-		check(CP.Profit(wings) == 1980 and Has(CP.ProfitNote(wings), L["AH usually %s"]:format(ns.Money(2000))), "[chef] an overpriced auction isn't what it brings: " .. tostring(CP.ProfitNote(wings)))
-		-- the auction house's cut, 5% of what's sold (2000 * 1.2), said on the row (the player's ask)
-		check(CP.Figures(wings).cut == 120 and Has(CP.ProfitNote(wings), L["AH cut %s"]:format(ns.Money(120))) and not Has(CP.ProfitNote(bread), L["AH cut %s"]:format("")), "[chef] the cut taken off, and said: " .. tostring(CP.ProfitNote(wings)))
+		check(CP.Profit(wings) == 1980 and Has(Tip(wings), L["Sells for"] .. " (1.2 x " .. ns.Money(2000) .. ") / " .. ns.Money(2400)) and Has(Tip(wings), L["At its usual price: the ones listed now ask far more"]), "[chef] an overpriced auction isn't what it brings: " .. tostring(CP.ProfitNote(wings)))
+		-- the auction house's cut, 5% of what's sold (2000 * 1.2), said in the row's tooltip (the player's ask; 1.16.2)
+		check(CP.Figures(wings).cut == 120 and Has(Tip(wings), L["The AH's %d%% cut"]:format(5) .. " / -" .. ns.Money(120)) and Has(Tip(wings), L["Mats"] .. " / -" .. ns.Money(300)) and Has(Tip(wings), L["Profit"] .. " / " .. ns.Money(1980)) and not Has(Tip(bread), L["The AH's %d%% cut"]:format(5)), "[chef] the cut taken off, and the sum said in the tooltip: " .. Tip(wings))
 		-- a vendor pays more than the auction house (300 * 1.2 - 100)
 		local got, _, toVendor = CP.Profit(bread)
-		check(got == 260 and toVendor == true and Has(CP.ProfitNote(bread), L["a vendor pays %s"]:format(ns.Money(300))), "[chef] sold to a vendor when that's more: " .. tostring(got))
+		check(got == 260 and toVendor == true and CP.ProfitNote(bread) == L["%s profit"]:format(ns.Money(260)) .. ns.DETAIL_SEP .. L["to a vendor"] and Has(Tip(bread), L["A vendor pays"]), "[chef] sold to a vendor when that's more: " .. tostring(got))
 		-- a day: 20 crafts, or as many as sell (2.2 a day, 2.2 a craft: one); a vendor takes any number
 		local day, crafts = CP.Daily(soup)
 		check(CP.Profit(soup) == 10350 and math.abs(crafts - 1) < 1e-9 and math.abs(day - 10350) < 1e-6 and CP.Daily(wings) == 1980 * 20 and CP.Daily(bread) == 260 * 20,
 			"[chef] what a day brings: as many as sell: " .. tostring(day) .. " / " .. tostring(crafts))
 		check(AN.SoldPerDay(14) == 0 and AN.SoldPerDay(13) == 2.2, "[chef] never sold, while others' sales are known: none")
-		-- the question, both modes: soup brings the most each, wings the most in a day; the advice on top
+		-- the question, both modes: soup brings the most each, wings the most in a day. The answer says so on its own row, once,
+		-- and a row says only what's in it for you: its sum is the tooltip's (1.16.2, the player's screenshot: rows cut off)
+		local GOLD = "|cffffd200"
 		for _, easy in ipairs({ true, false }) do
 			ns.db.easyMode = easy; UI:EasyChanged()
 			local res = UI:SearchText("what should i cook for profit")
-			check(Names(res) == L["Cook %s"]:format("Wings") .. " | Master Chef 2/5 | Wings | Chops | Soup | Bread", "[chef] what to cook, the best on top: " .. Names(res))
-			check(Has(res[1].detail, ns.Money(1980)) and Has(res[1].detail, ns.Money(1980 * 20)) and Has(res[1].detail, L["after the mats and the AH's %d%% cut"]:format(5)), "[chef] what it brings each, and twenty of them: " .. tostring(res[1].detail))
+			check(Names(res) == "Wings | Chops | Soup | Bread", "[chef] what to cook, each dish once, the best on top: " .. Names(res))
+			check(rawget(res[1], "shownName") == L["Best: %s"]:format("Wings") and res[1].color == GOLD and ns.Bar.Real(res[1]) and res[1].recipeID == 602
+				and not rawget(res[2], "shownName") and res[2].color ~= GOLD, "[chef] the answer in gold, still the dish: " .. tostring(rawget(res[1], "shownName")))
+			check(res[1].detail == L["%s profit"]:format(ns.Money(1980)) .. ns.DETAIL_SEP .. L["%s for %d"]:format(ns.Money(1980 * 20), 20), "[chef] one's profit and twenty's, nothing else: " .. tostring(res[1].detail))
+			check(Has(res[3].detail, L["%s a day: few sell"]:format(ns.Money(10350))) and Has(res[4].detail, L["to a vendor"]), "[chef] few sell; to a vendor: " .. tostring(res[3].detail) .. " / " .. tostring(res[4].detail))
+			for _, e in ipairs(res) do
+				local plain = e.detail:gsub("|T.-|t", "s")
+				check(#plain <= 50, "[chef] short enough not to be cut off: " .. plain)
+			end
 			-- (at 5/5: 2000 * 1.5 * 0.95 - 300)
-			check(Has(res[2].detail, L["%d%% chance of one more dish, counted"]:format(20)) and Has(res[2].detail, L["at %d/%d, %s would bring %s"]:format(5, 5, "Wings", ns.Money(2550)))
-				and Has(res[2].detail, L["Legacy Points to spend: %d"]:format(3)), "[chef] the ranks counted, what the rest would bring: " .. tostring(res[2].detail))
-			check(Has(res[5].detail, L["sold a day: %s"]:format("2")) and Has(res[5].detail, L["makes %s on average"]:format("2.2")), "[chef] a row's sum: " .. tostring(res[5].detail))
+			local tip = TipOf(res[1])
+			check(Has(tip, "Master Chef 2/5") and Has(tip, L["%d%% chance of one more dish, counted"]:format(20)) and Has(tip, L["At %d/%d the best is %s: %s profit"]:format(5, 5, "Wings", ns.Money(2550)))
+				and Has(tip, L["Legacy Points to spend: %d"]:format(3)), "[chef] the ranks counted, what the rest would bring: " .. tip)
+			check(Has(TipOf(res[3]), ns.UpperFirst(L["sold a day: %s"]:format("2"))) and Has(TipOf(res[3]), "(2.2 x ") and not Has(TipOf(res[3]), "Master Chef"), "[chef] a row's sum: " .. TipOf(res[3]))
 		end
 		check(Names(UI:SearchText("@recipe profit:>0 sort:profit")) == "Soup | Wings | Chops | Belt | Bread", "[chef] sort:profit: by what one brings: " .. Names(UI:SearchText("@recipe profit:>0 sort:profit")))
-		-- opened: the dish is picked, not the advice; the bar's own sort doesn't change what's advised
+		local any = UI:SearchText("what can i craft for profit")
+		check(rawget(any[1], "shownName") == L["Best: %s"]:format("Soup") and Has(any[4].detail, "Tailoring") and not Has(TipOf(any[1]), "Master Chef"), "[chef] every profession: the best said there too: " .. tostring(rawget(any[1], "shownName")))
+		-- opened: Enter is the best dish's; the footer says what's counted; the bar's own sort doesn't change what's advised
 		ns.db.easyMode = true; UI:EasyChanged()
 		UI:Open("what should i cook for profit"); FlushAll()
 		local on = UI.results[UI.sel]
-		check(on and on.name == L["Cook %s"]:format("Wings") and on.recipeID == 602 and not on.noActivate and UI.results[2].noActivate, "[chef] Enter is the best dish's: " .. tostring(on and on.name))
+		check(on and on.name == "Wings" and Has(UI.rows[1].label:GetText(), L["Best: %s"]:format("Wings")) and Has(UI.answerNote, L["%s %d/%d counted"]:format("Master Chef", 2, 5)), "[chef] opened, the answer first: " .. tostring(UI.rows[1].label:GetText()) .. " / " .. tostring(UI.answerNote))
 		UI:Hide(); FlushAll()
-		check(CP.Lead({ cook = true }, { bread, chops, wings })[1].name == L["Cook %s"]:format("Wings"), "[chef] the best of the rows, whatever their order")
+		local views = ns.Bar.NoteRows({ bread, chops, wings }, "daily")
+		CP.Mark({ by = "profit", cook = true }, views)
+		check(rawget(views[3], "shownName") and not rawget(views[1], "shownName"), "[chef] the best of the rows, whatever their order")
+		MIN[12], MARKET[12] = 320, 320; Again()
+		CP.Mark({ by = "profit", cook = true }, views)
+		check(rawget(views[2], "shownName") and not rawget(views[3], "shownName"), "[chef] marked again: only the best now")
+		MIN[12], MARKET[12] = 9000, 2000
 		-- every rank taken; none; not read
-		RANK[110289] = 5; Again()
-		local lead = CP.Lead({ cook = true }, { wings })
-		check(#lead == 2 and lead[2].name == "Master Chef 5/5" and lead[2].detail == L["%d%% chance of one more dish, counted"]:format(50), "[chef] every rank taken: nothing to advise: " .. tostring(lead[2].detail))
-		RANK[110289], RANK[110286] = 0, 1; Again()
-		lead = CP.Lead({ cook = true }, { wings })
-		check(Has(lead[2].detail, L["not taken"]) and Has(lead[2].detail, L["%s %d/%d: vendors' mats %d%% cheaper"]:format("Bartering", 1, 2, 5)) and CP.Profit(wings) == 1600 and not Has(CP.ProfitNote(wings), "average"), "[chef] none taken: said, not counted: " .. tostring(lead[2].detail))
-		RANK[110289], RANK[110286] = nil, nil; Again()
-		lead = CP.Lead({ cook = true }, { wings })
-		check(LG.Perk("chef") == nil and lead[2].name == L["%s: not read, so not counted"]:format("Master Chef") and CP.Profit(wings) == 1600, "[chef] the tree not read: said: " .. tostring(lead[2].name))
+		local function Best()
+			Again()
+			local v = ns.Bar.NoteRows({ wings }, "daily")
+			CP.Mark({ by = "profit", cook = true }, v)
+			return TipOf(v[1]), CP.Footer({ by = "profit", cook = true })
+		end
+		RANK[110289] = 5
+		local tip, foot = Best()
+		check(Has(tip, "Master Chef 5/5") and Has(tip, L["%d%% chance of one more dish, counted"]:format(50)) and not Has(tip, "5/5 the best"), "[chef] every rank taken: nothing to advise: " .. tip)
+		RANK[110289], RANK[110286] = 0, 1
+		tip, foot = Best()
+		check(Has(tip, L["not taken"]) and Has(tip, L["%s %d/%d: vendors' mats %d%% cheaper"]:format("Bartering", 1, 2, 5)) and CP.Profit(wings) == 1600 and Has(tip, L["Sells for"] .. " / ") and not Has(foot, "Master Chef"), "[chef] none taken: said, not counted: " .. tip)
+		RANK[110289], RANK[110286] = nil, nil
+		tip, foot = Best()
+		check(LG.Perk("chef") == nil and Has(tip, L["%s: not read, so not counted"]:format("Master Chef")) and Has(foot, L["%s: not read, so not counted"]:format("Master Chef")) and CP.Profit(wings) == 1600, "[chef] the tree not read: said: " .. foot)
 		-- Auctionator alone: no sales known, twenty of each
 		check(CP.Daily(soup) == nil or select(2, CP.Daily(soup)) < 20, "[chef] (TSM: as many as sell)")
 		_G.TSM_API = nil

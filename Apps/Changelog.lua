@@ -14,9 +14,9 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.16.1", when = "in testing",
+		v = "1.16.2", when = "in testing",
 		items = {
-			"New: \"what should i cook for profit\" names the best dish to cook from your recipes. It counts your Legacy Tree's Master Chef and Bartering, what the mats cost, the auction house's cut and how many sell in a day, and says what more ranks would bring.",
+			"New: \"what should i cook for profit\" puts the best dish to cook from your recipes on top in gold, with what one and 20 of them bring. Your Legacy Tree's Master Chef and Bartering, the mats and the auction house's cut are counted; its tooltip has the whole sum and what more ranks would bring.",
 			"\"What can i craft for profit\" and \"mats for ...\" know what vendors ask for thread, vials, flux and spices, and one overpriced auction no longer makes a craft look rich.",
 		},
 	},
