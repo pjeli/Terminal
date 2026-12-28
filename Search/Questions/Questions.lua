@@ -131,9 +131,10 @@ Scan.ANSWERS = {
 	-- was before the auctions' question: "what can i sell on the ah" isn't about what you've posted)
 	Asks("AuctionatorQ", { over = { "Auctions" }, custom = "bags and bank together, your alts', everywhere: one row per item",
 		examples = { "what should i auction", "items to auction" } }),
-	-- "what can i craft for profit", "cheapest boots enchant", "cheapest way to level tailoring": CraftProfit.lua
+	-- "what can i craft for profit", "cheapest boots enchant", "cheapest way to level tailoring", "what should i cook for
+	-- profit": CraftProfit.lua
 	Asks("CraftProfit", { over = { "AltRecipes", "CanCraft", "Chains", "MissingRecipes", "ProfTraining", "AuctionatorQ", "HaveQ" },
-		examples = { "what can i craft for profit", "cheapest boots enchant", "cheapest way to level tailoring" } }),
+		examples = { "what can i craft for profit", "cheapest boots enchant", "cheapest way to level tailoring", "what should i cook for profit", "chef profit" } }),
 	Asks("AhUpgradesQ", { custom = "gain per gold over one row per item", -- ("ah upgrades": AuctionValues.lua)
 		examples = { "ah upgrades", "cheapest upgrades on the ah" } }),
 	-- ("ah value of my mats": "@mats | sum ahvalue", was ahead of the chains' "... mats"; and of the vendor's worth,

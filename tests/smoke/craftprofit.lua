@@ -41,8 +41,8 @@ do
 	AN.Forget(); P.ClearCrafts(); P.ClearSteps()
 	local ok, err = pcall(function()
 		check(CP.Profit(rows[1]) == 1400 and CP.Cost(rows[1]) == 500, "[profit] what it brings: " .. tostring(CP.Profit(rows[1])))
-		check(CP.Profit(rows[2]) == -115 and CP.Profit(rows[3]) == nil and CP.Profit(rows[5]) == nil and CP.Cost(rows[5]) == nil,
-			"[profit] a loss is one; what binds, a mat with no price: nothing said: " .. tostring(CP.Profit(rows[2])))
+		check(CP.Profit(rows[2]) == -115 and CP.Profit(rows[3]) == -99 and CP.Profit(rows[5]) == nil and CP.Cost(rows[5]) == nil,
+			"[profit] a loss is one; what binds, only a vendor's price; a mat with no price: nothing said: " .. tostring(CP.Profit(rows[2])))
 		check(CP.Profit(rows[4]) == 280 and Has(CP.ProfitNote(rows[4]), "Thing 3"), "[profit] ten at a time; the vendor's mat named: " .. tostring(CP.ProfitNote(rows[4])))
 		for _, easy in ipairs({ true, false }) do
 			ns.db.easyMode = easy; UI:EasyChanged()

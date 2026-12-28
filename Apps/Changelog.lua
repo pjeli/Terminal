@@ -14,6 +14,13 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.16.1", when = "in testing",
+		items = {
+			"New: \"what should i cook for profit\" names the best dish to cook from your recipes. It counts your Legacy Tree's Master Chef and Bartering, what the mats cost, the auction house's cut and how many sell in a day, and says what more ranks would bring.",
+			"\"What can i craft for profit\" and \"mats for ...\" know what vendors ask for thread, vials, flux and spices, and one overpriced auction no longer makes a craft look rich.",
+		},
+	},
+	{
 		v = "1.16.0", when = "released December 2026",
 		items = {
 			"New: \"best consumables\" lists the whole set to be prepared with for your spec: flask, elixirs, food, weapon stone and more, all counting together, with one or two others beside each. Only what gives you stats, and what can be had now.",
@@ -57,16 +64,6 @@ CL.LOG = {
 			"Quests by the experience they give you: \"best xp quests\", \"my best xp quests\", \"quests that pay the most\" (sort:xp, sort:pays); \"will my quests level me\" adds up what your quest log gives against your next level.",
 			"\".minimap hide always\" (or the setting \"Hide minimap buttons at login\") hides every minimap button after every login too; Questie's data is asked of QuestieDB by name, as its author asks.",
 			"Fixed: the fixes of a review of everything new: statistics, copying keybinds without losing keys, \"best xp quests for my level\", broken macros with commas or pet spells, the minimap setting; the empty prompt's \"try:\" hints know the new features.",
-		},
-	},
-	{
-		v = "1.13.0", when = "released December 2026",
-		items = {
-			"Pre-raid BiS lists (@bis), OneForAll's, else AtlasLoot's: \"my bis\", \"bis i'm missing\", \"bis trinkets\", \"bis for fire mage\"; the picks first, then the alternatives; each item says its slot, where it drops and whether you have it. Your spec is the one picked in .weights, else your talents'; is:bis keeps any list's items on yours (\"@loot is:bis\").",
-			"Gear by what it does, read from its tooltip: \"dodged or parried\" and weapon skills (stat:expertise, stat:daggerskill), procs (is:proc), Use: effects (is:onuse), run speed (is:speed), and the spell it improves: \"helm that improves renew\", \"gear that improves my spells\" (affects:renew, affects:mine).",
-			"Pick which addon answers first where two can (.sources): BiS lists, AH prices, upgrades, item sets and Library Books; \".sources bis atlasloot\", \".sources prices auctionator\", \".sources reset\".",
-			"With OneForAll: a boat's, zeppelin's or the tram's row says when it leaves or comes in, counting down (\"when does the next boat to auberdine leave\", @transport).",
-			"Fixed: @guild lists your guild again; @loot no longer lists AtlasLoot's BiS lists as drops; and the fixes of a review of the whole addon: upgrades, questions with apostrophes, lockboxes, quest tracking, What's Training, mailboxes on other languages, Attune's percent, big .share snapshots, privacy in .report, faster @loot searches.",
 		},
 	},
 }

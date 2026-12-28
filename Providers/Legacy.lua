@@ -24,7 +24,8 @@ local Safe, Num, Str, Lower = ns.Safe, ns.Num, ns.Str, ns.Lower
 
 -- generated: tests/gen_data.py legacy (do not edit by hand)
 -- from Blizzard's interface code 1.60.1 (71619) (LegacyConstantsDocumentation.lua, PVPRankFrame.lua) and the
--- client's tables (wago.tools, build 1.60.1.71619): TraitCurrencySource, Achievement, TraitTree, RenownRewards, CurrencyTypes
+-- client's tables (wago.tools, build 1.60.1.71619): TraitCurrencySource, Achievement, TraitTree, RenownRewards, CurrencyTypes,
+-- TraitNode, TraitNodeEntry, TraitDefinition, TraitDefinitionEffectPoints, CurvePoint
 LG.LEGACY_FACTION = 2802 -- the Legacy reward track (its renown level: the points earned)
 LG.PVP_FACTION = 2800 -- the PvP rank (its renown level: your rank, its reputation: Rank Points)
 LG.POINTS_CURRENCY = 4225 -- Legacy Points, the trait currency the Legacy Tree spends
@@ -41,6 +42,10 @@ LG.CLASS_OF = { -- a class's challenges' category (Blizzard's LEGACY_DEFAULT_CAT
 	[15583] = "SHAMAN",
 	[15584] = "WARLOCK",
 	[15585] = "WARRIOR",
+}
+LG.PERKS = { -- the professions tree's perks a craft's profit counts: their node, spell, and the percentage at each rank
+	chef = { node = 110289, spell = 1225457, pct = { 10, 20, 30, 40, 50 } }, -- Master Chef
+	barter = { node = 110286, spell = 1225459, pct = { 5, 10 } }, -- Bartering
 }
 LG.CLAIM = { npc = "Innkeeper Wiley", town = "Ratchet" } -- who gives the Legacy rewards (the rewards' descriptions)
 -- 130 challenges: { achievement, category, Legacy Points } (some twice under two ids: the game reports one)
@@ -256,6 +261,36 @@ local function TreePoints()
 	local info = Safe(T.GetTreeCurrencyInfo, config, LG.TREES[1], false)
 	local c = type(info) == "table" and info[1]
 	return config, type(c) == "table" and Num(c.quantity) or nil
+end
+
+--- One of LG.PERKS ("chef", "barter"): the ranks you have, the most, the percentage they give and the most would; nil
+--- when the game gives none. Kept a moment: a craft's every row asks.
+--- (This character's: the points are the account's, each character spends them itself.)
+local ranks, ranksAt = {}, nil
+LG.PERK_KEEP = 2 -- (seconds; and the tree's events forget them)
+function LG.ForgetPerks() ranks, ranksAt = {}, nil end
+function LG.Perk(key)
+	local p = LG.PERKS[key]
+	local now = GetTime()
+	if ranksAt and now - ranksAt > LG.PERK_KEEP then LG.ForgetPerks() end
+	local got = ranks[key]
+	if got == nil and p then
+		local T = Traits()
+		local config = T and TreePoints()
+		local n = config and Safe(T.GetNodeInfo, config, p.node)
+		local max = type(n) == "table" and Num(n.maxRanks)
+		got = max and max > 0 and { rank = math.min(#p.pct, Num(n.activeRank) or Num(n.ranksPurchased) or 0) } or false
+		ranks[key], ranksAt = got, ranksAt or now
+	end
+	if not got then return nil end
+	return got.rank, #p.pct, p.pct[got.rank] or 0, p.pct[#p.pct]
+end
+--- The Legacy Points left to spend, or nil.
+function LG.Unspent() return select(2, TreePoints()) end
+do -- (a rank taken: a vendor's prices and what a craft brings are worked out again)
+	local f = CreateFrame("Frame")
+	for _, e in ipairs({ "TRAIT_CONFIG_UPDATED", "TRAIT_TREE_CURRENCY_INFO_UPDATED" }) do pcall(f.RegisterEvent, f, e) end
+	f:SetScript("OnEvent", LG.ForgetPerks)
 end
 
 --- The Legacy Points earned as the window shows them (its reward track's renown level, Blizzard_LegacySystemUtil.lua;

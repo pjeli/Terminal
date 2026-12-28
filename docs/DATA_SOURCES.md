@@ -158,12 +158,30 @@ name and text is the game's, read in the client's language when a list is made.
 | Who gives the Legacy rewards | The Legacy rewards' `Description_lang` ("Visit Innkeeper Wiley in Ratchet to claim your reward."): one NPC and town for all four |
 | The Legacy rank, PvP rank and Rank Points currencies | DB2 `CurrencyTypes`, by name: "Renown - Legacy Rank" (3485), "Renown - PvP Rank" (3473), "Rank Points" (3468) |
 
+| The perks a craft's profit counts (`LG.PERKS`: Master Chef, Bartering, 1.16.1) | DB2 `TraitNode` (the professions tree, 1187), `TraitNodeXTraitNodeEntry`, `TraitNodeEntry` (ranks), `TraitDefinition` (spell), `Spell` (the text is checked: "Your cooking recipes have a $s1% chance to create an extra result.", "Reduces the gold price of items from all vendors by $s1%."), and the percentage at each rank from `TraitDefinitionEffectPoints` and its `CurvePoint` rows: 10-50%, 5-10% |
+
 Some challenges are in `Achievement` twice, under two ids (61499-62054 and 63969-64033, flags differ): both are
 carried, and the game decides: the one its category lists (`GetAchievementInfo(category, i)`, as the Legacy window
 reads them) is shown. In the game the points, the rewards' names and the tree are read as Blizzard's Legacy window reads
 them: `C_MajorFactions.GetCurrentRenownLevel(2802)`, `C_MajorFactions.GetRenownRewardsForLevel`, `C_Traits` (config by
 tree, tree nodes, entries, definitions); the PvP rank as the character window's PvP pane does
 (`C_MajorFactions.GetMajorFactionProgressionInfo(2800)`).
+
+## Vendors' mats
+
+`AN.VENDOR` in `Search/Questions/AuctionValues.lua`, from `gen_data.py vendormats` (1.16.1): what one of a craft's mats
+costs at a vendor, for what vendors sell in any number (thread, vials, dyes, flux, spices, water).
+
+| What | Source |
+|---|---|
+| Which items: a mat of a craft that 3 or more vendors sell without a limit | [Mangos Zero](https://github.com/mangosArchives/Mangos-Zero-database-old)'s `npc_vendor` (`maxcount` 0); the crafts' mats from DB2 `SkillLineAbility` and `SpellReagents`. Winter Veil's three (17194, 17196, 17202) are left out: sold only while it's on |
+| What one costs | DB2 `ItemSparse` of WoW Forever's client: `BuyPrice` over `VendorStackCount` (Mild Spices: 10 copper for 5), before any discount |
+
+The auction house's cut (`CP.CUT`, 5%): DB2 `AuctionHouse`, `ConsignmentRate` 5 in every Alliance and Horde one (15 in
+Blackwater's, the neutral ones).
+
+What Forever added (Holy Salts, Exquisite Spices) isn't in Mangos Zero: its price is known once you've had a vendor's
+window open that sells it, or from TradeSkillMaster.
 
 ## Area types (biomes)
 

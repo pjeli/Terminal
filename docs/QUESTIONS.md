@@ -446,6 +446,14 @@ What can't be moved without losing something the player sees stays an own answer
   `@recipe profit:>0 sort:profit`, `craftcost:>0 sort:craftcost`, `@enchant` for an enchant, `@altrecipe` for your alts or
   one of them by name. A profession of two words is one (`first_aid`) before the words are read. Its None says first that
   no recipes are known, then that nothing gives a price, then that nothing passed.
+  Cooking has its own order and advice ("what should i cook for profit", "chef profit", "most profitable food", 1.16.1):
+  `@recipe prof:cooking profit:>0 sort:daily`, by what 20 of them bring in a day, or as many as sell in one (TSM's
+  region average; Auctionator says none: twenty of each). Its Lead says what to cook, then the Legacy Tree's Master Chef:
+  what your ranks add (counted in every profit), what the rest would bring, the points you have left. Your alts' dishes
+  are counted without it: each character spends the account's points itself.
+- What a craft brings (`CP.Figures`): the AH price now, or TSM's market value when that's less (`AN.SellPrice`), less the
+  cut; a vendor's price when it's more. A vendor's mat costs what the client says (`AN.VENDOR`, less Bartering), or what a
+  vendor's window asked you for it, before TSM's word.
 - AltRecipes ("which alt can make thorium belt", "what recipes do my alts know"): `@altrecipe` and the words of what's made.
   Each word for making is taken out, not only the first; "enchant" stays once another was said. "for my alt" is the other
   way round, and "who can make a group" names nothing a recipe makes: neither is this question.
@@ -456,4 +464,4 @@ What can't be moved without losing something the player sees stays an own answer
   health, "healing" healing power, except with what heals anyway (a potion, a bandage, a healthstone).
 - The chains' "what quest needs wool cloth", "what quests does marshal dughan give", "what is in big-mouth clam" are phrases
   (Chains.lua, QuestItems.lua), taken only when the words name such an item, NPC or container whole.
-- Tests: craftprofit, altrecipes, questsof, rawmats and the consumables files in tests/smoke.
+- Tests: craftprofit, chefprofit, altrecipes, questsof, rawmats and the consumables files in tests/smoke.

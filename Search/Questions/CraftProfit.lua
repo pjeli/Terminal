@@ -2,10 +2,17 @@ local ns = select(2, ...)
 local L = ns.L
 
 -- What a craft costs and brings (1.15.12), at the auction house's prices (AuctionValues.lua: TradeSkillMaster's,
--- Auctionator's): "what can i craft for profit", "cheapest boots enchant", "cheapest way to level tailoring".
+-- Auctionator's): "what can i craft for profit", "cheapest boots enchant", "cheapest way to level tailoring", "what should
+-- i cook for profit".
 --   craftcost    a recipe's or an enchant's mats, bought: sort:craftcost the cheapest first, craftcost:<1g
---   profit       what it sells for on the auction house, less its cut and the mats: sort:profit, profit:>50s; each row
---                saying the sum. None for what binds when picked up, or makes no item
+--   profit       what it sells for on the auction house, less its cut and the mats, or to a vendor when that's more:
+--                sort:profit, profit:>50s; each row saying the sum. None for what makes no item
+--   sort:daily   what a day of making it brings: CP.BATCH crafts, or as many as sell in a day (TSM's word for its region;
+--                without it, all of them): a smoothie bringing 18s that sells six a day after a pasta that brings 3s and
+--                sells by the hundred
+-- The Legacy Tree's perks are counted (1.16.1, the player's ask; Legacy.lua's LG.Perk, this character's ranks): Master
+-- Chef's chance of one more on what you cook, Bartering on what vendors ask for the mats. "Create an extra result": one
+-- more dish, also of a craft that makes several (whether it's the whole craft again isn't said anywhere: the less).
 -- A mat with no price: one vendors everywhere sell (Questie: CP.MANY of them) is named beside the sum, not in it
 -- (thread, vials: Auctionator has no price for what nobody auctions); any other, and the craft has no cost to say: never a sum that leaves a mat out
 -- without saying so. A price is what's asked, not what sells: the footer says whose it is.
@@ -13,9 +20,12 @@ local L = ns.L
 local CP = {}
 ns.CraftProfit = CP
 local AN, SEP, Lower = ns.Auctionator, ns.DETAIL_SEP, ns.Lower
-local Money = ns.Money
+local Money, UI = ns.Money, ns.UI
 
-CP.CUT = 0.05 -- (the auction house's share of a sale)
+CP.CUT = 0.05 -- (the auction house's share of a sale: the client's AuctionHouse table, ConsignmentRate, 5 in every one of your
+-- faction's; the goblins' neutral one takes 15. The deposit comes back with a sale)
+CP.BATCH = 20 -- (crafts a day sort:daily counts at most: a stack)
+CP.COOKING = 185 -- (its skill line)
 -- (a vendor's mat: thread, dye, vials and flux have 23 vendors or more in Questie's data; Strange Dust, sold a few at a
 -- time, 11, leather 1)
 CP.MANY = 20
@@ -44,21 +54,65 @@ function CP.Cost(e)
 	return sum, without
 end
 
---- What crafting one brings (copper, less than 0: a loss), what it sells for, how many it makes, the mats' cost and
---- those left out of it; nil when that can't be said.
-function CP.Profit(e)
+--- Cooking as this client names it ("Kochkunst").
+function CP.CookingName()
+	local P = ns.Professions
+	for _, pr in ipairs(P and P.PlayerProfessions and P.PlayerProfessions() or {}) do
+		if pr.skillLine == CP.COOKING then return pr.name end
+	end
+	return ns.SpellName(2550) or "Cooking"
+end
+--- How many more a craft makes on average: Master Chef's chance, for what this character cooks (or could). `best`: as
+--- with every rank taken.
+function CP.Extra(e, best)
+	if e.kind ~= "recipes" and e.kind ~= "missing" then return 0 end
+	local line = ns.Num(e.profID) or ns.Num(e.profLine)
+	if line and line ~= CP.COOKING or not line and e.profName ~= CP.CookingName() then return 0 end
+	local LG = ns.Legacy
+	if not (LG and LG.Perk) then return 0 end
+	local _, _, pct, most = LG.Perk("chef")
+	return ((best and most or pct) or 0) / 100
+end
+
+--- What crafting one comes to, or nil when that can't be said: { cost, without (CP.Cost's), made (how many, on average),
+--- ah and vendor (what one craft brings sold there, less the auction house's cut (`cut`) and the mats; nil: can't be), price, usual (AN.SellPrice's), pays (a
+--- vendor), id }. `best` as CP.Extra's.
+function CP.Figures(e, best)
 	if not CP.KINDS[e.kind] then return nil end
 	local F = ns.Filters
 	local id = F and F.ItemOf and F.ItemOf(e)
-	local price = type(id) == "number" and AN.Price(id)
-	if not price then return nil end
-	local info = F._ and F._.ItemInfo and F._.ItemInfo(id)
-	if not info then F.loading = true return nil end -- (does it bind? asked again once the item is in)
-	if AN.BindsOnPickup(e) then return nil end
+	if type(id) ~= "number" then return nil end
 	local cost, without = CP.Cost(e)
 	if not cost then return nil end
-	local n = ns.Pipes.MadeCount(e.recipeID)
-	return math.floor(price * n * (1 - CP.CUT)) - cost, price, n, cost, without
+	local info = F._ and F._.ItemInfo and F._.ItemInfo(id)
+	if not info then F.loading = true return nil end -- (does it bind? asked again once the item is in)
+	local f = { id = id, cost = cost, without = without, made = ns.Pipes.MadeCount(e.recipeID) + CP.Extra(e, best) }
+	f.price, f.usual = AN.SellPrice(id)
+	if f.price and not AN.BindsOnPickup(e) then 
+		f.cut = f.price * f.made * CP.CUT
+		f.ah = math.floor(f.price * f.made - f.cut) - cost
+	end
+	f.pays = ns.Num(info.sell)
+	if f.pays and f.pays > 0 then f.vendor = math.floor(f.pays * f.made) - cost end
+	return (f.ah or f.vendor) and f or nil
+end
+--- What crafting one brings (copper, less than 0: a loss), sold where it brings the most; its figures; true: to a vendor.
+function CP.Profit(e, best)
+	local f = CP.Figures(e, best)
+	if not f then return nil end
+	if f.vendor and (not f.ah or f.vendor > f.ah) then return f.vendor, f, true end
+	return f.ah, f, false
+end
+--- What a day of it brings (CP.BATCH crafts, or as many as sell), how many crafts that is, the figures, true: to a vendor
+--- (which takes any number), and how many sell in a day (nil: nothing says).
+function CP.Daily(e, best)
+	local f = CP.Figures(e, best)
+	if not f then return nil end
+	local sold = f.ah and AN.SoldPerDay(f.id)
+	local crafts = sold and math.min(CP.BATCH, sold / f.made) or CP.BATCH
+	local ah, vendor = f.ah and f.ah * crafts, f.vendor and f.vendor * CP.BATCH
+	if vendor and (not ah or vendor > ah) then return vendor, CP.BATCH, f, true, sold end
+	return ah, crafts, f, false, sold
 end
 
 local function Without(ids)
@@ -71,24 +125,39 @@ function CP.CostNote(e)
 	local cost, without = CP.Cost(e)
 	return cost and ns.Join(" ", L["mats %s"]:format(Money(cost)), Without(without)) or nil
 end
-function CP.ProfitNote(e)
-	local got, price, n, cost, without = CP.Profit(e)
-	if not got then return nil end
+-- "brings 55s, sold a day: 4, AH 39s, AH cut 3s, mats 1s, makes 1.5 on average"
+local function Said(f, toVendor, daily, sold)
+	local got = toVendor and f.vendor or f.ah
+	local made
+	if f.made % 1 ~= 0 then made = L["makes %s on average"]:format(("%.1f"):format(f.made))
+	elseif f.made > 1 then made = L["makes %d"]:format(f.made) end
 	return ns.Join(SEP, got >= 0 and L["brings %s"]:format(Money(got)) or L["loses %s"]:format(Money(-got)),
-		n > 1 and L["AH %s each, makes %d"]:format(Money(price), n) or L["AH %s"]:format(Money(price)),
-		ns.Join(" ", L["mats %s"]:format(Money(cost)), Without(without)))
+		daily and not toVendor and sold and (sold >= 1 and L["sold a day: %s"]:format(ns.Thousands(math.floor(sold))) or L["hardly sells"]) or nil,
+		(toVendor and L["a vendor pays %s"] or f.usual and L["AH usually %s"] or L["AH %s"]):format(Money(toVendor and f.pays or f.price)),
+		not toVendor and L["AH cut %s"]:format(Money(math.ceil(f.cut))) or nil,
+		ns.Join(" ", L["mats %s"]:format(Money(f.cost)), Without(f.without)), made)
+end
+function CP.ProfitNote(e)
+	local got, f, toVendor = CP.Profit(e)
+	return got and Said(f, toVendor) or nil
+end
+function CP.DailyNote(e)
+	local got, _, f, toVendor, sold = CP.Daily(e)
+	return got and Said(f, toVendor, true, sold) or nil
 end
 
 do
 	local A, F, B = ns.Aggregate, ns.Filters, ns.Bar
 	A.FIELDS.craftcost = { label = L["mats' cost"], money = true, num = function(e) return (CP.Cost(e)) end }
 	A.FIELDS.profit = { label = L["craft profit"], money = true, num = function(e) return (CP.Profit(e)) end }
-	F.SORTS.craftcost, F.SORTS.matcost, F.SORTS.profit = "craftcost", "craftcost", "profit"
+	A.FIELDS.daily = { label = L["profit a day"], money = true, num = function(e) return (CP.Daily(e)) end }
+	F.SORTS.craftcost, F.SORTS.matcost, F.SORTS.profit, F.SORTS.daily = "craftcost", "craftcost", "profit", "daily"
 	F.VALUES.sort[#F.VALUES.sort + 1] = "craftcost"
 	F.VALUES.sort[#F.VALUES.sort + 1] = "profit"
+	F.VALUES.sort[#F.VALUES.sort + 1] = "daily"
 	local CRAFTS = { "recipes", "missing", "altrecipe", "enchant" }
 	local SELLS = { "recipes", "missing", "altrecipe" }
-	F.APPLIES.sort.craftcost, F.APPLIES.sort.profit = CRAFTS, SELLS
+	F.APPLIES.sort.craftcost, F.APPLIES.sort.profit, F.APPLIES.sort.daily = CRAFTS, SELLS, SELLS
 	F.APPLIES.craftcost, F.APPLIES.profit = { ["*"] = CRAFTS }, { ["*"] = SELLS }
 	local function Key(of)
 		return function(v)
@@ -100,6 +169,7 @@ do
 	if B and B.SORTS then
 		B.SORTS[#B.SORTS + 1] = { id = "craftcost", label = L["Mats' cost"], field = "craftcost", asc = true, note = CP.CostNote }
 		B.SORTS[#B.SORTS + 1] = { id = "profit", label = L["Craft profit"], field = "profit", note = CP.ProfitNote }
+		B.SORTS[#B.SORTS + 1] = { id = "daily", label = L["Profit a day"], field = "daily", note = CP.DailyNote }
 	end
 end
 
@@ -110,15 +180,19 @@ end
 local CRAFT = { craft = true, crafts = true, crafting = true, crafted = true, craftable = true, craftables = true, recipe = true, recipes = true }
 local PROFIT = { profit = true, profits = true, profitable = true, profitably = true }
 local MONEY = { money = true, gold = true }
-local MONEY_AFTER = { ["for"] = true, make = true, makes = true, making = true, earn = true, earns = true, more = true, most = true }
+local MONEY_AFTER = { ["for"] = true, max = true, maximum = true, make = true, makes = true, making = true, earn = true, earns = true, more = true, most = true }
 local CHEAP = { cheap = true, cheapest = true, cheaper = true }
 local ENCHANT = { enchant = true, enchants = true, enchantment = true, enchantments = true }
 local SKILL = { skillup = true, skillups = true, level = true, leveling = true, levelling = true, skill = true, skilling = true }
+-- (cooking, however it's said; food only when the line is about what it brings)
+local COOK = { cook = true, cooks = true, cooking = true, cooked = true, chef = true, chefs = true }
+local FOOD = { food = true, foods = true, dish = true, dishes = true, meal = true, meals = true }
+local CHEF = { master = true, legacy = true, talent = true, talents = true, perk = true, perks = true, points = true, specialization = true, spec = true }
 local ALT = { alt = true, alts = true, characters = true }
 local FILL = {}
 for w in ([[what whats what's which is are the a an my me i can could should do does for to at on in of best most more make makes
 	making that with sell sells selling ah auction house good worth earn earns get way ways up it how show list all some any and
-	thing things stuff item items now right currently]]):gmatch("%S+") do FILL[w] = true end
+	thing things stuff item items now right currently max maximum maximize recommend recommended recommendation today]]):gmatch("%S+") do FILL[w] = true end
 -- (an enchant's slot as its name says it)
 local SLOT = { bracers = "bracer", wrist = "bracer", wrists = "bracer", boot = "boots", feet = "boots", glove = "gloves", hands = "gloves",
 	weapons = "weapon", cloaks = "cloak", back = "cloak", shields = "shield", chests = "chest" }
@@ -128,13 +202,14 @@ function CP.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
 	local P, AR = ns.Professions, ns.AltRecipes
-	local mine = {}
+	local mine, cooking = {}, nil
 	for _, pr in ipairs(P and P.PlayerProfessions and P.PlayerProfessions() or {}) do
 		-- (a name of two words, First Aid, as one: prof:first_aid)
 		local name = Lower(pr.name)
 		local one = name:gsub(" ", "_")
 		if one ~= name then t = (" " .. t .. " "):gsub(" " .. ns.EscapePattern(name) .. " ", " " .. one .. " "):match("^ (.*) $") end
 		mine[one] = true
+		if pr.skillLine == CP.COOKING then cooking = name end
 	end
 	local list = {}
 	for w in t:gmatch("%S+") do list[#list + 1] = w end
@@ -142,7 +217,10 @@ function CP.Question(text)
 	local who = AR and AR.Named and (t:match("^what can (.-) craft ") or t:match("^what can (.-) make "))
 	who = who and AR.Named(who)
 	local q = { profs = {}, words = {} }
-	local craft, make, profit, money, sell, cheap, enchant, skill, alt = false, false, false, false, false, false, false, false, false
+	local craft, make, profit, money, sell, cheap, enchant, skill, alt, cook, food = false, false, false, false, false, false, false, false, false, false, false
+	for _, w in ipairs(list) do
+		if COOK[w] or w == cooking then cook = true elseif FOOD[w] then food = true end
+	end
 	for i, w in ipairs(list) do
 		local prev, nx = list[i - 1] or "", list[i + 1] or ""
 		if CRAFT[w] then craft = true
@@ -152,6 +230,7 @@ function CP.Question(text)
 		elseif ENCHANT[w] then enchant = true
 		elseif SKILL[w] then skill = true
 		elseif ALT[w] then alt = true
+		elseif COOK[w] or w == cooking or (cook and CHEF[w]) then craft = true
 		elseif mine[w] then q.profs[#q.profs + 1] = w
 		else
 			if w == "make" then make = true end
@@ -159,11 +238,19 @@ function CP.Question(text)
 			if not FILL[w] then q.words[#q.words + 1] = SLOT[w] or w end
 		end
 	end
+	-- (cooking asked about what it brings: its own order and advice; "cheapest way to level cooking" is every profession's)
+	food = food and (profit or money or sell)
+	if cook or food then
+		craft = true
+		table.insert(q.profs, 1, ((cooking or Lower(CP.CookingName())):gsub(" ", "_")))
+		for i = #q.words, 1, -1 do if FOOD[q.words[i]] and (profit or money or sell) then table.remove(q.words, i) end end
+	end
 	local named = craft or #q.profs > 0
 	q.kind = (alt or who) and "altrecipe" or "recipe"
 	if (profit and (named or make)) or ((money or sell) and craft) then
 		if cheap or enchant or skill then return nil end
 		q.by = "profit"
+		q.cook = (cook or food) and #q.profs == 1 and q.kind == "recipe" or nil
 		return q
 	end
 	if not cheap or profit then return nil end
@@ -182,19 +269,69 @@ function CP.Line(q)
 	if q.skillup then parts[#parts + 1] = "is:skillup" end
 	if #q.profs > 0 and q.kind ~= "enchant" then parts[#parts + 1] = "prof:" .. table.concat(q.profs, "|") end
 	for _, w in ipairs(q.words) do parts[#parts + 1] = w end
-	parts[#parts + 1] = q.by == "profit" and "profit:>0 sort:profit" or "craftcost:>0 sort:craftcost"
+	parts[#parts + 1] = q.cook and "profit:>0 sort:daily" or q.by == "profit" and "profit:>0 sort:profit" or "craftcost:>0 sort:craftcost"
 	return table.concat(parts, " ") .. " "
+end
+--- What to cook, on top ("Cook Spinefin Halibut, brings 55s"), and what the Legacy Tree does for it: the ranks taken and
+--- counted, else what the rest would bring.
+function CP.Lead(q, rows)
+	-- (the best of the rows, however the bar sorts them)
+	local top, most
+	for _, e in ipairs(q.cook and rows or {}) do
+		local g = CP.Daily(e)
+		if g and (not most or g > most) then top, most = e, g end
+	end
+	if not top then return nil end
+	local got, crafts, f, toVendor = CP.Daily(top)
+	local each = toVendor and f.vendor or f.ah
+	-- (the dish itself: Enter does what its own row does)
+	local out = { setmetatable({ _of = top, lead = true, _pos = UI.NO_POS, name = L["Cook %s"]:format(tostring(top.name)), detail = ns.Join(SEP, L["brings %s"]:format(Money(each)),
+		toVendor and L["%d of them: %s, sold to a vendor"]:format(crafts, Money(got))
+			or crafts >= CP.BATCH and L["%d of them: %s"]:format(crafts, Money(got))
+			or L["about %s a day: as many as sell"]:format(Money(got)),
+		not toVendor and L["after the mats and the AH's %d%% cut"]:format(CP.CUT * 100) or nil) }, { __index = top }) }
+	local LG = ns.Legacy
+	local rank, max, pct = LG.Perk("chef")
+	local chef = ns.SpellName(LG.PERKS.chef.spell) or "Master Chef"
+	if not rank then
+		out[2] = ns.NoteRow(L["%s: not read, so not counted"]:format(chef))
+		return out
+	end
+	local said = {}
+	said[1] = pct > 0 and L["%d%% chance of one more dish, counted"]:format(pct) or L["not taken"]
+	if rank < max then
+		-- (with every rank: the best then, maybe another dish; one that loses now may be)
+		local best, bestGot
+		for _, e in ipairs(ns:GetEntries(ns.providers.recipes)) do
+			local g = e.recipeID and CP.Extra(e, true) > 0 and CP.Daily(e, true)
+			if g and (not bestGot or g > bestGot) then best, bestGot = e, g end
+		end
+		if best and bestGot > 0 then
+			local _, _, b, v = CP.Daily(best, true)
+			said[2] = L["at %d/%d, %s would bring %s"]:format(max, max, tostring(best.name), Money(v and b.vendor or b.ah))
+		end
+		local unspent = LG.Unspent()
+		if unspent and unspent > 0 then said[#said + 1] = L["Legacy Points to spend: %d"]:format(unspent) end
+	end
+	local br, bmax, off = LG.Perk("barter")
+	if br and br > 0 then said[#said + 1] = L["%s %d/%d: vendors' mats %d%% cheaper"]:format(ns.SpellName(LG.PERKS.barter.spell) or "Bartering", br, bmax, off) end
+	out[2] = ns.NoteRow(("%s %d/%d"):format(chef, rank, max), table.concat(said, SEP))
+	return out
 end
 function CP.Footer(q)
 	if not AN.On() then return nil end
-	return ns.Join(SEP, q.by == "profit" and L["What crafting one brings: the AH price less its cut and the mats"]
+	return ns.Join(SEP, q.cook and L["By what %d of them bring in a day, or as many as sell"]:format(CP.BATCH) or q.by == "profit" and L["What crafting one brings: the AH price less its cut and the mats, or a vendor's"]
 		or q.skillup and L["What still raises your skill, the cheapest mats first"] or L["The cheapest mats first"], L["prices: %s"]:format(AN.Said()))
 end
 function CP.None(q)
 	if not AN.On() then return { ns.NoteRow(L["Needs TradeSkillMaster or Auctionator: they know the auction house's prices"]) } end
 	-- (no recipe to price at all: what to do about that, not about the prices)
 	local p, any = ns.providers[q.kind == "recipe" and "recipes" or q.kind], false
-	for _, e in ipairs(p and ns:GetEntries(p) or {}) do if e.recipeID or e.spell then any = true break end end
+	local cooking = q.cook and CP.CookingName()
+	for _, e in ipairs(p and ns:GetEntries(p) or {}) do
+		if (e.recipeID or e.spell) and (not cooking or e.profName == cooking) then any = true break end
+	end
+	if not any and cooking then return { ns.NoteRow(L["No cooking recipes known yet: open your Cooking window once"]) } end
 	if not any and q.kind == "altrecipe" then return ns.AltRecipes.None({ words = {} }) end
 	if not any and q.kind == "recipe" then return { ns.NoteRow(L["No recipes known yet: open your professions once"]) } end
 	if not AN.AnyPrice() then return { ns.NoteRow(AN.NoPrices()) } end

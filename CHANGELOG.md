@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.16.1 (in testing)
+
+**What to cook for profit**
+- New: "what should i cook for profit" (also "chef profit", "most profitable food") names the best dish to cook from the
+  recipes you know, with what one brings and what a day of it does, then lists the others in that order: after the mats
+  and the auction house's 5% cut, which each row shows.
+- The Legacy Tree is counted: Master Chef's chance of one more dish at the rank you have, and Bartering's cheaper spices. A
+  line says what the ranks you haven't taken would bring, and how many Legacy Points you have to spend.
+- A day is 20 crafts, or as many as sell in one, by TradeSkillMaster's region average: a dish that hardly sells doesn't come
+  first for a high price. Auctionator has no sales numbers: with it alone, 20 of each. In Advanced mode: `sort:daily`.
+- "What can i craft for profit" and what a craft costs are closer to the truth for every profession: thread, vials, dyes,
+  flux and spices count at the vendor's price; one auction far above the usual price no longer makes a craft look rich; and
+  what a vendor pays counts when it's more than the auction house.
+
 ## 1.16.0
 
 Terminal 1.16: consumables and crafting. What to drink, eat and oil your weapon with for your specialization, and the cheap

@@ -57,7 +57,8 @@ end
 function AN.AtrOn() return AN.Api() ~= nil end
 
 -- TradeSkillMaster: its price sources asked in turn (AuctionDB's: the TSM desktop app's data, synced by its helper)
-local TSM = { ADDON = "TradeSkillMaster", NAME = "TSM", KEYS = { "DBMinBuyout", "DBMarket" }, NOW = { "DBMinBuyout" }, VENDOR = { "VendorBuy" } }
+local TSM = { ADDON = "TradeSkillMaster", NAME = "TSM", KEYS = { "DBMinBuyout", "DBMarket" }, NOW = { "DBMinBuyout" }, VENDOR = { "VendorBuy" },
+	MARKET = { "DBMarket" }, SOLD = { "DBRegionSoldPerDay * 1000 + 1" } }
 AN.TSM = TSM
 function TSM.Loaded() return Loaded(TSM.ADDON) end
 --- Its API for other addons (TSM_API), or nil.
@@ -77,14 +78,18 @@ function AN.On() return TSM.On() or AN.AtrOn() end
 
 local prices, ages, by, used, askedAt = {}, {}, {}, {}, nil
 local vendors = {} -- (what a vendor asks for one, TSM's: AN.VendorBuy)
+local markets, sells = {}, {} -- (TSM's market value, how many sell a day: AN.SellPrice, AN.SoldPerDay)
 AN.KEEP = 300 -- (seconds a price is kept without word from Auctionator, TSM never saying: both catch up)
 AN.TSM_SETTLE = 10 -- (seconds after login the prices are asked again: TSM has read its data by then)
 local stamp = 0 -- (another number each time the prices are asked again: what's worked out from them is too)
 function AN.Stamp() return stamp end
-function AN.Forget() stamp = stamp + 1; prices, ages, by, used, vendors, askedAt = {}, {}, {}, {}, {}, nil end
+function AN.Forget()
+	stamp = stamp + 1
+	prices, ages, by, used, vendors, markets, sells, askedAt = {}, {}, {}, {}, {}, {}, {}, nil
+end
 local function Fresh()
 	local now = (type(GetTime) == "function" and GetTime()) or 0
-	if askedAt and now - askedAt > AN.KEEP then stamp = stamp + 1; prices, ages, by, used, vendors = {}, {}, {}, {}, {} ; askedAt = nil end
+	if askedAt and now - askedAt > AN.KEEP then AN.Forget() end
 	askedAt = askedAt or now
 end
 
@@ -171,11 +176,126 @@ function AN.Price(id, link, now)
 	return got or nil
 end
 
---- What a vendor asks for one (copper), as TSM has it (its VendorBuy: seen at vendors, else its own list), or nil. That
+--- What an item sells for on the auction house (copper), and whether that's its usual price: what's asked now, or TSM's
+--- market value (its last two weeks) when that's less. One Halibut up for 50g doesn't sell for it; the cheapest up for
+--- less than usual is what the next must beat. nil: no price.
+function AN.SellPrice(id)
+	local now = AN.Price(id)
+	if not now or not TSM.On() then return now, false end
+	local usual = markets[id]
+	if usual == nil then
+		usual = AskTSM(id, nil, TSM.MARKET) or false
+		markets[id] = usual
+	end
+	if usual and usual < now then
+		used.tsm = true
+		return usual, true
+	end
+	return now, false
+end
+
+--- How many of an item sell in a day on one realm, as TSM has it (its region's average), 0 when it knows other items'
+--- sales and none of this one's; nil when nothing knows. (+ 1: TSM gives no value for 0)
+local function Sold(id)
+	local got = sells[id]
+	if got == nil then
+		got = AskTSM(id, nil, TSM.SOLD) or false
+		sells[id] = got
+	end
+	return got and (got - 1) / 1000 or nil
+end
+function AN.SoldPerDay(id)
+	if type(id) ~= "number" or not TSM.On() then return nil end
+	Fresh()
+	local n = Sold(id)
+	if n then return n end
+	for _, c in ipairs(AN.COMMON) do if Sold(c) then return 0 end end
+	return nil
+end
+
+-- What vendors sell in any number, by what they ask for one (1.16.1): a craft's thread, vials, spices and water have a
+-- price without anyone auctioning them.
+-- generated: tests/gen_data.py vendormats (do not edit by hand)
+-- 52 mats: { item = copper for one }, from the client's ItemSparse (wago.tools, build 1.60.1.71619) for what
+-- 3 or more of Mangos Zero's vendors sell in any number (npc_vendor)
+AN.VENDOR = {
+	[159] = 5, -- Refreshing Spring Water (184)
+	[1179] = 25, -- Ice Cold Milk (143)
+	[1205] = 100, -- Melon Juice (154)
+	[1645] = 400, -- Moonberry Juice (145)
+	[1708] = 200, -- Sweet Nectar (146)
+	[2320] = 10, -- Coarse Thread (101)
+	[2321] = 100, -- Fine Thread (93)
+	[2324] = 25, -- Bleach (62)
+	[2325] = 1000, -- Black Dye (78)
+	[2594] = 1500, -- Flagon of Dwarven Honeymead (18)
+	[2596] = 120, -- Skin of Dwarven Stout (15)
+	[2604] = 50, -- Red Dye (90)
+	[2605] = 100, -- Green Dye (57)
+	[2678] = 2, -- Mild Spices (66)
+	[2686] = 50, -- Thunder Ale (3)
+	[2692] = 40, -- Hot Spices (58)
+	[2723] = 50, -- Bottle of Dalaran Noir (15)
+	[2880] = 100, -- Weak Flux (108)
+	[2894] = 50, -- Rhapsody Malt (3)
+	[3030] = 1.5, -- Razor Arrow (61)
+	[3371] = 4, -- Empty Vial (104)
+	[3372] = 40, -- Leaded Vial (92)
+	[3385] = 120, -- Lesser Mana Potion (9)
+	[3466] = 2000, -- Strong Flux (92)
+	[3713] = 160, -- Soothing Spices (50)
+	[4289] = 50, -- Salt (77)
+	[4291] = 500, -- Silken Thread (85)
+	[4340] = 350, -- Gray Dye (78)
+	[4341] = 500, -- Yellow Dye (78)
+	[4342] = 2500, -- Purple Dye (78)
+	[4399] = 200, -- Wooden Stock (61)
+	[4400] = 2000, -- Heavy Stock (61)
+	[4470] = 38, -- Simple Wood (65)
+	[4536] = 5, -- Shiny Red Apple (15)
+	[4605] = 25, -- Red-speckled Mushroom (16)
+	[6217] = 124, -- Copper Rod (65)
+	[6260] = 50, -- Blue Dye (65)
+	[6261] = 1000, -- Orange Dye (48)
+	[6530] = 100, -- Nightcrawlers (67)
+	[8343] = 2000, -- Heavy Silken Thread (78)
+	[8766] = 800, -- Morning Glory Dew (123)
+	[8925] = 500, -- Crystal Vial (80)
+	[10290] = 2500, -- Pink Dye (48)
+	[10647] = 2000, -- Engineer's Ink (26)
+	[10648] = 500, -- Blank Parchment (26)
+	[11291] = 4500, -- Star Wood (9)
+	[14341] = 5000, -- Rune Thread (78)
+	[16583] = 10000, -- Demonic Figurine (34)
+	[17034] = 200, -- Maple Seed (34)
+	[17035] = 400, -- Stranglethorn Seed (33)
+	[18256] = 6000, -- Imbued Vial (47)
+	[18567] = 150000, -- Elemental Flux (21)
+}
+-- end of generated: vendormats
+
+--- A vendor's own price for one: the client's (AN.VENDOR), less what the Legacy Tree's Bartering takes off, or what one
+--- asked you when that's less (its window: MissingRecipes.lua's MR.ReadMerchant, a standing's discount in it).
+local function Asked(id)
+	local LG, seen = ns.Legacy, ns.db and ns.db.vendorItems
+	local base = AN.VENDOR[id]
+	if base then
+		local off = LG and LG.Perk and select(3, LG.Perk("barter")) or 0
+		base = math.ceil(base * (100 - off) / 100)
+	end
+	seen = type(seen) == "table" and Num(seen[id]) or nil
+	return base and seen and math.min(base, seen) or base or seen
+end
+
+--- What a vendor asks for one (copper), and whether that's a vendor's own word (Asked); else as TSM has it (its
+--- VendorBuy: seen at vendors, else its own list), or nil. That
 --- list is retail's on Forever until you've been to the vendor (Elemental Flux 3g, where vendors here pay you 3g 75s for
 --- it): one below what a vendor pays for the item can't be right, and isn't taken.
 function AN.VendorBuy(id)
-	if type(id) ~= "number" or not TSM.On() then return nil end
+	if type(id) ~= "number" then return nil end
+	local own = Asked(id)
+	if own then return own, true end
+	if not TSM.On() then return nil end
 	Fresh()
 	local got = vendors[id]
 	if got == nil then
@@ -233,11 +353,11 @@ function AN.Said(items)
 end
 
 -- (what every auction house has: Linen, Wool, Silk and Runecloth, Copper Ore, Light Leather, Peacebloom)
-local COMMON = { 2589, 2592, 4306, 14047, 2770, 2318, 2447 }
+AN.COMMON = { 2589, 2592, 4306, 14047, 2770, 2318, 2447 }
 --- Has either a price? One given since they were last asked again, else one for what every auction house has (nothing
 --- priced yet isn't no prices: review 1.15.18).
 function AN.AnyPrice()
-	if not (used.tsm or used.atr) then for _, id in ipairs(COMMON) do if AN.Price(id) then break end end end
+	if not (used.tsm or used.atr) then for _, id in ipairs(AN.COMMON) do if AN.Price(id) then break end end end
 	return used.tsm == true or used.atr == true
 end
 
@@ -389,7 +509,7 @@ end
 --- are the chain's own views, made for this search: priced now, not kept with its steps.
 function AN.MatCosts(rows)
 	if not AN.On() then return nil end
-	local total, missing, holds, n, unpriced, from, vendor = 0, 0, false, 0, {}, {}, false
+	local total, missing, holds, n, unpriced, from, vendor = 0, 0, false, 0, {}, {}, false -- (vendor: TSM's word for one's price)
 	for _, e in ipairs(rows) do
 		local id, need = e.itemID, Num(e.need)
 		if type(id) == "number" and need and need > 0 then
@@ -410,7 +530,7 @@ function AN.MatCosts(rows)
 			if each then
 				total = total + each * need
 				missing = missing + each * (need - held)
-				if atVendor then vendor = true else from[#from + 1] = { id } end
+				if not atVendor then from[#from + 1] = { id } elseif not select(2, AN.VendorBuy(id)) then vendor = true end
 			else
 				unpriced[#unpriced + 1] = tostring(e.name)
 			end
@@ -423,7 +543,7 @@ function AN.MatCosts(rows)
 		or #unpriced == 1 and L["about %s, without %s"]:format(about, unpriced[1])
 		or L["about %s, without %d that have no price"]:format(about, #unpriced) }
 	if holds then parts[2] = missing > 0 and L["%s for what you're missing"]:format(AN.About(missing)) or nil end
-	parts[#parts + 1] = L["prices: %s"]:format(#from > 0 and AN.Said(from) or TSM.NAME)
+	if #from > 0 or vendor then parts[#parts + 1] = L["prices: %s"]:format(#from > 0 and AN.Said(from) or TSM.NAME) end
 	return table.concat(parts, SEP)
 end
 

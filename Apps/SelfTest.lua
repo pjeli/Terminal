@@ -126,7 +126,9 @@ Check("Legacy: rank, tree, a challenge", function()
 	local config = T and (T.GetConfigIDByTreeID and Num((Safe(T.GetConfigIDByTreeID, LG.TREES[1]))) or T.GetConfigIDBySystemID and Num((Safe(T.GetConfigIDBySystemID, LG.TREE_SYSTEM))))
 	local id = LG.CHALLENGES[1][1]
 	local _, name = Safe(_G.GetAchievementInfo, id)
-	return rank ~= nil and Str(name) ~= nil, ("rank %s, tree config %s, challenge %d %s"):format(tostring(rank), config and "found" or "not found", id, Str(name) and "named" or "not known")
+	-- (the perks a craft's profit counts, 1.16.1)
+	local function Perk(key) local n, max = LG.Perk(key) return n and n .. "/" .. max or "not read" end
+	return rank ~= nil and Str(name) ~= nil and LG.Perk("chef") ~= nil, ("rank %s, tree config %s, challenge %d %s, Master Chef %s, Bartering %s"):format(tostring(rank), config and "found" or "not found", id, Str(name) and "named" or "not known", Perk("chef"), Perk("barter"))
 end)
 Check("Legacy: the reward tracks", function()
 	-- (what the game gives for each level Terminal knows, and what of it is listed: with nothing given, or given in a

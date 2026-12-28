@@ -58,7 +58,7 @@ local SORT_SAY = { distance = L["nearest first"], ["-distance"] = L["farthest fi
 	["-slots"] = L["fewest slots first"], ahvalue = L["highest AH value first"], ahprice = L["highest AH price first"],
 	standing = ns.Lower(L["Standing"]), ["-standing"] = ns.Lower(L["Standing"]), list = L["in their list's order"],
 	grey = L["grey ones first, then by level"], cantake = L["the ones you can take first, then by level"],
-	need = L["the least skill needed first"], profit = L["the most profit first"], craftcost = ns.Lower(L["The cheapest mats first"]),
+	need = L["the least skill needed first"], profit = L["the most profit first"], daily = L["the most profit a day first"], craftcost = ns.Lower(L["The cheapest mats first"]),
 	buycost = L["cheapest first"], strongest = L["strongest first"], xp = L["the most experience first"], pays = L["the most money first"] }
 --- A sort: word ("sort:quality,-level") said: "best quality first, then highest level first"; nil when it isn't one.
 local function SortSay(word)

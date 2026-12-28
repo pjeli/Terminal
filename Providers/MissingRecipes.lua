@@ -89,16 +89,20 @@ function MR.ReadMerchant()
 	local sold = Db("vendorItems") -- (everything sold in any number: a leveling plan leaves those materials out, Plan.lua)
 	for i = 1, n do
 		local id = Num(Safe(_G.GetMerchantItemID, i))
-		local price, avail
+		local price, avail, stack
 		if id then
 			local info = C_MerchantFrame and C_MerchantFrame.GetItemInfo and Safe(C_MerchantFrame.GetItemInfo, i)
 			if type(info) == "table" then
-				price, avail = Num(info.price), Num(info.numAvailable)
+				price, avail, stack = Num(info.price), Num(info.numAvailable), Num(info.stackCount)
 			else
-				local _, _, p, _, a = Safe(_G.GetMerchantItemInfo, i)
-				price, avail = Num(p), Num(a)
+				local _, _, p, s, a = Safe(_G.GetMerchantItemInfo, i)
+				price, avail, stack = Num(p), Num(a), Num(s)
 			end
-			if sold and avail == -1 then sold[id] = true end
+			if sold and avail == -1 then
+				-- (with what it asks for one, the least seen: what a craft's mat costs, AuctionValues.lua; 1.16.1)
+				local each = price and price > 0 and math.ceil(price / math.max(1, stack or 1)) or nil
+				sold[id] = each and math.min(each, Num(sold[id]) or each) or sold[id] or true
+			end
 		end
 		if id and IsRecipeItem(id) then
 			if avail then

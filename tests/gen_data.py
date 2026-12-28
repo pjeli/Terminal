@@ -1,4 +1,4 @@
-"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|consumables|all] [--check]
+"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|vendormats|consumables|all] [--check]
 
 Each table the addon carries about the world is written here from where it comes from (docs/DATA_SOURCES.md says which
 and why), never typed in by hand:
@@ -25,6 +25,9 @@ and why), never typed in by hand:
                                                                    Blizzard's ItemSparse, Lock, LockType, SpellEffect,
                                                                    SkillLineAbility, SkillLine (DB2): the items Pick Lock
                                                                    opens and the Lockpicking each needs
+  vendormats Search/Questions/AuctionValues.lua  AN.VENDOR         Mangos Zero (npc_vendor: what vendors sell endlessly) and
+                                                                   Blizzard's ItemSparse, SpellReagents,
+                                                                   SkillLineAbility (DB2): what a craft's mat costs there
   consumables Providers/Consumables.lua          CN.DATA          Blizzard's Item, ItemSparse, ItemEffect, SpellEffect,
                                                                    SpellItemEnchantment and others (DB2): what each
                                                                    potion, food, elixir... does, and what it needs
@@ -45,6 +48,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.environ.get("TERMINAL_GAMEDATA") or os.path.join(os.path.expanduser("~"), ".cache", "terminal-gamedata")
 UA = {"User-Agent": "TerminalAddonDataGen/1.0 (github.com/pjeli/Terminal)"}
 FISHING_SQL = "https://raw.githubusercontent.com/mangosArchives/Mangos-Zero-database-old/develop/zp_world/skill_fishing_base_level.sql"
+VENDOR_SQL = "https://raw.githubusercontent.com/mangosArchives/Mangos-Zero-database-old/develop/zp_world/npc_vendor.sql"
 OBJECTS_SQL = "https://raw.githubusercontent.com/mangosArchives/Mangos-Zero-database-old/develop/zp_world/gameobject_template.sql"
 LISTFILE = "https://github.com/wowdev/wow-listfile/releases/latest/download/verified-listfile-withcapitals.csv"
 
@@ -452,6 +456,10 @@ def shorthand(check):
 LEGACY_TRACK, PVP_TRACK = 48, 46
 # CurrencyTypes by name: the Legacy rank (points earned), the PvP rank and its Rank Points
 CURRENCIES = (("legacyRank", "Renown - Legacy Rank"), ("pvpRank", "Renown - PvP Rank"), ("rankPoints", "Rank Points"))
+# the Legacy Tree's perks that change what a craft brings (Search/Questions/CraftProfit.lua): key, name, what its spell's
+# text must say (the same percentage at every rank, TraitDefinitionEffectPoints' curve: a rank's own)
+PERKS = (("chef", "Master Chef", re.compile(r"^Your cooking recipes have a \$s1% chance to create an extra result\.$")),
+    ("barter", "Bartering", re.compile(r"^Reduces the gold price of items from all vendors by \$s1%\.$")))
 CLASS_CATEGORY = re.compile(r"LEGACY_DEFAULT_CATEGORY_([A-Z]+)")
 
 def legacy(check):
@@ -524,8 +532,29 @@ def legacy(check):
     currencies = {names[t["Name_lang"]]: int(t["ID"]) for t in db2("CurrencyTypes") if t["Name_lang"] in names}
     if len(currencies) != len(CURRENCIES):
         raise SystemExit(f"CurrencyTypes: not all of {[c[1] for c in CURRENCIES]} found")
+    names = {r["ID"]: r["Name_lang"] for r in db2("SpellName")}
+    says = {r["ID"]: r["Description_lang"] for r in db2("Spell")}
+    defs = {r["ID"]: r for r in db2("TraitDefinition")}
+    entries = {r["ID"]: r for r in db2("TraitNodeEntry")}
+    treeof = {r["ID"]: int(r["TraitTreeID"]) for r in db2("TraitNode")}
+    curve = {}
+    for r in db2("CurvePoint"):
+        curve.setdefault(r["CurveID"], []).append((float(r["Pos_0"]), abs(int(float(r["Pos_1"])))))
+    points = {r["TraitDefinitionID"]: r["CurveID"] for r in db2("TraitDefinitionEffectPoints") if r["EffectIndex"] == "0"}
+    perks = []
+    for key, name, text in PERKS:
+        found = []
+        for x in db2("TraitNodeXTraitNodeEntry"):
+            e = entries.get(x["TraitNodeEntryID"])
+            d = e and treeof.get(x["TraitNodeID"]) in trees and defs.get(e["TraitDefinitionID"])
+            if d and names.get(d["SpellID"]) == name:
+                found.append((int(x["TraitNodeID"]), int(d["SpellID"]), int(e["MaxRanks"]), [p for _, p in sorted(curve.get(points.get(d["ID"]), []))]))
+        if len(found) != 1 or not text.match(says.get(str(found[0][1]), "")) or len(found[0][3]) != found[0][2]:
+            raise SystemExit(f"the Legacy Tree's {name}: not found once, or not what it was: {found}")
+        perks.append((key, name) + found[0])
     lines = [f"-- from Blizzard's interface code {version} (LegacyConstantsDocumentation.lua, PVPRankFrame.lua) and the\n",
-        f"-- client's tables (wago.tools, build {BUILD}): TraitCurrencySource, Achievement, TraitTree, RenownRewards, CurrencyTypes\n",
+        f"-- client's tables (wago.tools, build {BUILD}): TraitCurrencySource, Achievement, TraitTree, RenownRewards, CurrencyTypes,\n",
+        "-- TraitNode, TraitNodeEntry, TraitDefinition, TraitDefinitionEffectPoints, CurvePoint\n",
         f"LG.LEGACY_FACTION = {consts['LEGACY_REWARD_TRACK_FACTION_ID']} -- the Legacy reward track (its renown level: the points earned)\n",
         f"LG.PVP_FACTION = {pvp_faction} -- the PvP rank (its renown level: your rank, its reputation: Rank Points)\n",
         f"LG.POINTS_CURRENCY = {currency} -- Legacy Points, the trait currency the Legacy Tree spends\n",
@@ -535,6 +564,10 @@ def legacy(check):
         "LG.CLASS_OF = { -- a class's challenges' category (Blizzard's LEGACY_DEFAULT_CATEGORY_<CLASS>)\n"]
     for cat, cls in classes:
         lines.append(f"\t[{cat}] = \"{cls}\",\n")
+    lines.append("}\n")
+    lines.append("LG.PERKS = { -- the professions tree's perks a craft's profit counts: their node, spell, and the percentage at each rank\n")
+    for key, name, node, spell, _, pct in perks:
+        lines.append(f"\t{key} = {{ node = {node}, spell = {spell}, pct = {{ {', '.join(str(p) for p in pct)} }} }}, -- {name}\n")
     lines.append("}\n")
     lines.append(f"LG.CLAIM = {{ npc = \"{npc}\", town = \"{town}\" }} -- who gives the Legacy rewards (the rewards' descriptions)\n")
     lines.append(f"-- {len(challenges)} challenges: {{ achievement, category, Legacy Points }} (some twice under two ids: the game reports one)\n")
@@ -552,6 +585,45 @@ def legacy(check):
     old = read(rel)
     write(rel, old, block(old, "legacy", "".join(lines)), check)
     print(f"  {len(challenges)} challenges, {len(rewards)} rewards")
+
+# ----------------------------------------------------------------------------------------------------------------------
+# vendormats: AN.VENDOR, what a vendor asks for a craft's mat
+# ----------------------------------------------------------------------------------------------------------------------
+
+VENDORMAT_LINES = {"129", "164", "165", "171", "185", "197", "202", "333"} # (the professions that craft, First Aid)
+VENDORMAT_MIN = 3 # (sold endlessly by this many vendors: one alone may be a quest hub's)
+VENDORMAT_NOT = {17194, 17196, 17202} # (Holiday Spices, Holiday Spirits, Snowball: only while Winter Veil is on)
+
+def vendormats(check):
+    """Every mat of a craft that vendors sell in any number (Mangos Zero's npc_vendor, maxcount 0), with what they ask for
+    one: the client's own price (ItemSparse's BuyPrice over its VendorStackCount), before any discount."""
+    vendors = {}
+    with open(cached("mangos-npc_vendor.sql", VENDOR_SQL), encoding="utf-8", errors="replace") as f:
+        for npc, item, most in re.findall(r"\((\d+), ?(\d+), ?(\d+), ?\d+", f.read()):
+            if most == "0":
+                vendors.setdefault(int(item), set()).add(npc)
+    if len(vendors) < 1000:
+        raise SystemExit(f"npc_vendor: only {len(vendors)} items read")
+    crafts = {r["Spell"] for r in db2("SkillLineAbility") if r["SkillLine"] in VENDORMAT_LINES}
+    mats = {int(r[f"Reagent_{k}"]) for r in db2("SpellReagents") if r["SpellID"] in crafts for k in range(8)}
+    items = {int(r["ID"]): r for r in db2("ItemSparse")}
+    out = []
+    for i in sorted(mats - VENDORMAT_NOT):
+        r = items.get(i)
+        price = r and int(r["BuyPrice"]) / max(1, int(r["VendorStackCount"]))
+        if price and len(vendors.get(i, ())) >= VENDORMAT_MIN:
+            out.append((i, price, r["Display_lang"], len(vendors[i])))
+    if len(out) < 30:
+        raise SystemExit(f"only {len(out)} vendors' mats: has a table's layout changed?")
+    lines = [f"-- {len(out)} mats: {{ item = copper for one }}, from the client's ItemSparse (wago.tools, build {BUILD}) for what\n",
+        f"-- {VENDORMAT_MIN} or more of Mangos Zero's vendors sell in any number (npc_vendor)\n", "AN.VENDOR = {\n"]
+    for i, price, name, n in out:
+        lines.append(f"\t[{i}] = {price:g}, -- {name} ({n})\n")
+    lines.append("}\n")
+    rel = "Search/Questions/AuctionValues.lua"
+    old = read(rel)
+    write(rel, old, block(old, "vendormats", "".join(lines)), check)
+    print(f"  {len(out)} mats")
 
 # ----------------------------------------------------------------------------------------------------------------------
 # biomes: BI.GROUPS, BI.PARENTS (which areas count as which area type)
@@ -968,7 +1040,7 @@ def consumables(check):
 
 STEPS = {"flights": flights, "instances": instances, "fishing": fishing, "cookingfires": cookingfires, "music": music, "cvars": cvars,
     "shorthand": shorthand, "legacy": legacy, "biomes": biomes,
-    "locks": locks, "consumables": consumables}
+    "locks": locks, "vendormats": vendormats, "consumables": consumables}
 
 def main(args):
     check = "--check" in args
