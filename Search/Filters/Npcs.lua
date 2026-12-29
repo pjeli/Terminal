@@ -432,11 +432,19 @@ F.WEAPON_SKILLS = { dagger = { 1180 }, daggers = { 1180 }, sword = { 201, 202 },
 	thrown = { 2567 }, fist = { 15590 }, fists = { 15590 }, fistweapon = { 15590 }, fistweapons = { 15590 } }
 F.WEAPON_SKILL_IDS = { 1180, 201, 202, 196, 197, 198, 199, 227, 200, 264, 266, 5011, 2567, 15590 }
 local weaponNames -- (the client's names, lowercase -> id; made once the game has them all)
+-- ("two-handed-swords", as Simple mode joins the words: that skill alone, the second of the two; 1.16.3)
+local HANDED = { ["one"] = 1, ["two"] = 2 }
+local function Handed(w)
+	local hand, weapon = w:match("^(%a+)%-handed%-(%a+)$")
+	local ids = HANDED[hand or ""] and F.WEAPON_SKILLS[weapon]
+	return ids and #ids == 2 and { ids[HANDED[hand]] } or nil
+end
 --- The weapon skills a word names (a list of spell ids), or nil: "dagger", "swords", the client's own "dolche".
 function F.WeaponSkillIds(w)
 	if type(w) ~= "string" or w == "" then return nil end
 	w = Lower(w)
 	if F.WEAPON_SKILLS[w] then return F.WEAPON_SKILLS[w] end
+	if w:find("-handed-", 1, true) then return Handed(w) end
 	if #w < 4 then return nil end
 	local names = weaponNames
 	if not names then

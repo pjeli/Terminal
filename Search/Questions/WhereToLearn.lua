@@ -209,10 +209,20 @@ local TO = {}
 ns.TrainersOf = TO
 function TO.Question(text)
 	local t = ns.QuestionText(text)
-	return t and ns.Easy.TrainerWords(t) or nil -- ("fishing trainer")
+	if not t then return nil end
+	-- (Advanced mode: "swords trainer", "weapon trainer", "weapon master": an NPC's title has no such words; Simple mode
+	-- reads them itself, and so does the line below: asked again from there, it's not a question. 1.16.3)
+	local weapon = not TO.reading and not ns.Easy.On() and (t:match("^(.+) trainers?$") or (t:find("^weapon ?masters?$") and "weapons"))
+	if weapon then t = "who teaches " .. weapon end
+	local said = ns.Easy.TrainerWords(t) -- ("fishing trainer")
+	if weapon and said and not ns.Easy.WeaponSaid(said) then return nil end
+	return said
 end
 function TO.Line(q)
-	return ns.Easy.ToAdvanced(q)
+	TO.reading = true
+	local line = ns.Easy.ToAdvanced(q)
+	TO.reading = nil
+	return line
 end
 
 ----------------------------------------------------------------------

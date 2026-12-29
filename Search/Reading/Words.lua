@@ -468,14 +468,36 @@ function E.English(text)
 			if what and what:find("%S") then out = p[2]:format(what) break end
 		end
 	end
-	out = E.TrainerAsked(out) or out
+	out = E.TrainerAsked(out) or (E.On and E.On() and E.JoinHanded(out)) or out
 	return E.SpaceCjk(out)
 end
 
 -- "where to learn tailoring", "who teaches mining", "where to learn warrior": a profession's or a class's trainers, the
 -- nearest first, as "tailoring trainer" lists them; not a recipe or a spell, whose chain says where
 local LEARN_LEADS = { "where to learn ", "where do i learn ", "where can i learn ", "how to learn ", "how do i learn ",
-	"who teaches ", "where to train ", "where do i train ", "where can i train ", "who trains " }
+	"who teaches ", "where to train ", "where do i train ", "where can i train ", "who trains ", "who can teach me ",
+	"who can teach ", "who can train me in ", "who can train ", "teach me ", "learn " }
+--- "two handed swords", "2h swords" as one word, "two-handed-swords": that weapon skill alone (trainer:'s word, Npcs.lua);
+--- only in a line about trainers.
+function E.JoinHanded(text)
+	local lt = Lower(text)
+	if not (lt:find("hand", 1, true) or lt:find("%f[%w][12]h%f[%W]")) or not lt:find("%f[%a]trainers?%f[%A]") then return text end
+	return E.Handed(lt)
+end
+function E.Handed(lt)
+	local F = ns.Filters
+	local function Join(hand)
+		return function(weapon)
+			local w = hand .. "-handed-" .. weapon
+			return F and F.TrainerWeapon and F.TrainerWeapon(w) or nil
+		end
+	end
+	for said, hand in pairs({ ["one"] = "one", ["1"] = "one", ["two"] = "two", ["2"] = "two" }) do
+		lt = lt:gsub("%f[%w]" .. said .. "[%- ]?hand[ed]*[%- ](%a+)", Join(hand))
+		if said == "1" or said == "2" then lt = lt:gsub("%f[%w]" .. said .. "h[%- ](%a+)", Join(hand)) end
+	end
+	return lt
+end
 --- Simple mode: the line asking where to learn a profession or a class, as "<it> trainer"; else nil.
 function E.TrainerAsked(text)
 	if not (E.On and E.On()) then return nil end
@@ -487,20 +509,36 @@ function E.TrainerWords(text)
 	local lt = Lower(text):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
 	for _, lead in ipairs(LEARN_LEADS) do
 		if lt:sub(1, #lead) == lead then
-			local what = lt:sub(#lead + 1):gsub("^the ", "")
+			local what = E.Handed(lt:sub(#lead + 1)):gsub("^the ", ""):gsub("^to use ", ""):gsub("^how to use ", "")
 			local words = {}
 			for w in what:gmatch("%S+") do words[#words + 1] = w end
 			if #words == 0 or #words > 3 then return nil end
 			if what == "riding" then return "riding trainer" end -- (no profession's: a trainer's title word)
-			-- (a weapon's skill is What's Training's: "where to learn daggers" says which weapon master)
+			-- (a weapon's skill, "where to learn swords", "who teaches staves": its weapon masters, as "swords trainer"
+			-- lists them. It was What's Training's chain, which began at anything called so, Swordsmith Mitts, 1.16.3;
+			-- without QuestieDB's NPCs the chain still answers, with What's Training's own places)
 			local F = ns.Filters
-			for _, w in ipairs(words) do if F and F.TrainerWeapon and F.TrainerWeapon(w) then return nil end end
+			local weapon = false
+			for _, w in ipairs(words) do
+				if w == "weapon" or w == "weapons" or (F and F.TrainerWeapon and F.TrainerWeapon(w)) then weapon = true end
+			end
+			if weapon and not ns.providers.npc then return nil end
+			if weapon and (words[#words] == "skill" or words[#words] == "skills") then words[#words] = nil end
+			-- ("learn fishing" alone may be about recipes: only a weapon's)
+			if lead == "learn " and not weapon then return nil end
 			local kept, specs = E.TrainerProfs(words, true)
-			if specs and #kept == 0 then return what .. " trainer" end
+			if specs and #kept == 0 then return table.concat(words, " ") .. " trainer" end
 			return nil
 		end
 	end
 	return nil
+end
+
+--- Does a "<it> trainer" line name a weapon skill, or weapons? (WhereToLearn.lua)
+function E.WeaponSaid(said)
+	local F = ns.Filters
+	for w in said:gmatch("%S+") do if w == "weapon" or w == "weapons" or (F and F.TrainerWeapon and F.TrainerWeapon(w)) then return true end end
+	return false
 end
 
 --- Simple mode's words for a chain link in the client's language (its first phrasing, as written), or nil (English's).

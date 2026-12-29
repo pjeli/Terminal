@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.3 (in testing)
+
+**Where to learn a weapon skill**
+- "Where to learn swords", "who teaches staves", "where do i learn two-handed maces" and "teach me daggers" list the weapon
+  masters who teach it, the nearest first. They offered things called so: Swordsmith Mitts, a scale, a loot page.
+- One-handed and two-handed are told apart. "Weapon trainer", "weapon master" and "swords trainer" work in Advanced mode too.
+
 ## 1.16.2 (in testing)
 
 **What to cook for profit**

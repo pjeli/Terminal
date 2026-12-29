@@ -424,7 +424,7 @@ function Scan.TrainerWords(q)
 	local kept, specs = ns.Easy.TrainerProfs(asked, said)
 	if not specs then return end
 	-- (a weapon's few masters, two or three in your capitals: those on another continent listed too, after the nearest)
-	if #weapons > 0 then q.keepFar = true end
+	if #weapons > 0 or table.concat(specs, " "):find("-handed-", 1, true) then q.keepFar = true end
 	-- the trainer:<what> filter says trainer by the title: the word's own is:trainer (Questie's trainer flag) goes, or
 	-- the Demon Trainers, who sell grimoires (a vendor's flag), were left out
 	local drop = {}

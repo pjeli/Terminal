@@ -863,6 +863,30 @@ do
 		end
 		check(P.Canonical("where to learn linen bandage") == "linen bandage > learn" and P.Canonical("who teaches enchant gloves fishing") == "enchant gloves fishing > learn",
 			"a recipe is the chains' still")
+		-- (1.16.3) a weapon's skill: its weapon masters, not a chain from anything called so (Swordsmith Mitts)
+		for q, want in pairs({ ["where to learn swords"] = "trainer:swords", ["who teaches staves"] = "trainer:staves",
+			["where do i learn two-handed swords"] = "trainer:two-handed-swords", ["where do i train 2h maces"] = "trainer:two-handed-maces",
+			["where to learn one handed axes"] = "trainer:one-handed-axes", ["who can teach me polearms"] = "trainer:polearms",
+			["teach me daggers"] = "trainer:daggers", ["learn swords"] = "trainer:swords", ["where can i learn fist weapons"] = "trainer:fist",
+			["swords trainer"] = "trainer:swords", ["two-handed swords trainer"] = "trainer:two-handed-swords",
+			["weapon trainer"] = "is:weaponmaster", ["weapon master"] = "is:weaponmaster", ["where to learn weapon skills"] = "is:weaponmaster" }) do
+			local best = Q.Ranked(q)[1]
+			local line = best and best.a.id == "TrainersOf" and best.a.line(best.q)
+			check(P.Canonical(q) == nil and line and (" " .. line):find(" " .. want .. " ", 1, true) and not line:find(" swords ", 1, true)
+				and not line:find(" two", 1, true), "Advanced, " .. q .. ": " .. want .. ": " .. tostring(best and best.a.id) .. " " .. tostring(line))
+		end
+		for _, q in ipairs({ "learn fishing", "learn", "fishing trainer", "swordsmith trainer", "teach me" }) do
+			local best = Q.Ranked(q)[1]
+			check(not best or best.a.id ~= "TrainersOf", q .. ": not asked as a weapon's trainer")
+		end
+		ns.db.easyMode = true
+		check(TA("where to learn swords") == "swords trainer" and TA("where do i learn 2 handed swords") == "two-handed-swords trainer"
+			and ns.Easy.ToAdvanced("two handed swords trainer"):find("trainer:two-handed-swords", 1, true)
+			and ns.Easy.English("two handed swords") == "two handed swords", "Simple: the same words; \"two handed swords\" alone a search")
+		ns.db.easyMode = false
+		local F = ns.Filters
+		check(F.WeaponSkillIds("two-handed-swords")[1] == 202 and #F.WeaponSkillIds("two-handed-swords") == 1
+			and F.WeaponSkillIds("one-handed-maces")[1] == 198 and F.WeaponSkillIds("two-handed-daggers") == nil, "one of the two skills")
 	end
 	ns.db.easyMode = true
 	UI:Open("vendor ratchet") -- (shown again: the arrow's test below reads it)
