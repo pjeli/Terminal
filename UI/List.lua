@@ -86,6 +86,7 @@ do
 		end
 		if hints then hints:SetShown(Theme.Get().hints and true or false) end
 		local count = #UI.results
+		for _, e in ipairs(UI.results) do if rawget(e, "heading") then count = count - 1 end end -- (a heading isn't a result)
 		local quiet = count > 0 and UI.results[1].noActivate
 		local mode = MODE_LABEL[self.mode or ""] -- plain searching needs no label
 		local text = quiet and L["keep typing, or Esc to close"] or (count == 1 and L["%s result"] or L["%s results"]):format(count)

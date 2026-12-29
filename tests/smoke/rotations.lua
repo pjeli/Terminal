@@ -49,10 +49,15 @@ CS.Known = function(id) return known[id] == true end
 F.MyRoles = function() return picked end
 F.TalentTree = function() return tree end
 local function Again() ns:Changed("rotation"); UI.lastScan = nil end
+local function Steps(rows) -- (the rows less the headings over each part, and those)
+	local out, heads = {}, {}
+	for _, e in ipairs(rows) do if rawget(e, "heading") then heads[#heads + 1] = e else out[#out + 1] = e end end
+	return out, heads
+end
 local function Ask(line)
 	Again()
 	local rows, note = ns.Questions.Answer(line)
-	return type(rows) == "table" and rows or {}, note
+	return Steps(type(rows) == "table" and rows or {}), note
 end
 local function First(rows) return rows[1] and tostring(rawget(rows[1], "classFile")) .. " " .. tostring(rawget(rows[1], "specName")) .. " " .. tostring(rawget(rows[1], "build")) .. " " .. #rows or "none" end
 local function Lists(line, want) -- every row one list's, at least three of them
@@ -77,7 +82,39 @@ local ok, err = pcall(function()
 		"the game's own name, its place in the order: " .. tostring(rawget(ww, "shownName")))
 	check(bt.name == "Bloodthirst" and rawget(bt, "lacks") == L["needs a talent"] and rawget(rows[1], "lacks") == L["not learned"], "what you lack")
 	check(hs.spellID == 284 and hs.detail:find(L["above %d rage"]:format(65), 1, true), "the highest rank you have, when it's cast: " .. tostring(hs.detail))
-	check(rawget(rows[14], "shownName") == L["AoE %d. %s"]:format(1, "Battle Shout") and rows[12].detail:find(L["cooldown"], 1, true) == 1, "each part said")
+	check(rawget(rows[14], "shownName") == "1. Battle Shout" and rows[14].detail:find(L["several targets"], 1, true) == 1 and rows[12].detail:find(L["cooldown"], 1, true) == 1, "each part said")
+	do -- (1.16.23, the player: "could be a bit better organized") a heading over each part, the rows under it short
+		Again()
+		local all = UI:SearchText("fury warrior rotation")
+		local _, heads = Steps(all)
+		local said = {}
+		for i, h in ipairs(heads) do said[i] = h.name end
+		check(table.concat(said, "|") == table.concat({ L["One target"], L["Cooldowns"], L["Several targets"] }, "|") and all[1] == heads[1] and all[13] == heads[2] and all[16] == heads[3],
+			"a heading over each part: " .. table.concat(said, "|"))
+		local was, sel = UI.results, UI.sel
+		UI.results, UI.sel = all, 1
+		check(all[2].shownDetail(all[2]) == L["keep it up"] .. ns.DETAIL_SEP .. L["not learned"] or all[2].shownDetail(all[2]) == L["keep it up"], "a row under a heading doesn't say the part and spec again: " .. tostring(all[2].shownDetail(all[2])))
+		local enter, shift = ns.Easy.Verbs(all[1])
+		check(enter == L["Wowhead link"] and shift == nil, "a heading's keys: " .. tostring(enter) .. ", " .. tostring(shift))
+		local lines = {}
+		all[1].tooltip(all[1], { SetText = function(_, s) lines[#lines + 1] = s end, AddLine = function(_, s) lines[#lines + 1] = s end })
+		check(lines[1] and lines[1]:find("Fury", 1, true) and #lines >= 3, "a heading's tooltip: " .. table.concat(lines, "|"))
+		check(UI.RealCount(all) == #all - #heads, "the headings aren't counted")
+		UI.results = { all[2] }
+		check(all[2].shownDetail(all[2]) == nil, "no heading over it: its whole detail")
+		UI.results, UI.sel = was, sel
+		-- several specs: each heading says whose; another order: none
+		local easy = ns.db.easyMode
+		ns.db.easyMode = false; UI:EasyChanged(); Again()
+		_, heads = Steps(UI:SearchText("@rotation class:mage part:aoe sort:list"))
+		check(#heads == 3 and heads[1].name:find(L["Several targets"], 1, true) and heads[1].name ~= heads[2].name, "several specs: whose each is: " .. tostring(heads[1] and heads[1].name))
+		_, heads = Steps(UI:SearchText("@rotation class:mage part:aoe sort:name"))
+		check(#heads == 0, "sorted by name: no headings")
+		ns.db.easyMode = easy; UI:EasyChanged(); Again()
+		UI:Open("fury warrior rotation"); T.FlushAll()
+		check((UI.status.text or ""):find(L["%s results"]:format(#all - 3), 1, true), "the footer counts the steps: " .. tostring(UI.status.text))
+		UI:Hide(); T.FlushAll()
+	end
 	for _, e in ipairs((Ask("arcane mage rotation"))) do if rawget(e, "lacks") then check(false, "another class's spell isn't yours to lack") break end end
 
 	-- whose: yours by .weights, then your talents, then the class's usual one; a healer's or tank's tree isn't one of these
@@ -142,7 +179,7 @@ local ok, err = pcall(function()
 
 	-- the filters, and Enter
 	ns.db.easyMode = false; UI:EasyChanged(); Again()
-	local function Count(line) UI.lastScan = nil return #UI:SearchText(line) end
+	local function Count(line) UI.lastScan = nil return #(Steps(UI:SearchText(line))) end
 	check(Count("@rotation spec:bm part:cooldown") == 2 and Count("@rotation spec:beast_mastery part:cooldown") == 2 and Count("@rotation build:frostfire") == 8,
 		"spec:, part:, build:: " .. Count("@rotation spec:bm part:cooldown") .. " " .. Count("@rotation build:frostfire"))
 	check(Count("@rotation spec:elem") > 0 and Count("@rotation spec:fur") == Count("@rotation spec:fury"), "spec:'s start will do, as @bis's")
@@ -154,7 +191,11 @@ local ok, err = pcall(function()
 	local shown
 	ns.ShowText = function(_, _, text) shown = text end
 	rows = UI:SearchText("@rotation spec:bm part:cooldown")
+	check(rawget(rows[1], "heading") and not rawget(rows[2], "heading"), "the heading first")
 	rows[1].activate(rows[1])
+	check(shown and shown:find("beast-mastery", 1, true), "Enter on a heading: the guide too: " .. tostring(shown))
+	shown = nil
+	rows[2].activate(rows[2])
 	check(shown == "https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/rotation-cooldowns-pve-dps", "Enter: the guide: " .. tostring(shown))
 end)
 check(ok, "rotations: " .. tostring(err))

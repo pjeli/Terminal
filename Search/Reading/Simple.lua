@@ -298,7 +298,7 @@ E.VERBS = {
 		if rawget(e, "fromTrainerSpells") then return L["who teaches it"], L["link in chat"] end
 		return L["show in What's Training"], L["who teaches it"]
 	end,
-	classspells = { L["Wowhead link"], L["link in chat"] }, rotation = { L["Wowhead link"], L["link in chat"] }, bossability = { L["Wowhead link"], L["link in chat"] },
+	classspells = { L["Wowhead link"], L["link in chat"] }, rotation = function(e) return L["Wowhead link"], not e.heading and L["link in chat"] or nil end, bossability = { L["Wowhead link"], L["link in chat"] },
 	addonoptions = AddonOptionVerbs,
 	quests = QuestVerbs,
 	altrecipe = { L["its mats"], L["link in chat"] }, -- (AltRecipes.lua)

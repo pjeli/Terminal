@@ -375,6 +375,11 @@ function Scan.Finish(q, res)
 			for i = 1, #windows do res[#rows + i] = windows[i] end
 		end
 	end
+	-- (a list that puts headings over its rows: @rotation's parts, 1.16.23)
+	for id in pairs(res and q.kinds or {}) do
+		local p = ns.providers[id]
+		if p and p.arrange then res = p.arrange(res) end
+	end
 	-- a list that asks the server first (@who), or says why it lists nothing (@recipe is:unknown): its own row on top
 	-- (given the rows so far)
 	local function Leads(set)

@@ -5,7 +5,8 @@
 --            Terminal's own words. Enter gives the guide's address: the why is its author's
 --   spells   their ids from the client's own data (tests/gen_data.py rotations: a spell this client doesn't have fails it);
 --            names, icons and texts are the game's
--- Rows: @rotation, one a step, in order: before the pull, the opener, on one target, cooldowns, on several targets.
+-- Rows: @rotation, one a step, in order: before the pull, the opener, on one target, cooldowns, on several targets; each
+-- part under a heading of its own while they're listed in that order (RO.Arrange, 1.16.23, the player's ask).
 --   "my rotation", "fury warrior rotation", "frost mage aoe rotation", "combat rogue opener"   (RO.Question)
 
 local ns = select(2, ...)
@@ -340,6 +341,10 @@ RO.WHEN = {
 }
 RO.PARTS = { "before", "opener", "single", "cooldown", "aoe" }
 RO.PART_SAY = { before = L["before the pull"], opener = L["opener"], single = L["one target"], cooldown = L["cooldown"], aoe = L["several targets"] }
+-- (a part's heading, and how its rows are read)
+RO.PART_HEAD = { before = L["Before the pull"], opener = L["Opener"], single = L["One target"], cooldown = L["Cooldowns"], aoe = L["Several targets"] }
+local IN_TURN = L["cast the first one that's due, from the top"]
+RO.PART_HOW = { before = L["once, before you start"], opener = L["in this order"], single = IN_TURN, cooldown = L["along with the rest"], aoe = IN_TURN }
 -- (a spec's other way to play: by the spell that makes it one, in the game's words)
 RO.BUILDS = { holyshock = "Holy Shock", weaving = "Arcane Shot", hemo = "Slice and Dice", frostfire = "Frostfire Bolt", ruin = "Shadow Bolt", shadowbolt = "Shadow Bolt" }
 -- (what to type for a spec's other way; its usual one: "fire mage rotation")
@@ -404,8 +409,13 @@ local function Tooltip(e, t)
 end
 
 local GREY = "|cff909090"
--- (numbered where the order counts; the several targets' own numbers said to be theirs)
-local NUMBERED = { opener = "%d. %s", single = "%d. %s", aoe = L["AoE %d. %s"] }
+-- (numbered where the order counts)
+local NUMBERED = { opener = true, single = true, aoe = true }
+-- (under its part's heading a row needn't say the part or the spec again)
+local function Short(e)
+	local top = ns.UI and ns.UI.results and ns.UI.results[1]
+	return top and top.kind == "rotation" and top.heading and rawget(e, "short") or nil
+end
 
 function RO.Rows()
 	local CS = ns.ClassSpells
@@ -439,13 +449,13 @@ function RO.Rows()
 						local id = s and (rank and s.ids[rank] or have or s.ids[1])
 						if id then
 							out[#out + 1] = {
-								key = l.class .. ":" .. l.spec .. ":" .. (l.build or "main") .. ":" .. part .. ":" .. i, kind = "rotation",
-								name = said, _lname = Lower(said), shownName = NUMBERED[part] and NUMBERED[part]:format(i, said) or nil,
+								_at = #out + 1, key = l.class .. ":" .. l.spec .. ":" .. (l.build or "main") .. ":" .. part .. ":" .. i, kind = "rotation",
+								name = said, _lname = Lower(said), shownName = NUMBERED[part] and ("%d. %s"):format(i, said) or nil,
 								color = lacks and GREY or nil, spellID = id, icon = Safe(C_Spell and C_Spell.GetSpellTexture, id),
 								classFile = l.class, className = className, specName = l.spec, build = l.build or "main", part = part, step = i,
 								when = when, lacks = lacks, known = have and true or nil, _list = l,
-								detail = ns.Join(SEP, NUMBERED[part] and part ~= "opener" and "" or RO.PART_SAY[part],
-									when ~= "" and when or nil, lacks, spec),
+								detail = ns.Join(SEP, RO.PART_SAY[part], when ~= "" and when or nil, lacks, spec),
+								short = ns.Join(SEP, when ~= "" and when or nil, lacks) or "", shownDetail = Short,
 								text = who .. " " .. Lower(name .. " " .. RO.PART_SAY[part]),
 								activate = ShowGuide, tooltip = Tooltip, getLink = Link,
 								secondary = LinkIt, secondarySecure = CHATBOX, secondaryIsOpen = ns.ChatBoxNeverOpen,
@@ -459,12 +469,47 @@ function RO.Rows()
 	return ns.RankInOrder(out)
 end
 
+local function HeadTooltip(e, t)
+	local l = rawget(e, "_list")
+	t:SetText(Title(l), 1, 0.82, 0)
+	t:AddLine(RO.PART_HEAD[e.part] .. SEP .. RO.PART_HOW[e.part], 1, 1, 1, true)
+	t:AddLine(L["after Wowhead's guide of %s"]:format(l.date), 0.5, 0.5, 0.5, true)
+	ns.KeyHints(t, L["Enter: the guide's Wowhead link"], 0.6, 0.6, 0.6, true)
+end
+
+--- The rows a search ends with: a heading over each part ("One target", with whose it is when several specs are listed),
+--- while they're in the lists' own order; sorted otherwise, or among other lists' rows, as they are.
+function RO.Arrange(rows)
+	local last, first, many = 0, nil, false
+	for _, e in ipairs(rows) do
+		local at = e.kind == "rotation" and rawget(e, "_at")
+		if not at or at <= last then return rows end
+		last, first = at, first or rawget(e, "_list")
+		if rawget(e, "_list") ~= first then many = true end
+	end
+	local out, list, part = {}, nil, nil
+	for _, e in ipairs(rows) do
+		if rawget(e, "_list") ~= list or e.part ~= part then
+			list, part = rawget(e, "_list"), e.part
+			local head = RO.PART_HEAD[part]
+			out[#out + 1] = {
+				key = "head:" .. list.class .. ":" .. list.spec .. ":" .. (list.build or "main") .. ":" .. part, kind = "rotation", kindLabel = "",
+				name = many and Title(list) .. SEP .. head or head, detail = RO.PART_HOW[part], color = "|cffffd200", icon = false,
+				_pos = ns.UI and ns.UI.NO_POS or nil, lead = true, heading = true, part = part, _list = list,
+				activate = ShowGuide, tooltip = HeadTooltip,
+			}
+		end
+		out[#out + 1] = e
+	end
+	return out
+end
+
 ns:RegisterProvider("rotation", {
 	label = L["Rotation"], color = "fff0a050",
 	aliases = { "rotation", "rotations" },
 	explicit = true, lazy = true, idleDrop = 600,
 	events = { "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_TALENT_UPDATE", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED" }, guard = 2,
-	collect = RO.Rows,
+	collect = RO.Rows, arrange = RO.Arrange,
 })
 
 -- part:aoe, build:frostfire (spec: and class: are the other lists' too: Others.lua)

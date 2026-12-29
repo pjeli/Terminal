@@ -701,7 +701,7 @@ end
 function P.Left(rows)
 	local out, seen = {}, {}
 	for _, e in ipairs(rows or {}) do
-		if not (e.raw or e.noActivate or e.completion or e.kind == "calc") then
+		if not (e.raw or e.noActivate or e.completion or e.heading or e.kind == "calc") then
 			local o = rawget(e, "pipeOf") or e
 			local id = Id(o)
 			if not seen[id] then

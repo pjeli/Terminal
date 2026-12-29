@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.23 (in testing)
+
+- **Rotations in sections.** "Fury warrior rotation" lists its steps under headings: Before the pull, Opener, One target,
+  Cooldowns, Several targets. Each heading says how to read what's under it, the steps no longer repeat the spec and the
+  part on every row, and several targets count from 1 again. With several specs listed, each heading says whose it is.
+
 ## 1.16.22 (in testing)
 
 - **The loading wheel's tooltip** says each thing once: two lists waiting for item names showed "Loading item names..."
