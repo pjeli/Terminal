@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.16.12 (in testing)
+
+**Items by what they do**
+- "Items that let me walk on water", "how can i breathe underwater", "what cures poison", "items that break stuns", "items that
+  teleport", "how to turn invisible", "disguises": 28 things an item can do, from the game's own data, not from its name.
+- Each row says how long it lasts, what it needs and where it comes from. What you carry is first, then what you can use now.
+  Only what can be had is listed (with Questie), and only your class's and your side's trinkets.
+- "Do i have anything that teleports", "trinkets that break fear", "items i can use to see stealthed players".
+- Advanced: `@itemuse`, and the filter does: on your own lists too (`@item does:teleport`).
+- A new file: restart the game once after updating, a reload is not enough.
+
 ## 1.16.11 (in testing)
 
 **What every camp feature does**

@@ -108,6 +108,9 @@ Scan.ANSWERS = {
 	Asks("Footlockers", { over = { "Lockboxes", "Zones" }, examples = { "where can i level lockpicking", "footlockers", "nearest footlocker" } }),
 	-- "craftsman's writs", "writs i can craft", "cheapest writs": @writ (Providers/Writs.lua, 1.16.8)
 	Asks("Writs", { examples = { "craftsmans writs", "writs i can craft", "cheapest writs", "alchemy writs", "my writs" } }),
+	-- "items that let me walk on water", "what cures poison", "trinkets that break fear", "disguises": @itemuse
+	-- (Providers/ItemUses.lua, 1.16.12)
+	Asks("ItemUses", { examples = { "items that let me walk on water", "how can i breathe underwater", "what cures poison", "trinkets that break fear", "do i have anything that teleports", "disguises" } }),
 	-- "camp features", "campfire buffs", "which camp feature gives crit", "what does the fish bowl do": @camp
 	-- (Providers/Camping.lua, 1.16.11)
 	Asks("CampFeatures", { over = { "Chains", "BossAbilities" }, examples = { "camp features", "campfire buffs", "which camp feature gives crit", "what does the fish bowl do", "camp chair" } }),

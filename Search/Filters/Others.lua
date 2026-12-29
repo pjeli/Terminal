@@ -509,7 +509,7 @@ IS.red = function(e)
 end
 -- a lockbox your Lockpicking opens now, one you carry (Lockboxes.lua, 1.10.1)
 IS.openable = function(e) return (e.kind == "lockbox" or e.kind == "footlocker") and rawget(e, "openable") == true end
-IS.carried = function(e) return (e.kind == "lockbox" or e.kind == "writ") and rawget(e, "carried") == true end -- (a Writ: Writs.lua, 1.16.8)
+IS.carried = function(e) return (e.kind == "lockbox" or e.kind == "writ" or e.kind == "itemuse") and rawget(e, "carried") == true end -- (a Writ: Writs.lua, 1.16.8)
 IS.pickable, IS.canopen = IS.openable, IS.openable
 -- a Waylaid Crate one of whose bundles is in your bags and bank now (Crates.lua, 1.10.3)
 IS.fillable = function(e) return (e.kind == "crate" or e.kind == "writ") and rawget(e, "fillable") == true end
@@ -804,7 +804,7 @@ F.VALUES = {
 -- quests" = the party quests). A key's "*" covers all its values; a key or value with nothing here is offered
 -- everywhere. Keep it in step with the tests above (tests/smoke/search.lua walks every is: value).
 local ITEMS = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared" }
-local USABLE = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared", "supply" }
+local USABLE = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared", "supply", "itemuse" }
 local UPGRADES = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared", "questie", "quests" } -- (a quest: by its rewards)
 local MADE = { "items", "gear", "consumables", "mats", "loot", "lootlog", "stored", "bank", "shared", "recipes", "missing", "altrecipe" } -- (and what recipes make)
 local OWN = { "items", "gear", "consumables", "mats" } -- (stacks of yours: bound or not)
@@ -826,7 +826,7 @@ F.APPLIES = {
 		enchanted = HELD, unenchanted = HELD, petfood = ITEMS,
 		online = PEOPLE, offline = PEOPLE,
 		craftable = { "recipes", "professions", "writ" }, skillup = { "recipes", "professions", "lockbox", "footlocker" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
-		red = { "quests", "lockbox", "footlocker" }, openable = { "lockbox", "footlocker" }, carried = { "lockbox", "writ" }, fillable = { "crate", "writ" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
+		red = { "quests", "lockbox", "footlocker" }, openable = { "lockbox", "footlocker" }, carried = { "lockbox", "writ", "itemuse" }, fillable = { "crate", "writ" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
 		needed = { "items", "gear", "consumables", "mats", "bank" }, bis = { "items", "gear", "loot", "lootlog", "stored", "bank", "shared", "bis", "itemset" },
 		tracked = { "quests" }, untracked = { "quests" }, here = { "quests" }, -- (unneeded, needed: QuestItems.lua's MINE)
 		elite = { "npc" }, rare = { "npc" }, rareelite = { "npc" }, boss = { "npc" }, worldboss = { "npc" },

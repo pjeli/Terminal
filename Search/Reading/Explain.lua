@@ -19,7 +19,7 @@ local KIND_NOUN = { npc = L["NPCs"], items = L["items"], gear = L["gear you wear
 	cookingfire = L["cooking fires"], moonwell = L["moonwells"], flight = L["flight paths"], book = L["Library Books"],
 	bossability = ns.Lower(L["Raid boss abilities"]), itemset = L["item sets"], bis = L["BiS lists"],
 	transport = L["boats, zeppelins and the tram"],
-	lockbox = L["lockboxes"], footlocker = L["footlockers"], writ = L["Craftsman's Writs"], supply = L["consumables"], altrecipe = L["your alts' recipes"], leyline = L["Ley Lines and Convergences"], crate = L["Waylaid Crates"], minimap = L["minimap buttons"],
+	lockbox = L["lockboxes"], footlocker = L["footlockers"], writ = L["Craftsman's Writs"], supply = L["consumables"], itemuse = L["items by what they do"], altrecipe = L["your alts' recipes"], leyline = L["Ley Lines and Convergences"], crate = L["Waylaid Crates"], minimap = L["minimap buttons"],
 	recipes = L["recipes"], professions = L["professions"], stored = L["your alts' and bank's items"], bank = L["your bank"],
 	mounts = L["mounts"], pets = L["pets"], toys = L["toys"], achievements = L["achievements"], maps = L["zones"],
 	consumables = L["consumables"], mats = L["crafting mats"], reputation = L["reputations"], currency = L["currencies"],

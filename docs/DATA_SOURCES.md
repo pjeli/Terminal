@@ -274,6 +274,19 @@ Divine Spirit take the place of an elixir's Stamina, Intellect and Spirit, and w
 The amounts are the averages the client states. The durations of the stat elixirs are the server's to change (a hotfix
 of December 11, 2026 made them an hour): Terminal doesn't say them.
 
+## Items by what they do
+
+`IU.DATA` in `Providers/ItemUses.lua`, from `gen_data.py uses` (1.16.12), for `@itemuse`, `does:` and "items that let me walk
+on water". Only ids and numbers: what an item does in full is its own tooltip.
+
+| What | Where from |
+|---|---|
+| What it does | DB2 `ItemEffect` (`TriggerType` 0 used, 1 worn) and `SpellEffect` of its spell and those it triggers (1.60.1.71619): auras 104 water walking, 82 water breathing, 58 swimming, 105 slow fall, 31 speed, 18 and 16 invisible, 17 and 19 seeing it, 44 and 45 tracking, 56 and 36 another shape, 74 reflection, 39 immunity, 12 stun, 26 root, 7 fear, 77 immunity to a mechanic; effects 252 teleport, 18 and 113 resurrect, 33 open a lock, 38 and 108 dispel |
+| What a script does | `USE_MORE`, by hand from the item's own text in `Spell` (the engineers' transporters, soulstones, the Alarm-O-Bot) and, for Noggenfogger Elixir, the spells of its name |
+| Left out | quest items (but the three of `USE_KEPT`), recipes, books, mounts, what works in some areas only (`SpellCastingRequirements`), items named as tests or unused |
+| Lasts, level, skill, classes | `SpellDuration`, `ItemSparse`; the side, by the item's name (the client marks none) |
+| Where it is from | asked at runtime as the consumables': Questie, and `SkillLineAbility` for what's crafted |
+
 ## Not used
 
 - Wowhead: its robots.txt doesn't allow automated reading, and it has no public interface. (Single pages are looked at by

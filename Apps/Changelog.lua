@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.16.11", when = "in testing",
+		v = "1.16.12", when = "in testing",
 		items = {
 			"New: \"what should i cook for profit\" puts the best dish to cook from your recipes on top in gold, with what one and 20 of them bring. Your Legacy Tree's Master Chef and Bartering, the mats and the auction house's cut are counted; its tooltip has the whole sum and what more ranks would bring.",
 			"\"What can i craft for profit\" and \"mats for ...\" know what vendors ask for thread, vials, flux and spices, and one overpriced auction no longer makes a craft look rich.",
@@ -26,6 +26,7 @@ CL.LOG = {
 			"\"My alts\", \"which alt has the most rested xp\" and \"argent dawn reputation\" (a faction you have not met: the quests that begin it) are answered.",
 			"\"Where can i level lockpicking\", \"nearest footlocker\": the locked chests of the world that give you a skill point, and where they stand (with Questie).",
 			"\"Camp features\", \"which camp feature gives crit\", \"what does the fish bowl do\": every camp feature and what it gives at your level, known or not. Enter on one you do not know shows where to learn it.",
+			"\"Items that let me walk on water\", \"what cures poison\", \"items that teleport\", \"disguises\": items by what they do, with where each comes from. (New file: restart the game once.)",
 		},
 	},
 	{

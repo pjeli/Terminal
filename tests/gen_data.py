@@ -42,7 +42,7 @@ Downloads are kept in a cache (TERMINAL_GAMEDATA, default ~/.cache/terminal-game
 --check writes nothing: it says FAIL for a table that differs from what its sources make (and exits 1).
 Needs: Python 3; for music, ffprobe on the PATH or `pip install mutagen`.
 """
-import csv, io, json, os, re, subprocess, sys, urllib.request
+import csv, io, json, os, re, subprocess, sys, textwrap, urllib.request
 
 BUILD = "1.60.1.71619"     # WoW Forever, the client the addon is for
 ERA_BUILD = "1.15.8.66129" # WoW Classic Era: the classic area ids Mangos Zero's table is keyed by
@@ -1170,9 +1170,119 @@ def camps(check):
     write(rel, old, block(old, "camps", body), check)
     print(f"  {len(out)} camp features, {sum(1 for o in out if o[7])} with a blueprint")
 
+# ----------------------------------------------------------------------------------------------------------------------
+# Items by what using (or wearing) them does: walk on water, turn invisible, teleport, cure poison... (1.16.12)
+# ----------------------------------------------------------------------------------------------------------------------
+
+USE_AURA = {"104": "waterwalk", "82": "waterbreath", "58": "swim", "105": "slowfall", "31": "run", "18": "invisible", "16": "invisible",
+    "17": "seestealth", "19": "seeinvisible", "44": "track", "45": "track", "56": "disguise", "36": "disguise", "74": "reflect", "39": "immune",
+    "12": "stun", "26": "root", "7": "fear"}
+USE_FREE = {"12": "freestun", "7": "freesnare", "11": "freesnare", "5": "freefear", "1": "freecharm", "17": "freepolymorph"} # (aura 77's mechanics)
+USE_DISPEL = {"1": ["curemagic"], "2": ["curecurse"], "3": ["curedisease"], "4": ["curepoison"],
+    "7": ["curemagic", "curecurse", "curedisease", "curepoison"]}
+USE_ORDER = ["waterwalk", "waterbreath", "swim", "slowfall", "run", "teleport", "invisible", "seestealth", "seeinvisible", "track", "disguise",
+    "revive", "unlock", "stun", "root", "fear", "freestun", "freesnare", "freefear", "freecharm", "freepolymorph", "immune", "reflect",
+    "curepoison", "curedisease", "curecurse", "curemagic", "curebleed"]
+USE_FOE, USE_SELF = ("stun", "root", "fear"), ("disguise", "invisible", "run", "swim", "immune")
+# (a towelette wipes slime off; the Mirage Mirror hides you in deserts only)
+USE_NOT = ("5951", "277844")
+# what a script does, no effect saying so: read off the item's own text (or, Noggenfogger's, the spells of its name)
+USE_MORE = {"8529": ["disguise", "slowfall"], "18986": ["teleport"], "260819": ["teleport"], "260821": ["teleport"], "260823": ["teleport"],
+    "17191": ["teleport"], "18645": ["seestealth", "seeinvisible"], "16892": ["revive"], "16893": ["revive"], "16895": ["revive"],
+    "16896": ["revive"], "5232": ["revive"]}
+# quest items you keep and use wherever you are
+USE_KEPT = ("18258", "5462", "17191")
+
+def uses(check):
+    # What an item's use (ItemEffect TriggerType 0) or wearing it (1) does: its spell's effects and auras, those it triggers
+    # too. Left out: quest items (class 12), recipes and books that teach, what works in some areas only, mounts, and
+    # items named as unused or tests.
+    from collections import defaultdict
+    items = {r["ID"]: r for r in db2("Item")}
+    season = {r["ID"] for r in db2("ItemSparse", ERA_BUILD) if int(r["ID"]) > 100000}
+    effects, has = {r["ID"]: r for r in db2("ItemEffect")}, defaultdict(list)
+    for r in db2("ItemXItemEffect"):
+        if r["ItemEffectID"] in effects:
+            has[r["ItemID"]].append(effects[r["ItemEffectID"]])
+    by_spell = defaultdict(list)
+    for r in db2("SpellEffect"):
+        by_spell[r["SpellID"]].append(r)
+    lengths = {r["ID"]: int(r["Duration"]) for r in db2("SpellDuration")}
+    misc_of = {r["SpellID"]: r for r in db2("SpellMisc")}
+    areas = {s for s, r in misc_of.items() if int(r["Attributes_3"]) & 0x800} | {
+        r["SpellID"] for r in db2("SpellCastingRequirements") if r["RequiredAreasID"] != "0"}
+    made = {x["EffectItemType"] for r in db2("SkillLineAbility") for x in by_spell.get(r["Spell"], ()) if x["Effect"] in CONS_CREATE}
+    rows, seen = defaultdict(list), set()
+    for it in db2("ItemSparse"):
+        i, name = it["ID"], it["Display_lang"]
+        kind = items.get(i)
+        if not kind or kind["ClassID"] == "9" or (kind["ClassID"] == "12" and i not in USE_KEPT) or UNUSED_ITEM.match(name) or i in USE_NOT or re.search(
+                r"\[(DNT|PH)\]|\b[Tt]est\b|\bTEST\b|^UNUSED|^OLD|^Dep[tr]e[ck]ated|^Runecarving|^Grimoire|^Manual\b|\(Mount\)", name):
+            continue
+        got = {k: (0, 0, False) for k in USE_MORE.get(i, ())}
+        for e in has[i]:
+            if e["TriggerType"] not in ("0", "1") or e["SpellID"] in areas:
+                continue
+            todo, done = [(e["SpellID"], 0)], set()
+            while todo:
+                sid, depth = todo.pop()
+                if sid in done: continue
+                done.add(sid)
+                lasts = max(0, lengths.get(misc_of.get(sid, {}).get("DurationIndex"), 0)) // 1000
+                if any(x["EffectAura"] == "78" for x in by_spell[sid]): break # (a mount)
+                for x in by_spell[sid]:
+                    n, on, keys = float(x["EffectBasePointsF"]), x["ImplicitTarget_0"], []
+                    if x["Effect"] in ("6", "27", "35", "65", "119", "128", "143"):
+                        k = USE_AURA.get(x["EffectAura"])
+                        if k in ("run", "swim") and n <= 0 or k == "immune" and int(x["EffectMiscValue_0"]) & 127 not in (1, 126, 127): k = None
+                        if k in USE_FOE and on == "1" or k in USE_SELF and on not in ("1", "0", "57"): k = None # (57: a friend, Hallowed Wands)
+                        if k: keys = [k]
+                        if x["EffectAura"] == "77": keys = [USE_FREE[x["EffectMiscValue_0"]]] if x["EffectMiscValue_0"] in USE_FREE else []
+                    elif x["Effect"] == "38": keys = USE_DISPEL.get(x["EffectMiscValue_0"], [])
+                    elif x["Effect"] == "108" and x["EffectMiscValue_0"] == "15": keys = ["curebleed"]
+                    elif x["Effect"] in ("5", "252"): keys = ["teleport"]
+                    elif x["Effect"] in ("18", "113"): keys = ["revive"]
+                    elif x["Effect"] == "33" and x["EffectMiscValue_0"] in ("1", "16"): keys = ["unlock"]
+                    for k in keys:
+                        got.setdefault(k, (lasts, n if k in ("run", "swim") else 0, e["TriggerType"] == "1"))
+                    if x["EffectTriggerSpell"] != "0" and depth < 2:
+                        todo.append((x["EffectTriggerSpell"], depth + 1))
+        # (a hearthstone's spell breaks what holds you while it's cast: a way home, not out of a stun)
+        if "teleport" in got: got = {k: v for k, v in got.items() if not k.startswith("free")}
+        allow = int(it["AllowableClass"])
+        for k, (lasts, n, worn) in got.items():
+            if worn and k in USE_FOE: continue
+            extra = []
+            if worn: extra.append("w")
+            elif lasts: extra.append(f"d{lasts}")
+            if n: extra.append(f"n{n:g}")
+            if "Soulstone" in name: extra.append("c") # (a warlock's)
+            elif i in made: extra.append("m")
+            if i in season: extra.append("z")
+            if it["RequiredSkill"] != "0": extra.append(f"s{it['RequiredSkill']}.{it['RequiredSkillRank']}")
+            if allow > 0 and allow & 0x5FF != 0x5FF: extra.append(f"k{allow}")
+            # (the client marks no side on these: their names do)
+            if re.search(r"Alliance|Stormpike", name): extra.append("a")
+            elif re.search(r"Horde|Frostwolf", name): extra.append("h")
+            rows[k].append((int(i), int(it["RequiredLevel"]), "/".join(extra), name))
+            seen.add(i)
+    if set(rows) != set(USE_ORDER):
+        raise SystemExit("item uses: " + str(set(rows) ^ set(USE_ORDER)))
+    if "--names" in sys.argv:
+        for k in USE_ORDER: print(k, "; ".join(f"{n}({i}:{x})" for i, _, x, n in sorted(rows[k])))
+    body = "-- %d items: item:level:extra (w: while worn; d: lasts, s; n: per cent; m: crafted; c: conjured; z: another season's; s: skill.rank; k: classes; a, h: a side's)\n" % len(seen)
+    body += "IU.DATA = {\n"
+    for k in USE_ORDER:
+        body += f'\t{{ "{k}", ' + '\n\t\t.. '.join(f'"{x} "' for x in textwrap.wrap(" ".join(f"{i}:{lv}:{x}" for i, lv, x, _ in sorted(rows[k])), 105)) + " },\n"
+    body += "}\n"
+    rel = "Providers/ItemUses.lua"
+    old = read(rel)
+    write(rel, old, block(old, "uses", body), check)
+    print(f"  {len(seen)} items, {len(rows)} things they do")
+
 STEPS = {"flights": flights, "instances": instances, "fishing": fishing, "cookingfires": cookingfires, "music": music, "cvars": cvars,
     "shorthand": shorthand, "legacy": legacy, "biomes": biomes,
-    "locks": locks, "vendormats": vendormats, "consumables": consumables, "writs": writs, "camps": camps}
+    "locks": locks, "vendormats": vendormats, "consumables": consumables, "writs": writs, "camps": camps, "uses": uses}
 
 def main(args):
     check = "--check" in args
