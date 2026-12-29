@@ -613,7 +613,7 @@ function ns.NameWait(listId)
 		if name then w.lacks[id] = nil return name end
 		local I = ns.Integrations
 		name = I and I.ItemField and ns.Str(I.ItemField(id, "name"))
-		if name then return name end
+		if name then w.lacks[id] = nil return name end
 		if w.ids[id] then w.lacks[id] = true end
 		return nil
 	end

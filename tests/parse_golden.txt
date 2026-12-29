@@ -2101,7 +2101,7 @@ group: -
 pick sort: -
 category: crafting
 advanced: "@camp "
-explain: "Camp"
+explain: "Camp features"
 
 == pets
 question: -
@@ -7199,7 +7199,7 @@ group: -
 pick sort: -
 category: crafting
 advanced: "@camp sort:distance "
-explain: "Camp, nearest first"
+explain: "Camp features, nearest first"
 
 == dungeons near me
 question: -

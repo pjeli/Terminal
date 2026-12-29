@@ -24,7 +24,6 @@ local ok, err = pcall(function()
 		check(Count() == 0 and p.busy() == L["Loading item names..."], "@" .. id .. ": no name yet: it says it's loading")
 		-- Questie knows them: all there, nothing to wait for
 		questie = true
-		for k in pairs(w.lacks) do w.lacks[k] = nil end
 		check(Count() == all and p.busy() == nil, "@" .. id .. ": Questie's names meanwhile: " .. #ns:GetEntries(p) .. " of " .. all)
 		-- the game's own name wins once it's in
 		game[Item(1)] = "The game's"

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.20 (in testing)
+
+- **Item names.** Gear from OneForAll's planner and faction rewards take the game's own name once it arrives, and go when the
+  server has no such item. `@loot` says when it leaves rows out because their names are still loading. Lists stop saying
+  "Loading item names" as soon as Questie names the rest.
+- **"-word" on boats, camp features, footlockers and Writs** leaves out what it should: "boat -darkshore" still listed
+  Darkshore's.
+- **Filters and `.explain`.** The new lists' filters are suggested where they work, and `.explain` says `does:`, `spec:`,
+  `part:`, `build:`, `boss:`, `fish:`, `buycost:` and `is:newlook` in words.
+
 ## 1.16.19 (in testing)
 
 - **Craftsman's Writs, reviewed.** A row says how many the Writ asks for in words ("asks for 5", or "2/5" with some already

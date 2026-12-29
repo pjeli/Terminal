@@ -17,7 +17,7 @@ local KIND_NOUN = { npc = L["NPCs"], items = L["items"], gear = L["gear you wear
 	mail = L["mail"], auctions = L["auctions"], lootlog = L["loot you saw drop"], combatlog = L["combat log lines"],
 	history = L["lines you ran"], buyback = L["items you sold to vendors"], mailbox = L["mailboxes"], forge = L["forges"], anvil = L["anvils"],
 	cookingfire = L["cooking fires"], moonwell = L["moonwells"], flight = L["flight paths"], book = L["Library Books"],
-	bossability = ns.Lower(L["Raid boss abilities"]), rotation = L["damage rotations"], itemset = L["item sets"], bis = L["BiS lists"],
+	bossability = ns.Lower(L["Raid boss abilities"]), rotation = L["damage rotations"], camp = L["camp features"], itemset = L["item sets"], bis = L["BiS lists"],
 	transport = L["boats, zeppelins and the tram"],
 	lockbox = L["lockboxes"], footlocker = L["footlockers"], writ = L["Craftsman's Writs"], supply = L["consumables"], itemuse = L["items by what they do"], altrecipe = L["your alts' recipes"], leyline = L["Ley Lines and Convergences"], crate = L["Waylaid Crates"], minimap = L["minimap buttons"],
 	recipes = L["recipes"], professions = L["professions"], stored = L["your alts' and bank's items"], bank = L["your bank"],
@@ -40,7 +40,7 @@ local IS_ADJ = { boe = L["bind on equip"], soulbound = L["soulbound"], usable = 
 	unread = L["unread"], expiring = L["running out"], enchanted = L["enchanted"], unenchanted = L["unenchanted"],
 	favorite = L["favorite"], tracked = L["tracked"], untracked = L["untracked"], online = L["online"], offline = L["offline"],
 	dead = L["dead"], grey = L["grey"], sold = L["sold"], listed = L["listed"], mine = L["yours"],
-	openable = L["you can open"], carried = L["you carry"], fillable = L["you can fill"], unneeded = L["no longer needed"],
+	openable = L["you can open"], carried = L["you carry"], owned = L["you have"], fillable = L["you can fill"], unneeded = L["no longer needed"],
 	needed = L["still needed"],
 	canbuy = ns.Lower(L["Can buy now"]), buyable = ns.Lower(L["Can buy now"]), tameable = L["tameable"], tamable = L["tameable"],
 	-- (1.0.62-1.0.64's: an NPC's rank, a quest's repeating)
@@ -58,7 +58,7 @@ local SORT_SAY = { distance = L["nearest first"], ["-distance"] = L["farthest fi
 	["-slots"] = L["fewest slots first"], ahvalue = L["highest AH value first"], ahprice = L["highest AH price first"],
 	standing = ns.Lower(L["Standing"]), ["-standing"] = ns.Lower(L["Standing"]), list = L["in their list's order"],
 	grey = L["grey ones first, then by level"], cantake = L["the ones you can take first, then by level"],
-	need = L["the least skill needed first"], profit = L["the most profit first"], daily = L["the most profit a day first"], craftcost = ns.Lower(L["The cheapest mats first"]),
+	need = L["the least skill needed first"], ["-need"] = L["the most skill needed first"], rested = L["the most rested first"], ["-rested"] = L["the least rested first"], profit = L["the most profit first"], daily = L["the most profit a day first"], craftcost = ns.Lower(L["The cheapest mats first"]),
 	buycost = L["cheapest first"], buywith = L["cheapest first"], strongest = L["strongest first"], xp = L["the most experience first"], pays = L["the most money first"] }
 --- A sort: word ("sort:quality,-level") said: "best quality first, then highest level first"; nil when it isn't one.
 local function SortSay(word)
@@ -137,6 +137,7 @@ local function FilterSay(key, val)
 		if IS_SAY[v] then return { noun = IS_SAY[v] } end
 		local gear = ns.Bonus and ns.Bonus.SayIs(v) -- (is:proc, is:onuse, is:speed: after the noun)
 		if gear then return { after = gear } end
+		if v == "newlook" then return { after = L["with a look you don't have"] } end
 		return { adj = IS_ADJ[v] or v }
 	elseif key == "q" or key == "quality" then
 		local plus = v:find("%+$")
@@ -187,6 +188,15 @@ local function FilterSay(key, val)
 	elseif key == "cd" or key == "cooldown" then
 		if v == "0" or v == "none" then return { after = L["with no cooldown"] } end
 		return { after = L["with a cooldown of %s sec"]:format(RangeSay(v)) }
+	elseif key == "does" and ns.ItemUses and ns.ItemUses.LABEL[v] then return { after = L["that do this: %s"]:format(ns.ItemUses.LABEL[v]) }
+	elseif key == "part" and ns.Rotations and ns.Rotations.PART_SAY[v] then return { after = ns.Rotations.PART_SAY[v] }
+	elseif key == "build" and ns.Rotations then
+		local by = ns.Rotations.BUILDS[v]
+		return { after = by and L["with %s"]:format(by) or L["the usual build"] }
+	elseif key == "spec" then return { after = L["of the %s spec"]:format(v) }
+	elseif key == "boss" then return { after = L["of %s"]:format(v) }
+	elseif key == "fish" or key == "fishing" then return { after = L["where you can fish %s"]:format(v) }
+	elseif key == "buycost" then return { after = L["costing %s"]:format(RangeSay(v)) }
 	elseif key == "do" then return { verb = L["Enter: %s"]:format(v) }
 	end
 	return { after = key .. ":" .. val }

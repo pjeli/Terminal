@@ -93,3 +93,17 @@ do
 	tip.AddLine = addLine
 	UI:Hide(); T.FlushAll()
 end
+
+io.write("[explain: the newest lists and filters]\n")
+do
+	local E, L = T.ns.Easy, T.ns.L
+	for line, want in pairs({
+		["@camp is:unknown sort:list"] = L["camp features"], ["@itemuse does:waterwalk"] = L["that do this: %s"]:format(T.ns.ItemUses.LABEL.waterwalk),
+		["@rotation spec:fury"] = L["of the %s spec"]:format("fury"), ["@rotation part:aoe"] = L["several targets"], ["@rotation build:hemo"] = L["with %s"]:format("Slice and Dice"),
+		["@writ buycost:<1g"] = L["costing %s"]:format(L["under %s"]:format("1g")), ["@footlocker sort:-need"] = L["the most skill needed first"],
+		["@loot is:newlook"] = L["with a look you don't have"], ["@map fish:deviate"] = L["where you can fish %s"]:format("deviate"), ["@supply is:owned"] = L["you have"],
+	}) do
+		local said = E.Explain(line) or "nil"
+		T.check(said:lower():find(want:lower(), 1, true) ~= nil and not said:find("%a:%S"), line .. ": " .. said)
+	end
+end

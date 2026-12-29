@@ -5,6 +5,13 @@ local ns, UI, check, names = T.ns, T.UI, T.check, T.names
 local F = ns.Filters
 local function P(w) local f = F.Parse(w); assert(f, "not a filter: " .. w); return f end
 
+do -- (1.16.20) a list matched by its names only: "-word" still reads all of a row's words
+	local e = { name = "Boat to Auberdine", _lname = "boat to auberdine", text = "darkshore menethil" }
+	F.byName = true
+	check(not P("-darkshore")(e) and P("-teldrassil")(e) and F.byName == true and not F.RowHas(e, "darkshore"), "-word: a row matched by its name is left out by its text")
+	F.byName = nil
+end
+
 do -- items: is:quest, is:soulbound, is:boe
 	F.ClearCache()
 	local base = { info = C_Item.GetItemInfo, instant = C_Item.GetItemInfoInstant, slots = C_Container.GetContainerNumSlots,

@@ -501,6 +501,9 @@ do
 		local f2, f3 = I.FactionLoot({ [NOZ] = 7 }, {})[1], I.FactionLoot({ [NOZ] = 8 }, {})[1]
 		check(f1 == f2 and f3 ~= f1 and f3.canBuy and not f1.canBuy and #I.FactionLoot({ [NOZ] = 8 }, { [21210] = true }) == 0,
 			"its rows: kept over a kill's points, made again when the standing moves")
+		-- (1.16.20: the game's own name in, Questie's meant only meanwhile)
+		I.loot.rows[1].name = "Another Ring"
+		check(I.FactionLoot({ [NOZ] = 8 }, {})[1].name == "Another Ring", "its name once it's in")
 		ns.ItemTypeText = typeWas2
 		I.loot.rows, I.loot.factionRows = rowsWas, nil
 		ns.providers.loot = lootWas

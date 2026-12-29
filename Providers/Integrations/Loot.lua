@@ -199,7 +199,7 @@ function I.FactionLoot(mine, have, absent)
 		if not name and I.NameLootRow then name = I.NameLootRow(r) end -- (as @loot's collect does: it may not be built yet)
 		if type(name) == "string" and not (have and have[id]) and not (absent and absent[x.lfac]) then
 			local my = mine and mine[x.lfac]
-			if not x.row or x.rowMy ~= my or not x.typeText then -- (else the row made before: your standing is the same)
+			if not x.row or x.rowMy ~= my or not x.typeText or x.row.name ~= name then -- (else the row made before: your standing is the same)
 				local need = x.need
 				local can = my ~= nil and my >= need
 				-- (said as OneForAll's are: the game's name for the standing, "you can buy it", the words its filters and
@@ -533,7 +533,7 @@ local function PumpNames(round, gen)
 		ListenNames(true)
 	end
 	if gen ~= loot.pumpGen or loot.pumping then return end
-	loot.pumping = true
+	loot.pumping, loot.round = true, round
 	-- the ids to ask for: each once, only those without a name yet
 	local ids, seen = {}, {}
 	local source = round == 1 and loot.pending or nil
@@ -990,7 +990,9 @@ local function SetupAtlasLoot()
 	loot.on = true
 	ns:RegisterProvider("loot", {
 		-- only while modules are really being read (not while the saved index is looked at)
-		busy = function() return loot.building and L["Indexing AtlasLoot's loot tables (%d of %d)"]:format(loot.loaded, loot.modules) or nil end,
+		busy = function() return loot.building and L["Indexing AtlasLoot's loot tables (%d of %d)"]:format(loot.loaded, loot.modules)
+			-- (rows left out till their names are in; the slow rounds after are not said, some names never come)
+			or (loot.leftOut or 0) > 0 and loot.listening and (loot.round or 1) <= I.NAME_ROUNDS and L["Loading item names..."] or nil end,
 		label = L["Loot"],
 		color = "ffd9a441",
 		aliases = { "loot", "atlasloot", "al" }, -- (@drop is the loot log: what dropped for you)
@@ -1002,9 +1004,10 @@ local function SetupAtlasLoot()
 			local out = {}
 			if not AtlasLootPresent() then return out end -- AtlasLoot went away: no stale loot rows
 			local W, chances, byDetail = ChancesNow()
+			loot.leftOut = 0
 			for _, r in ipairs(loot.rows) do
 				ReadRow(r, W, chances, byDetail)
-				if rawget(r, "name") then out[#out + 1] = r end
+				if rawget(r, "name") then out[#out + 1] = r elseif not loot.failed[r.itemID] then loot.leftOut = loot.leftOut + 1 end
 			end
 			for _, r in ipairs(PlannerRows()) do out[#out + 1] = r end
 			-- what's still unnamed, for the name events (ids, not rows: several rows can share an item)
@@ -1014,6 +1017,9 @@ local function SetupAtlasLoot()
 				if loot.lent[id] and (loot.failed[id] or LootName(id)) then loot.lent[id] = nil end
 				if not rawget(r, "name") or loot.lent[id] then loot.unnamed[id] = true end
 			end
+			-- (and the planner's: asked for with the rest)
+			local G = ns.OneForAllGear
+			for id in pairs(G and G.Waiting and G.Waiting() or {}) do if not loot.failed[id] then loot.unnamed[id] = true end end
 			return out
 		end,
 	})
@@ -1028,6 +1034,7 @@ local function SetupAtlasLoot()
 			return ns.QualityHex(ns.ItemQuality(t.itemID)) -- (as said once: the game may have let go of it since)
 		end,
 	})
+	ns.QuestieData.OnReady(Dirty) -- (its names, for those the game hasn't sent)
 	-- the saved index is read at once; building it again (AtlasLoot changed) waits 8 s (LoadLootModules)
 	loot.startedAt = GetTime()
 	C_Timer.After(1, LoadLootModules)

@@ -86,8 +86,12 @@ function G.Index(list)
 end
 
 -- (as @loot's rows are named: Loot.lua's I.LootName, the game's name or the one the name pump got; else Questie's, 1.16.15)
+-- (second: Questie's, till the game's is in)
 local function ItemName(id)
-	return I.LootName and (I.LootName(id) or not (I.loot and I.loot.failed[id]) and I.ItemField and ns.Str(I.ItemField(id, "name"))) or nil
+	local name = I.LootName and I.LootName(id)
+	if name then return name, false end
+	if I.loot and I.loot.failed[id] then return nil end
+	return I.ItemField and ns.Str(I.ItemField(id, "name")) or nil, true
 end
 
 local function Tooltip(e, t)
@@ -135,11 +139,17 @@ function G.Rows(listed)
 	if c and c.raw == raw and c.side == side and c.listed == listed then
 		for i = #c.unnamed, 1, -1 do
 			local u = c.unnamed[i]
-			local name = ItemName(u.e.id)
-			if name then
-				c.rows[#c.rows + 1] = Row(u.e, u.i, name)
-				table.remove(c.unnamed, i)
+			local name, lent = ItemName(u.e.id)
+			if name and not u.row then
+				u.row = Row(u.e, u.i, name)
+				c.rows[#c.rows + 1] = u.row
+			elseif name and u.row.name ~= name then -- (the game's own name, and it's another)
+				u.row.name, u.row._lname = name, Lower(name)
+			elseif not name and u.row then -- (the server has no such item)
+				for k = #c.rows, 1, -1 do if c.rows[k] == u.row then table.remove(c.rows, k) break end end
+				u.row = nil
 			end
+			if name and not lent then table.remove(c.unnamed, i) end
 		end
 		return c.rows
 	end
@@ -149,14 +159,23 @@ function G.Rows(listed)
 	for i, e in ipairs(list) do
 		if not seen[e.id] and not (listed and listed[e.id]) and not (e.side and side and e.side ~= side) then
 			seen[e.id] = true
-			local name = e.name or ItemName(e.id)
-			if name then out[#out + 1] = Row(e, i, name) else unnamed[#unnamed + 1] = { e = e, i = i } end
+			local name, lent = e.name, false
+			if not name then name, lent = ItemName(e.id) end
+			local row = name and Row(e, i, name) or nil
+			if row then out[#out + 1] = row end
+			if not row or lent then unnamed[#unnamed + 1] = { e = e, i = i, row = row } end
 		end
 	end
 	G.cache = { raw = raw, side = side, listed = listed, rows = out, unnamed = unnamed }
 	return out
 end
 function G.Forget() G.cache = nil end -- (tests)
+--- The items the game hasn't named yet: { [id] = true } (@loot asks for them with its own).
+function G.Waiting()
+	local out = {}
+	for _, u in ipairs(G.cache and G.cache.unnamed or {}) do out[u.e.id] = true end
+	return out
+end
 
 OA.AddSetup(function()
 	if type(rawget(OA.Lib() or {}, "GearIndex")) ~= "function" then return end

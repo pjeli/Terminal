@@ -1370,7 +1370,8 @@ function FS.Mounts()
 			end
 			-- (AtlasLoot's rows wait for their names from the server: those are its not-yet-used part)
 			if m.type == "atlasloot" and I and I.loot and I.loot.on then
-				local waiting = I.LootWaiting and I.LootWaiting() or 0
+				-- (those listed by Questie's name meanwhile are used: 1.16.15)
+				local waiting = math.max(0, (I.LootWaiting and I.LootWaiting() or 0) - (I.LootLent and I.LootLent() or 0))
 				-- (and OneForAll's planner's rows beside AtlasLoot's: the list's own count when made)
 				size = math.max(size or 0, #I.loot.rows)
 				used = size - waiting

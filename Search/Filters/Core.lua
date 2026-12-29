@@ -253,10 +253,11 @@ local NEG = "^[-!][%a\128-\255]"
 -- again once they're in, and the footer says some are missing: UI.DataSays)
 local function Not(f)
 	return function(e)
-		local was = F.loading
-		F.loading = nil
+		-- (a list matched by its names only: what's left out is still read in all of its words, "boat -darkshore"; 1.16.20)
+		local was, byName = F.loading, F.byName
+		F.loading, F.byName = nil, nil
 		local yes, unsure = f(e), F.loading
-		F.loading = was or unsure
+		F.loading, F.byName = was or unsure, byName
 		return not yes and not unsure
 	end
 end
