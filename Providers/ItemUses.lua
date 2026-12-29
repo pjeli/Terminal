@@ -282,6 +282,9 @@ for _, set in ipairs({ { FREE, BREAK }, { CURE, CLEAN } }) do
 		for p in all:gmatch("[^|]+") do for v in set[2]:gmatch("[^|]+") do PHRASES[#PHRASES + 1] = { " " .. v .. " " .. p .. " ", does } end end
 	end
 end
+-- (their first words: a line with none of them is no such question, and is not held against every phrase; 1.16.21)
+local FIRST = {}
+for _, p in ipairs(PHRASES) do FIRST[p[1]:match("%S+")] = true end
 table.sort(PHRASES, function(a, b) if #a[1] ~= #b[1] then return #a[1] > #b[1] end return a[1] < b[1] end)
 
 local function Words(s) local t = {} for w in s:gmatch("%S+") do t[w] = true end return t end
@@ -305,6 +308,9 @@ local ALONE = Words("disguise disguises costume costumes parachutes")
 function IU.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
+	local any = false
+	for w in t:gmatch("%S+") do if FIRST[w] then any = true break end end
+	if not any then return nil end
 	t = (" " .. t .. " "):gsub("%s+", " "):gsub(" an? ", " "):gsub(" the ", " ") -- ("get rid of a curse")
 	for _, p in ipairs(PHRASES) do
 		local a, b = t:find(p[1], 1, true)

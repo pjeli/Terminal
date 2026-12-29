@@ -208,7 +208,21 @@ do
 	local got = {}
 	for _, e in ipairs(UI.Results()) do if e.kind == "suggestion" then got[#got + 1] = e.name end end
 	check(looks > 0, "(the line put right was looked at)")
-	check(longest <= 90 and slices > 1, "no frame far over its share (60 thousand instructions): " .. longest .. " in " .. slices .. " frames")
+	-- (1.16.21) what Terminal understands is gathered with pauses too: it was one stretch, over a frame when it began late
+	do
+		local paused, until_ = 0, UI.sliceUntil
+		DYM.Forget()
+		UI.sliceUntil = -1
+		local co = save.create(function() return DYM.Vocabulary() end)
+		while coroutine.status(co) ~= "dead" do
+			local fine = coroutine.resume(co)
+			if not fine then break end
+			paused = paused + 1
+		end
+		UI.sliceUntil = until_
+		check(paused > 5, "the words known gathered in parts: " .. paused)
+	end
+	check(longest <= 80 and slices > 1, "no frame far over its share (60 thousand instructions): " .. longest .. " in " .. slices .. " frames")
 	check(table.concat(got, "|") == table.concat(known, "|"), "the suggestions made all at once: " .. table.concat(got, "|") .. " / " .. table.concat(known, "|"))
 	-- typed on while it looks: dropped, nothing of it left behind, and the next line's own look works
 	local paused

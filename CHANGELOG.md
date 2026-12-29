@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.21 (in testing)
+
+- **Plain searches cost less again**: a line is no longer held against every phrase of "items by what they do" when none of
+  its words begins one. A search that falls back to close spellings no longer runs over its share of a frame.
+
 ## 1.16.20 (in testing)
 
 - **Item names.** Gear from OneForAll's planner and faction rewards take the game's own name once it arrives, and go when the

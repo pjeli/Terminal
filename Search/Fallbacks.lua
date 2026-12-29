@@ -8,6 +8,7 @@ local L = ns.L
 local UI = ns.UI
 local Scan = UI._Scan
 local SLICE_CHECK = UI.SLICE_CHECK
+local NEAR_CHECK = math.floor(SLICE_CHECK / 4) -- (rows held against close spellings cost several times a plain one: 1.16.21)
 local RowsOf = Scan.RowsOf
 local Score = ns.Score
 local NO_POS = Score.NO_POS
@@ -179,7 +180,7 @@ function UI:CloseSpellings(included, tokens, filters, out, overBudget, cap)
 					out[#out + 1] = e
 				end
 			end
-			if r % SLICE_CHECK == 0 and overBudget() then coroutine.yield(out) end
+			if r % NEAR_CHECK == 0 and overBudget() then coroutine.yield(out) end
 		end
 	end
 	if #out > 0 then self.closeSpellings = true end

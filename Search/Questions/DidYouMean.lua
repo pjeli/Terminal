@@ -147,7 +147,11 @@ end
 function DYM.Vocabulary(phrases)
 	local E = ns.Easy
 	local set = {}
-	for _, p in ipairs(phrases or DYM.Phrases()) do for _, w in ipairs(Words(p)) do set[w] = true end end
+	for i, p in ipairs(phrases or DYM.Phrases()) do
+		if i % 64 == 0 then Pause() end -- (a frame's share each: hundreds of examples, 1.16.21)
+		for _, w in ipairs(Words(p)) do set[w] = true end
+	end
+	Pause()
 	for w in pairs(E and E.WORDS or {}) do
 		if type(w) == "string" and not w:find("%s") then set[Lower(w)] = true end
 	end
