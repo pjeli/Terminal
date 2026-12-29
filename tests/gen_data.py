@@ -1111,9 +1111,68 @@ def writs(check):
     write(rel, old, block(old, "writs", body), check)
     print(f"  {len(out)} Writs; spelt another way: {', '.join(close) or 'none'}; {', '.join(sorted({lines_by[str(o[1])] for o in out}))}")
 
+# ----------------------------------------------------------------------------------------------------------------------
+# Camp features: each one's item, the spell placing it (its text says what it gives), its recipe and blueprint (1.16.11)
+# ----------------------------------------------------------------------------------------------------------------------
+
+def camps(check):
+    # A camp feature is an item whose use is a spell sharing the camping cooldown ("All camping features share a cooldown"),
+    # made by a profession's spell; a blueprint is the recipe item teaching that. The tier is the place spell's subtext, the
+    # skill the blueprint's RequiredSkillRank (without one, a trainer's: 20). The campfires' kits need no fire: by name.
+    sparse = {r["ID"]: r for r in db2("ItemSparse")}
+    spell = {r["ID"]: r for r in db2("Spell")}
+    effects = {r["ID"]: r for r in db2("ItemEffect")}
+    lines = {r["ID"]: r for r in db2("SkillLine")}
+    taught = {r["Spell"]: r["SkillLine"] for r in db2("SkillLineAbility")}
+    by_spell = {}
+    for r in db2("SpellEffect"):
+        by_spell.setdefault(r["SpellID"], []).append(r)
+    uses = {}
+    for r in db2("ItemXItemEffect"):
+        if r["ItemEffectID"] in effects:
+            uses.setdefault(r["ItemID"], []).append(effects[r["ItemEffectID"]]["SpellID"])
+    makes = {}
+    for sid, rows in by_spell.items():
+        for r in rows:
+            if r["Effect"] in CONS_CREATE and sid in taught:
+                makes.setdefault(r["EffectItemType"], []).append(sid)
+    teaches = {}
+    for i, sids in uses.items():
+        for sid in sids:
+            for t in [sid] + [r["EffectTriggerSpell"] for r in by_spell.get(sid, ())]:
+                teaches.setdefault(t, i)
+    out = []
+    for i, sids in uses.items():
+        name = sparse.get(i, {}).get("Display_lang", "")
+        kit = re.match(r"(\w+ Campfire) Kit$", name)
+        for sid in sids:
+            text = spell.get(sid, {}).get("Description_lang", "")
+            if i not in makes or not (kit or "camping features share a cooldown" in text):
+                continue
+            craft = makes[i][0]
+            bp = teaches.get(craft)
+            if bp and not sparse.get(bp, {}).get("Display_lang", "").startswith("Blueprint"):
+                bp = None
+            line = taught[craft]
+            parent = lines[line].get("ParentSkillLineID", "0")
+            tier = re.sub(r"\D", "", spell[sid].get("NameSubtext_lang", "")) or "0"
+            rank = int(sparse[bp]["RequiredSkillRank"]) if bp else (1 if kit else 20)
+            out.append((lines[line]["DisplayName_lang"], int(tier), rank, kit.group(1) if kit else name, int(i), int(sid), int(craft), int(bp or 0), int(parent if parent != "0" else line)))
+            break
+    out.sort()
+    if len(out) != 39:
+        raise SystemExit(f"{len(out)} camp features read, not the 39 known: a new one needs its words in Providers/Camping.lua")
+    body = f"-- {len(out)} features: {{ name, item, the spell placing it, its recipe, its blueprint (0: a trainer's), skill line, skill, tier }}\n"
+    body += "local FEATURES = {\n" + "".join(
+        f'\t{{ "{n}", {i}, {sid}, {cr}, {bp}, {ln}, {rk}, {t} }}, -- {pn}\n' for pn, t, rk, n, i, sid, cr, bp, ln in out) + "}\n"
+    rel = "Providers/Camping.lua"
+    old = read(rel)
+    write(rel, old, block(old, "camps", body), check)
+    print(f"  {len(out)} camp features, {sum(1 for o in out if o[7])} with a blueprint")
+
 STEPS = {"flights": flights, "instances": instances, "fishing": fishing, "cookingfires": cookingfires, "music": music, "cvars": cvars,
     "shorthand": shorthand, "legacy": legacy, "biomes": biomes,
-    "locks": locks, "vendormats": vendormats, "consumables": consumables, "writs": writs}
+    "locks": locks, "vendormats": vendormats, "consumables": consumables, "writs": writs, "camps": camps}
 
 def main(args):
     check = "--check" in args

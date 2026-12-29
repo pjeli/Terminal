@@ -707,12 +707,13 @@ check(has("elixirs", "Elixir of Strength"), "recipe found by category")
 local camp = names(ns:GetEntries(ns.providers.camp))
 check(camp["Mana Well"].detail:find("Known"), "Mana Well known from index: " .. camp["Mana Well"].detail)
 check(camp["Mana Well"].color == "|cff40ff40", "known camp objects are green")
-check(not camp["Sharpening Wheel"] and not camp["Fermenter"] and not camp["Basic Campfire"], "camp objects you can't make aren't listed")
-check(not has("strength", "Sharpening Wheel"), "...nor found by their buff")
+check(camp["Sharpening Wheel"] and not camp["Sharpening Wheel"].known and not camp["Fermenter"].known and not camp["Basic Campfire"].known,
+	"camp objects you can't make: listed as not yours (1.16.11)")
+check(not has("strength", "Sharpening Wheel"), "...and not found by their buff in a search that isn't about camping")
 check(has("mana regeneration", "Mana Well"), "a known camp object is found by its buff")
 check(has("strength", "Elixir of Strength"), "...alongside the matching recipe")
 check(UI:Search("@camp mana")[1].name == "Mana Well", "@camp filter")
-check(not has("campfire", "Journeyman Campfire"), "fires you can't build aren't listed")
+check(has("campfire", "Journeyman Campfire"), "fires you can't build: found by their name")
 check(has("blessing of wisdom", "Mana Well"), "found by the class buff it overlaps")
 
 -- activation opens the recipe
@@ -782,8 +783,7 @@ rec["Elixir of Strength"].secondary(rec["Elixir of Strength"])
 check(log[#log - 1] == "INSERTLINK |Henchant:11|h[x]|h" or log[#log]:match("^INSERTLINK"), "secondary links the recipe")
 check(rec["Elixir of Strength"]:getLink() == "|Henchant:11|h[x]|h", "getLink works")
 -- an unscanned object tells you what to do instead of erroring
-local okc = camp["Fermenter"] == nil
-check(okc, "unscanned camp objects aren't offered")
+check(camp["Fermenter"].hit == nil and camp["Fermenter"].secure == nil, "unscanned camp objects: nothing to press")
 FlushAll()
 
 -- cooking snapshot flips the campfire to known
@@ -791,7 +791,7 @@ tsState.prof = { id = 185, name = "Cooking" }
 P.Snapshot(); FlushAll()
 camp = names(ns:GetEntries(ns.providers.camp))
 check(camp["Basic Campfire"].detail:find("Known"), "Basic Campfire known after cooking snapshot")
-check(camp["Journeyman Campfire"] == nil, "fires not learned stay hidden")
+check(not camp["Journeyman Campfire"].known, "fires not learned aren't yours")
 
 check(UI:WordSearch(UI:CommandEntries(), "camp")[1] == nil or UI:WordSearch(UI:CommandEntries(), "camp")[1].name ~= "camp", "no .camp command any more")
 check(ns.commands.scan == nil, "no .scan command any more (professions index at login and from @recipe)")
@@ -5595,7 +5595,7 @@ do -- the recipe index is per character by GUID: WoW Forever's first-and-last na
 	_G.UnitGUID = function() return "Player-1-0000BBBB" end -- Plamen Pally, no Fishing
 	ns.providers.camp._dirty = true
 	local fishBowl = false
-	for _, e in ipairs(ns:GetEntries(ns.providers.camp)) do if e.name == "Fish Bowl" then fishBowl = true end end
+	for _, e in ipairs(ns:GetEntries(ns.providers.camp)) do if e.name == "Fish Bowl" and e.known then fishBowl = true end end
 	check(next(P.Store()) == nil and not fishBowl, "a namesake doesn't get the other's recipes (no Fish Bowl for the Paladin)")
 	_G.UnitGUID, _G.UnitName = realGUID, realName
 	ns.db.recipes = {}

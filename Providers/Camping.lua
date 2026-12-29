@@ -2,81 +2,169 @@ local ns = select(2, ...)
 local L = ns.L
 local P = ns.Professions
 
--- WoW Forever camping: Cooking makes campfires, every other profession makes camp
--- objects that give buffs to anyone sitting at the fire. Names, tiers and buffs come
--- from community guides and may shift during the beta, so whether you actually KNOW an
--- object is always read from your own indexed recipes, never from this table.
+-- WoW Forever camping (@camp): Cooking makes campfires, every other profession three camp features, which give everyone
+-- sitting at the fire a buff, or a place to craft at. Every one is listed, whether you know it or not (1.16.11, the
+-- player's pick from the 2026-12-29 addon survey; before, only yours were):
+--   known    from your own indexed recipes; green, first. Enter opens the recipe, Shift+Enter uses or makes one
+--   the rest Enter shows where its blueprint is from, or who teaches it; found by their names only in a search that isn't
+--            about camping (a search for "strength" isn't theirs)
+-- What each gives is the game's own text of the spell placing it, at your level (C_Spell.GetSpellDescription); the ids are
+-- the client's (tests/gen_data.py camps, docs/DATA_SOURCES.md). A row says it short, its tooltip in full.
+--   "camp features", "campfire buffs", "which camp feature gives crit", "what does the fish bowl do"   (CF.Question)
 
+local Safe, Str, Num, Lower = ns.Safe, ns.Str, ns.Num, ns.Lower
+local SEP = ns.DETAIL_SEP
 local GREEN = "|cff40ff40"
 
--- profession, { tier 1, tier 2, tier 3 }, tier-1 buff, class buff it overlaps with
+-- generated: tests/gen_data.py camps (do not edit by hand)
+-- 39 features: { name, item, the spell placing it, its recipe, its blueprint (0: a trainer's), skill line, skill, tier }
+local FEATURES = {
+	{ "Mana Well", 279956, 1307259, 1230564, 0, 171, 20, 1 }, -- Alchemy
+	{ "Fermenter", 279970, 1307242, 1263005, 273085, 171, 140, 2 }, -- Alchemy
+	{ "Alchemy Laboratory", 279990, 1307172, 1263078, 273112, 171, 300, 3 }, -- Alchemy
+	{ "Sharpening Wheel", 279944, 1307392, 1230171, 0, 164, 20, 1 }, -- Blacksmithing
+	{ "Anvil", 279988, 1307175, 1263041, 273086, 164, 140, 2 }, -- Blacksmithing
+	{ "Master Forge", 279955, 1307261, 1263073, 273113, 164, 300, 3 }, -- Blacksmithing
+	{ "Basic Campfire", 279981, 1307227, 1229737, 0, 185, 1, 1 }, -- Cooking
+	{ "Journeyman Campfire", 279961, 1307252, 1283400, 273087, 185, 90, 2 }, -- Cooking
+	{ "Cookie's Feast", 279957, 1307257, 1262978, 273102, 185, 140, 2 }, -- Cooking
+	{ "Expert Campfire", 279974, 1307237, 1291341, 273101, 185, 200, 3 }, -- Cooking
+	{ "Iron Oven", 279982, 1307226, 1263067, 273115, 185, 300, 3 }, -- Cooking
+	{ "Enchanted Lute", 279976, 1307234, 1230643, 0, 333, 20, 1 }, -- Enchanting
+	{ "Arcane Salvager", 279985, 1307223, 1263056, 273103, 333, 140, 2 }, -- Enchanting
+	{ "Arcane Forge", 279987, 1307176, 1263082, 273116, 333, 300, 3 }, -- Enchanting
+	{ "Reagent Bot", 279950, 1307266, 1230656, 0, 202, 20, 1 }, -- Engineering
+	{ "Repair Bot", 279949, 1307385, 1263034, 273092, 202, 140, 2 }, -- Engineering
+	{ "Anarchist's Workbench", 279989, 1307174, 1263083, 273117, 202, 300, 3 }, -- Engineering
+	{ "First Aid Kit", 279968, 1307244, 1230117, 0, 129, 20, 1 }, -- First Aid
+	{ "Toxin Study", 279940, 1307396, 1262996, 273105, 129, 140, 2 }, -- First Aid
+	{ "Plague Doctor's Laboratory", 279951, 1307265, 1263001, 273118, 129, 300, 3 }, -- First Aid
+	{ "Fish Bowl", 279967, 1307245, 1229745, 0, 356, 20, 1 }, -- Fishing
+	{ "Fishing Rack", 279965, 1307247, 1262990, 273141, 356, 140, 2 }, -- Fishing
+	{ "Fishing Hut", 279966, 1307246, 1262998, 273119, 356, 300, 3 }, -- Fishing
+	{ "Incense Candle", 279962, 1307251, 1229705, 0, 182, 20, 1 }, -- Herbalism
+	{ "Greenhouse", 279964, 1307248, 1262980, 273106, 182, 140, 2 }, -- Herbalism
+	{ "Seed Hybridizer", 279947, 1307387, 1263070, 273120, 182, 300, 3 }, -- Herbalism
+	{ "Camp Tent", 279978, 1307230, 1229432, 0, 165, 20, 1 }, -- Leatherworking
+	{ "Tanning Rack", 279941, 1307395, 1263031, 273096, 165, 125, 2 }, -- Leatherworking
+	{ "Sewing Machine", 279945, 1307391, 1263079, 273121, 165, 300, 3 }, -- Leatherworking
+	{ "Lodestone", 279960, 1307254, 1230161, 0, 186, 20, 1 }, -- Mining
+	{ "Rock Garden", 279948, 1307386, 1262975, 273097, 186, 140, 2 }, -- Mining
+	{ "Molten Foundry", 279952, 1307264, 1263071, 273122, 186, 300, 3 }, -- Mining
+	{ "Camp Chair", 279979, 1307229, 1229517, 0, 393, 20, 1 }, -- Skinning
+	{ "Field Guide", 279969, 1307243, 1262985, 273098, 393, 140, 2 }, -- Skinning
+	{ "Trapper's Workbench", 279938, 1307397, 1262982, 273109, 393, 300, 3 }, -- Skinning
+	{ "Faction Banner", 279972, 1307240, 1229504, 0, 197, 20, 1 }, -- Tailoring
+	{ "Faction Banner", 279973, 1307239, 1263425, 0, 197, 20, 1 }, -- Tailoring
+	{ "Spinning Wheel", 279943, 1307393, 1263032, 273099, 197, 140, 2 }, -- Tailoring
+	{ "Loom", 279959, 1307255, 1263080, 273124, 197, 300, 3 }, -- Tailoring
+}
+-- end of generated: camps
+
+-- profession, { its three features }, the first's buff, which the other two give as well (`n`: the row says how much, the
+-- first number of the game's text), the class buff it doesn't add to, what the second and the third are for
+local MAKES, NEEDED = L["makes reagents"], L["for recipes that need it"]
 local OBJECTS = {
-	{ "Alchemy", { "Mana Well", "Fermenter", "Alchemy Laboratory" }, L["Mana regeneration"], "Blessing of Wisdom" },
-	{ "Blacksmithing", { "Sharpening Wheel", "Anvil", "Master Forge" }, L["Strength"], "Strength of Earth Totem" },
-	{ "Enchanting", { "Enchanted Lute", "Arcane Salvager", "Arcane Forge" }, L["Armor, stats and resistances"], "Mark of the Wild" },
-	{ "Engineering", { "Reagent Bot", "Repair Bot", "Anarchist's Workbench" }, L["Reagent vendor and repairs"], nil },
-	{ "Herbalism", { "Incense Candle", "Greenhouse", "Seed Hybridizer" }, L["Intellect"], "Arcane Intellect" },
-	{ "Leatherworking", { "Camp Tent", "Tanning Rack", "Sewing Machine" }, L["Rested experience (up to 5%% of a level)"]:format(), nil },
-	{ "Mining", { "Lodestone", "Rock Garden", "Molten Foundry" }, L["Melee attack power"], "Blessing of Might" },
-	{ "Skinning", { "Camp Chair", "Field Guide", "Trapper's Workbench" }, L["2%% critical strike chance"]:format(), "Moonkin Form" },
-	{ "Tailoring", { "Faction Banner", "Spinning Wheel", "Loom" }, L["Spirit"], "Divine Spirit" },
-	{ "First Aid", { "First Aid Kit", "Toxin Study", "Plague Doctor's Laboratory" }, L["Stamina"], "Power Word: Fortitude" },
-	{ "Fishing", { "Fish Bowl", "Fishing Rack", "Fishing Hut" }, L["8%% increased stats"]:format(), "Blessing of Kings" },
+	{ "Alchemy", { "Mana Well", "Fermenter", "Alchemy Laboratory" }, L["Mana regeneration"], "Blessing of Wisdom", MAKES, NEEDED, n = true },
+	{ "Blacksmithing", { "Sharpening Wheel", "Anvil", "Master Forge" }, L["Strength"], "Strength of Earth Totem", NEEDED, NEEDED, n = true },
+	{ "Enchanting", { "Enchanted Lute", "Arcane Salvager", "Arcane Forge" }, L["Armor, stats and resistances"], "Mark of the Wild", L["better disenchanting"], NEEDED },
+	{ "Engineering", { "Reagent Bot", "Repair Bot", "Anarchist's Workbench" }, L["Reagent vendor"], nil, L["Reagent vendor and repairs"], NEEDED, own = true },
+	{ "Herbalism", { "Incense Candle", "Greenhouse", "Seed Hybridizer" }, L["Intellect"], "Arcane Intellect", L["grows herbs from seeds"], L["multiplies seeds"], n = true },
+	{ "Leatherworking", { "Camp Tent", "Tanning Rack", "Sewing Machine" }, L["Rested experience (up to 5%% of a level)"]:format(), nil, MAKES, NEEDED },
+	{ "Mining", { "Lodestone", "Rock Garden", "Molten Foundry" }, L["Melee attack power"], "Blessing of Might", L["grows a common mining node"], NEEDED, n = true },
+	{ "Skinning", { "Camp Chair", "Field Guide", "Trapper's Workbench" }, L["2%% critical strike chance"]:format(), "Moonkin Form", L["Track Beasts"], L["holds a trap"] },
+	{ "Tailoring", { "Faction Banner", "Spinning Wheel", "Loom" }, L["Spirit"], "Divine Spirit", MAKES, NEEDED, n = true },
+	{ "First Aid", { "First Aid Kit", "Toxin Study", "Plague Doctor's Laboratory" }, L["Stamina"], "Power Word: Fortitude", L["healing potions and anti-venom"], L["healing potions and poultices"], n = true },
+	{ "Fishing", { "Fish Bowl", "Fishing Rack", "Fishing Hut" }, L["8%% increased stats"]:format(), "Blessing of Kings", L["uncommon fish and lures"], L["rare fish and lures"] },
 }
-local TIER_SKILL = { 20, 140, 300 }
-
--- name, cooking skill, note, extra search words
+-- name, what it's for, extra search words
 local COOKING = {
-	{ "Basic Campfire", 1, L["Holds 3 camp features"], "simple wood flint tinder" },
-	{ "Journeyman Campfire", 90, L["Holds 5 camp features"], "" },
-	{ "Expert Campfire", 200, L["Holds 10 camp features"], "" },
-	{ "Iron Oven", 300, L["Unlocks advanced camp recipes"], "" },
-	{ "Cookie's Feast", nil, L["Cooking camp object"], "food feast" },
+	{ "Basic Campfire", L["Holds 3 camp features"], "simple wood flint tinder" },
+	{ "Journeyman Campfire", L["Holds 5 camp features"], "" },
+	{ "Expert Campfire", L["Holds 10 camp features"], "" },
+	{ "Iron Oven", L["Unlocks advanced camp recipes"], "" },
+	{ "Cookie's Feast", L["food that gives Stamina"], "food feast stamina" },
 }
 
-local ALL, BYNAME = {}, {}
+local ALL, BYNAME, BYRECIPE = {}, {}, {}
+local IDS = {} -- English name -> { FEATURES' rows } (the Faction Banner: one a side)
+for _, f in ipairs(FEATURES) do
+	IDS[f[1]] = IDS[f[1]] or {}
+	table.insert(IDS[f[1]], f)
+	BYRECIPE[f[4]] = true
+end
 
 local function Add(def)
-	def.lname = ns.Lower(def.name) -- (the recipe index's keys are made the same way)
+	def.lname = Lower(def.name) -- (the recipe index's keys are made the same way)
+	def.ids = IDS[def.name]
+	def.skill = def.ids[1][7]
 	ALL[#ALL + 1] = def
 	BYNAME[def.lname] = def
 end
 
 for _, o in ipairs(OBJECTS) do
 	for tier, name in ipairs(o[2]) do
-		local tip = { L["%s camp object, tier %s"]:format(o[1], tier) }
-		if tier == 1 then
-			tip[#tip + 1] = L["Buff: %s"]:format(o[3])
-			if o[4] then tip[#tip + 1] = L["Doesn't stack with: %s"]:format(o[4]) end
-		else
-			tip[#tip + 1] = L["Higher tiers need a Blueprint recipe (dungeon boss drops)."]
-		end
-		tip[#tip + 1] = L["Sit or craft near the campfire for a minute for an hour-long buff."]
+		-- (engineering's: the bots sell things, neither gives the workbench its own)
+		local buff = (tier == 1 or not o.own) and o[3] or nil
 		Add({
-			name = name, prof = o[1], tier = tier, skill = TIER_SKILL[tier],
-			text = table.concat({ o[1], "camp camping campfire", tier == 1 and o[3] or "", tier == 1 and (o[4] or "") or "" }, " "),
-			tip = table.concat(tip, "\n"),
+			name = name, prof = o[1], tier = tier, buff = buff, number = o.n, also = tier > 1 and o[3 + tier] or nil, first = o[2][1],
+			text = table.concat({ o[1], "camp camping campfire feature features buff buffs", buff or "", buff and o[4] or "", tier > 1 and o[3 + tier] or "" }, " "),
 		})
 	end
 end
 for _, c in ipairs(COOKING) do
-	Add({
-		name = c[1], prof = "Cooking", skill = c[2],
-		text = "cooking camp camping campfire fire " .. c[4],
-		tip = L["Cooking camp object"] .. "\n" .. c[3] .. "\n" .. L["Campfires fade after roughly 10-15 minutes."],
-	})
+	Add({ name = c[1], prof = "Cooking", also = c[2], text = "cooking camp camping campfire feature features fire " .. c[2] .. " " .. c[3] })
 end
 
+local CF = {}
+ns.CampFeatures = CF
 ns.Camp = {
 	IsCampName = function(lname) return BYNAME[lname] ~= nil end,
+	--- Is this recipe of the index a camp feature's? By its id, else its (English) name.
+	IsCamp = function(r) return BYRECIPE[r.id] or BYNAME[Lower(r.name)] ~= nil end,
 }
+
+--- A feature's ids, your side's where the two differ.
+local function Of(def)
+	if #def.ids > 1 and Safe(_G.UnitFactionGroup, "player") == "Alliance" then return def.ids[2] end
+	return def.ids[1]
+end
+local ENGLISH = { enUS = true, enGB = true }
+--- Its name as the game says it: the recipe's (the campfires' items are kits).
+local function NameOf(def)
+	if ENGLISH[_G.GetLocale and _G.GetLocale() or "enUS"] then return def.name end
+	return ns.SpellName(Of(def)[4]) or def.name
+end
+
+local asked = {}
+--- The game's text of the spell placing it, at your level; nil while the game hasn't sent it (asked for).
+function CF.Text(def)
+	local id = Of(def)[3]
+	local SP = ns.Spells
+	if not (SP and SP.DescOf and SP.DescOf(id, nil, nil, asked)) then return nil end
+	local d = Str(Safe(C_Spell.GetSpellDescription, id))
+	d = d and ns.Plain(d):gsub("[ \t]+", " "):gsub("[\r\n]+%s*", "\n") or ""
+	return d ~= "" and d or nil
+end
+
+--- What it gives, short: "+27 Spirit", "2% critical strike chance, Track Beasts"; and whether the game's text is in yet.
+function CF.Says(def)
+	local buff, waiting = def.buff, false
+	if buff and def.number then
+		local text = CF.Text(BYNAME[Lower(def.first)])
+		waiting = text == nil
+		local n = text and text:match("%d[%d%.,]*")
+		n = n and n:gsub("[%.,]$", "")
+		if n then buff = "+" .. n .. " " .. buff end
+	end
+	return ns.Join(", ", buff, def.also), waiting
+end
 
 ----------------------------------------------------------------------
 -- Provider
 ----------------------------------------------------------------------
 
--- only camp objects you can actually make are listed; Enter opens their recipe, Shift+Enter uses one from your
--- bags or makes it
+-- a known one's Enter opens its recipe, Shift+Enter uses one from your bags or makes it
 local function OpenCamp(e) P.OpenRecipe(e.hit.r.id, e.hit.profID, e.name) end
 
 --- The camp object's item (what its recipe makes), or nil: kept at indexing, else asked of the game.
@@ -133,30 +221,68 @@ local function CampFallback(e)
 	end
 end
 
+-- one you don't know: Enter to where its blueprint is from, or who teaches the profession; Shift+Enter links its item
+local function BlueprintName(id, def)
+	return Str(Safe(C_Item and C_Item.GetItemNameByID, id)) or ("Blueprint: " .. def.name)
+end
+local function ProfName(line, english)
+	local TS = _G.C_TradeSkillUI
+	return Str(Safe(TS and TS.GetTradeSkillDisplayName, line)) or english
+end
+local function Learn(e)
+	if e.blueprint then
+		return ns.Lockboxes.Show({ itemID = e.blueprint, link = "item:" .. e.blueprint, name = BlueprintName(e.blueprint, e.def) })
+	end
+	local UI = ns.UI
+	local line = P.Phrase and P.Phrase(e.profSaid, "learn") or ("where to learn " .. e.profSaid)
+	if UI and UI.WalkTo then UI:WalkTo(ns.Easy and ns.Easy.On() and "where to learn " .. Lower(e.profSaid) or line, e) end
+end
+local function LinkItem(e) ns.LinkInChat(ns.ItemLink and ns.ItemLink(e.featureItem) or e.name) end
+
+local function Tooltip(e, t)
+	local def = e.def
+	t:SetText(e.name, 1, 0.82, 0)
+	t:AddLine(ns.Join(SEP, def.tier and L["%s camp object, tier %s"]:format(e.profSaid, def.tier) or L["Cooking camp object"], tostring(def.skill)), 1, 1, 1)
+	t:AddLine(CF.Text(def) or (CF.Says(def)), 0.8, 0.8, 0.8, true)
+	if def.tier then t:AddLine(L["Sit or craft near the campfire for a minute for an hour-long buff."], 0.6, 0.6, 0.6, true) end
+	if not e.known then
+		t:AddLine(e.blueprint and L["Not known yet: taught by %s"]:format(BlueprintName(e.blueprint, def))
+			or L["Not known yet: taught by %s trainers"]:format(e.profSaid), 1, 0.5, 0.25, true)
+	end
+end
+
+function CF.Forget() asked = {} end -- (tests)
+
 ns:RegisterProvider("camp", {
 	label = L["Camp"],
 	color = "ffff9040",
 	aliases = { "camp", "camping", "campfire", "campsite" },
+	namesOnlyRows = true, -- (those you don't know)
+	events = { "PLAYER_LEVEL_UP" }, -- (the buffs grow with you)
 	collect = function()
 		local idx = P.NameIndex()
-		local out, casts = {}, {} -- (the spell opening each profession's window: worked out once per profession)
+		local byID = {}
+		for _, hit in pairs(idx) do if hit.r.id then byID[hit.r.id] = hit end end
+		local out, rest, casts = {}, {}, {} -- (the spell opening each profession's window: worked out once per profession)
+		local waiting = false
 		for _, def in ipairs(ALL) do
-			local hit = idx[def.lname]
-			if hit and hit.r.learned ~= false then -- (as the index keeps it: an older one has no learned field)
-				local label = def.prof
-				if def.tier then label = L["%s T%s"]:format(label, def.tier) end
-				if def.skill then label = label .. " (" .. def.skill .. ")" end
-				local e = {
-					key = def.name,
-					name = def.name,
-					icon = hit.r.icon or "Interface\\Icons\\INV_Misc_Spyglass_03",
-					color = GREEN,
-					detail = label .. ns.DETAIL_SEP .. L["Known"],
-					text = def.text,
-					tip = def.tip,
-					hit = hit,
-					activate = OpenCamp,
-				}
+			local ids = Of(def)
+			local hit = idx[def.lname] or byID[ids[4]]
+			local known = hit ~= nil and hit.r.learned ~= false -- (as the index keeps it: an older one has no learned field)
+			local prof = ProfName(ids[6], def.prof)
+			local label = def.tier and L["%s T%s"]:format(prof, def.tier) or prof
+			local says, wait = CF.Says(def)
+			waiting = waiting or wait
+			local name = NameOf(def)
+			local e = {
+				key = def.name, name = name, _lname = Lower(name), def = def, known = known or nil, profSaid = prof, featureItem = ids[2],
+				icon = known and hit.r.icon or Str(Safe(C_Item and C_Item.GetItemIconByID, ids[2])) or Num(Safe(C_Item and C_Item.GetItemIconByID, ids[2]))
+					or "Interface\\Icons\\INV_Misc_Spyglass_03",
+				detail = ns.Join(SEP, says, label .. " (" .. def.skill .. ")", known and L["Known"] or nil),
+				text = def.text, tooltip = Tooltip,
+			}
+			if known then
+				e.color, e.hit, e.activate = GREEN, hit, OpenCamp
 				-- opened like its recipe: the profession it's in (e.g. Bait and Tackle) is cast on
 				-- Enter by the game, then the recipe is selected and pointed at
 				if hit.pdata and P.RecipeOpenFields then
@@ -174,8 +300,91 @@ ns:RegisterProvider("camp", {
 					e.secondary, e.secondarySecure, e.secondaryIsOpen, e.secondaryAfter = CampFallback, CAMP_SPEC, CampNeverOpen, CampAfter
 				end
 				out[#out + 1] = e
+			else
+				e.namesOnly, e.wholeWords, e.blueprint = true, true, ids[5] > 0 and ids[5] or nil
+				e.activate, e.staysOpen, e.secondary = Learn, true, LinkItem
+				rest[#rest + 1] = e
 			end
+		end
+		-- (yours first; of the others the campfires and every first tier, what gives the buffs)
+		for i, e in ipairs(rest) do e.order = i end
+		table.sort(rest, function(a, b)
+			local x, y = a.def.tier or 0, b.def.tier or 0
+			if x ~= y then return x < y end
+			return a.order < b.order
+		end)
+		for _, e in ipairs(rest) do out[#out + 1] = e end
+		for i, e in ipairs(out) do e.order = i end
+		-- (the game's texts still to come: made again once they're in)
+		local SP = ns.Spells
+		if waiting and not CF.watcher and SP and SP.WatchDescs then
+			CF.watcher = SP.WatchDescs(function() return asked end, function() return SP.DESC_WAIT end, function() ns:Changed("camp") end)
 		end
 		return out
 	end,
 })
+
+----------------------------------------------------------------------
+-- "camp features", "campfire buffs", "which camp feature gives crit", "what does the fish bowl do", "camp chair"
+----------------------------------------------------------------------
+
+local CAMP = { camp = true, camping = true, campfire = true, campfires = true, campsite = true }
+local THING = { feature = true, features = true, buff = true, buffs = true, object = true, objects = true, item = true, items = true }
+local MINE = { my = true, know = true, make = true, craft = true, mine = true, build = true, learned = true, known = true }
+local CUE = { does = true, buff = true, buffs = true, give = true, gives = true }
+local FILL = {}
+for w in ([[what whats which is are the a an i im me can could do does all every list show of for in at on and or it there how from give gives
+	giving with have has get gets tell about use good best]]):gmatch("%S+") do FILL[w] = true end
+local WORD = { crit = "critical", int = "intellect", str = "strength", stam = "stamina", sta = "stamina", ap = "attack", spi = "spirit",
+	regen = "regeneration", mp5 = "mana", xp = "experience", exp = "experience", repairs = "repair", hp = "stamina", health = "stamina" }
+
+--- The question: { mine, not (those you don't know), words }, or nil.
+function CF.Question(text)
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	t = " " .. t:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "") .. " "
+	-- one of them named: "what does the fish bowl do", "camp chair" ("anvil" and "loom" alone are other things)
+	for _, def in ipairs(ALL) do
+		local name = " " .. ns.QuestionName(def.name) .. " "
+		local a, b = t:find(name, 1, true)
+		if a then
+			local cue, more = name:find("^ camp ") ~= nil, false
+			for w in (t:sub(1, a) .. " " .. t:sub(b)):gmatch("%S+") do
+				if CUE[w] then cue = true elseif not (FILL[w] or CAMP[w] or THING[w]) then more = true end
+			end
+			-- (by its own words: "the camp" of "camp chair" is no other row's)
+			return cue and not more and { name = def.lname } or nil
+		end
+	end
+	local q, camp, thing = { words = {} }, false, false
+	for w in t:gmatch("%S+") do
+		if CAMP[w] then camp = true
+		elseif THING[w] then thing = true
+		elseif w == "dont" or w == "missing" or w == "unknown" or w == "havent" then q.no = true
+		elseif MINE[w] then q.mine = true
+		elseif not FILL[w] then q.words[#q.words + 1] = WORD[w] or w end
+	end
+	if not (camp and thing) then return nil end
+	if q.no then q.mine = nil end
+	for _, w in ipairs(q.words) do
+		local any = false
+		for _, def in ipairs(ALL) do if Lower(def.text .. " " .. def.name):find(w, 1, true) then any = true break end end
+		if not any then return nil end
+	end
+	return q
+end
+function CF.Line(q)
+	local parts = { "@camp" }
+	if q.name then parts[2] = '"' .. q.name .. '"'
+	else
+		if q.mine then parts[#parts + 1] = "is:known" elseif q.no then parts[#parts + 1] = "is:unknown" end
+		for _, w in ipairs(q.words) do parts[#parts + 1] = w end
+		parts[#parts + 1] = "sort:list"
+	end
+	return table.concat(parts, " ") .. " "
+end
+function CF.Footer() return L["Sit or craft near the campfire for a minute for an hour-long buff."] end
+function CF.None(q)
+	return { ns.NoteRow(q and q.mine and L["You know no camp feature yet: every profession's trainer teaches one at skill 20"]
+		or L["Nothing has that. Check the spelling, or try other words."]) }
+end

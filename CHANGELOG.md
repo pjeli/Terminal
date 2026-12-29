@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.11 (in testing)
+
+**What every camp feature does**
+- `@camp` and "camp features" list all of them, not only the ones you know: yours first, then what gives each buff, with the
+  amount at your level ("+27 Spirit"), the profession, tier and skill. The tooltip has the game's own text.
+- Enter on one you do not know shows where its blueprint drops, or who teaches it.
+- "Which camp feature gives crit", "campfire buffs", "what does the fish bowl do", "camp chair", "my camp features".
+- Advanced: `@camp` with is:known and is:unknown. In other languages your own camp recipes are found too.
+
 ## 1.16.10 (in testing)
 
 **Where to level Lockpicking**

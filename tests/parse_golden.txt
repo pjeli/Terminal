@@ -2059,7 +2059,7 @@ question: -
 tokens: firs
 filter: soft is:trainer  sig=~trainer  word=trainer
 sort: -
-kinds: corpse dungeon flight maps raid
+kinds: -
 action: -
 place: -
 send: -
@@ -2067,9 +2067,9 @@ steps: -
 group: -
 pick: spec=is:trainer word=trainer
 pick sort: -
-category: places
-advanced: "@dungeon firs trainer "
-explain: "Dungeon matching firs trainer"
+category: -
+advanced: "firs trainer "
+explain: "Everything matching firs trainer"
 
 == trainer
 question: -

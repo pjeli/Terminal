@@ -510,6 +510,9 @@ local TokenScore = Score.TokenScore
 function Scan.NameLeftOut(mode, e, tokens)
 	if mode == 0 or (mode == 2 and not rawget(e, "namesOnly")) then return false end
 	if RowNameHas(e, tokens) then return false end
+	-- (`wholeWords`: the words as they are in its name, no letters scattered through it: @camp's features you don't know,
+	-- "party" in Plague Doctor's Laboratory, 1.16.11. A slip of the keys still finds it: UI:CloseSpellings)
+	if rawget(e, "wholeWords") then return true end
 	local name = type(e.name) == "string" and e.name or ""
 	local lname = rawget(e, "_lname") or ns.Lower(name)
 	for i = 1, #tokens do
@@ -544,10 +547,20 @@ function Scan.Collect(self, q, included, sig, fresh)
 		candidates = last.matches
 	end
 	-- kind: the list's id when known (compact rows of kinds never picked are then not read for it); mode: Scan.NameMode's
+	-- (a word inside a filter, "potion|type:potion", reads a row matched by its name only by that too: Filters' RowHas,
+	-- 1.16.11)
+	local F = ns.Filters
+	local function Passes(e, mode)
+		if not mode or mode == 0 or (mode == 2 and not rawget(e, "namesOnly")) then return Pass(e, filters) end
+		F.byName = true
+		local yes = Pass(e, filters)
+		F.byName = nil
+		return yes
+	end
 	local function consider(e, kind, picked, mode)
 		if not empty and mode and mode ~= 0 and NameLeftOut(mode, e, tokens) then return end
 		if empty then
-			if filters and not Pass(e, filters) then return end
+			if filters and not Passes(e, mode) then return end
 			e._score = FreqBonus(e, kind, picked) + (rawget(e, "_rank") or 0)
 			-- (compact rows get no field more: Render works their letters out on screen, none with no words)
 			-- (cleared only when there: Score.lua's ScoreEntry says why)
@@ -555,7 +568,7 @@ function Scan.Collect(self, q, included, sig, fresh)
 			out[#out + 1] = e
 		else
 			local s = ScoreEntry(e, tokens)
-			if s and (not filters or Pass(e, filters)) then -- (filters only on what matched: cheaper)
+			if s and (not filters or Passes(e, mode)) then -- (filters only on what matched: cheaper)
 				e._score = s + FreqBonus(e, kind, picked) + (rawget(e, "_rank") or 0) -- (rank: a list's own order, < 1)
 				out[#out + 1] = e
 			end

@@ -108,6 +108,9 @@ Scan.ANSWERS = {
 	Asks("Footlockers", { over = { "Lockboxes", "Zones" }, examples = { "where can i level lockpicking", "footlockers", "nearest footlocker" } }),
 	-- "craftsman's writs", "writs i can craft", "cheapest writs": @writ (Providers/Writs.lua, 1.16.8)
 	Asks("Writs", { examples = { "craftsmans writs", "writs i can craft", "cheapest writs", "alchemy writs", "my writs" } }),
+	-- "camp features", "campfire buffs", "which camp feature gives crit", "what does the fish bowl do": @camp
+	-- (Providers/Camping.lua, 1.16.11)
+	Asks("CampFeatures", { over = { "Chains", "BossAbilities" }, examples = { "camp features", "campfire buffs", "which camp feature gives crit", "what does the fish bowl do", "camp chair" } }),
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)
 	Asks("XpRate", { over = { "Zones" }, examples = { "xp per hour", "how long to level", "how much xp do i need" }, custom = "this session's experience" }),
 	-- "my alts", "which alt has the most rested xp", "my characters": @experience (Providers/Experience.lua, 1.16.9)

@@ -312,7 +312,11 @@ E.VERBS = {
 	legacyreward = { L["set waypoint"] }, legacyperk = { L["show in chat"] }, pvprank = { L["show in chat"] },
 	professions = { L["open"], L["link in chat"] }, recipes = { L["show recipe"], L["link in chat"] },
 	addons = AddonVerbs,
-	camp = { L["show recipe"], L["make / use"] },
+	-- (one you don't know: where it's learned: Camping.lua, 1.16.11)
+	camp = function(e)
+		if rawget(e, "known") then return L["show recipe"], L["make / use"] end
+		return rawget(e, "blueprint") and L["where to get it"] or L["who teaches it"], L["link in chat"]
+	end,
 	-- (Writs.lua: what it asks for shown, then who takes it)
 	writ = function(e)
 		return ns.Lockboxes.Where(e.itemID) and L["show in bags"] or L["where to get it"], ns.Writs.Taker(e.questID) and ShowVerb() or L["link in chat"]

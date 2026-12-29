@@ -229,6 +229,18 @@ levels are carried: the names are the game's.
 | Done | the game's record: `C_QuestLog.IsQuestFlaggedCompleted` |
 | Who takes it, the reputation | QuestieDB, live (`finishedBy`, `reputationReward`) |
 
+## Camp features
+
+`FEATURES` in `Providers/Camping.lua`, from `gen_data.py camps` (1.16.11), for `@camp` and "camp features". Only ids, skills
+and tiers: what each gives is the game's own text, asked at runtime.
+
+| What | Where from |
+|---|---|
+| Which items | DB2 `ItemSparse`, `ItemXItemEffect`, `ItemEffect` (1.60.1.71619): the ones a profession's spell makes (`SpellEffect`, `SkillLineAbility`) whose use spell says "All camping features share a cooldown" (`Spell`), and the campfires' kits |
+| Skill, blueprint | the "Blueprint: ..." item teaching the recipe and its `RequiredSkillRank`; without one, the trainers' first (20) |
+| Tier | the place spell's subtext ("Tier 2") |
+| The short words of the rows | written by hand from those spells' texts |
+
 ## Consumables
 
 `CN.DATA` in `Providers/Consumables.lua`, from `gen_data.py consumables` (1.15.13), for `@supply` and "best consumables".

@@ -225,6 +225,7 @@ local function RowHas(e, lw)
 		ln = type(n) == "string" and (rawget(e, "_compact") and LowerText(n) or Lower(n)) or ""
 	end
 	if ln:find(lw, 1, true) then return true end
+	if F.byName then return false end -- (a list matched by its names only here: Scan.Collect, 1.16.11)
 	local lt = rawget(e, "_ltext")
 	if not lt then
 		local t = rawget(e, "text")

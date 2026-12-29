@@ -156,7 +156,7 @@ ns:RegisterProvider("recipes", {
 			local castSpell = pdata.spell or P.WindowSpell(pdata.skillLine, pdata.name, pdata) or false
 			for _, r in ipairs(kept) do
 				count = count + 1
-				local isCamp = ns.Camp and ns.Camp.IsCampName(Lower(r.name))
+				local isCamp = ns.Camp and ns.Camp.IsCamp(r)
 				if not isCamp then out[#out + 1] = MakeEntry(profID, pdata, r, castSpell) end
 			end
 		end
