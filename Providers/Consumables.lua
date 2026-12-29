@@ -700,7 +700,6 @@ function CN.Rows()
 	CHATBOX = CHATBOX or ns.ChatBoxSpec(Link)
 	local me, F, LB = CN.Me(), ns.Filters, ns.Lockboxes
 	local w = CN.Weights(me.level)
-	local I = ns.Integrations
 	local getIcon = C_Item and C_Item.GetItemIconByID
 	local out, list, by = {}, {}, {}
 	local function Close()
@@ -719,7 +718,7 @@ function CN.Rows()
 		local got = source or (source == nil and not it.season)
 		if source == "conjured" then got = me.class == (it.purpose == "stone" and "WARLOCK" or "MAGE") end
 		-- (a name the game hasn't loaded is Questie's meanwhile: 1.15.14, an item without one was left out, unsaid)
-		local name = (got or bags + bank > 0) and (nameWait.Name(it.id) or I and I.ItemField and Str(I.ItemField(it.id, "name")))
+		local name = (got or bags + bank > 0) and nameWait.Known(it.id)
 		if name then
 			local now, needs = CN.Usable(it, me)
 			-- (what only a quest gives, and you have none: from the level the quest takes, 1.15.14)
@@ -866,7 +865,7 @@ ns:RegisterProvider("supply", {
 	events = { "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED", "PLAYER_EQUIPMENT_CHANGED",
 		"PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "CHARACTER_POINTS_CHANGED", "UPDATE_FACTION" }, guard = 1,
 	-- (without Questie's names, an item the game hasn't loaded has none yet)
-	busy = function() return nameWait.count > 0 and not Questie() and L["Loading item names..."] or nil end,
+	busy = nameWait.Busy,
 	onDrop = function() CN.jobs, cheap, cheapFor = nil, nil, nil end,
 	collect = CN.Rows,
 })

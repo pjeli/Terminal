@@ -564,7 +564,8 @@ end
 ns.NAME_GIVE_UP = 10
 local NAME_EVENTS = { "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }
 function ns.NameWait(listId)
-	local w = { ids = {}, count = 0, asked = {}, gen = 0 } -- (gen: which wait the give-up timer belongs to)
+	-- (gen: which wait the give-up timer belongs to; lacks: those awaited that nothing else names, w.Known)
+	local w = { ids = {}, count = 0, asked = {}, gen = 0, lacks = {} }
 	local frame = CreateFrame("Frame")
 	w.frame = frame
 	local function Listen(on)
@@ -574,6 +575,7 @@ function ns.NameWait(listId)
 	end
 	local function Done()
 		for k in pairs(w.ids) do w.ids[k] = nil end
+		for k in pairs(w.lacks) do w.lacks[k] = nil end
 		w.count = 0
 		w.gen = w.gen + 1 -- (a wait that ended early and a new one begun: the old one's timer does nothing)
 		Listen(false)
@@ -604,6 +606,19 @@ function ns.NameWait(listId)
 		w.Ask(id)
 		return nil
 	end
+	--- The name for a list of items you needn't have: the game's, else Questie's meanwhile (@writ and @lockbox were empty
+	--- till the last name was in, ten seconds when one never came, and didn't say so: a player's self-test, 1.16.14).
+	function w.Known(id)
+		local name = w.Name(id)
+		if name then w.lacks[id] = nil return name end
+		local I = ns.Integrations
+		name = I and I.ItemField and ns.Str(I.ItemField(id, "name"))
+		if name then return name end
+		if w.ids[id] then w.lacks[id] = true end
+		return nil
+	end
+	--- A provider's `busy`: rows are left out till their names are in.
+	function w.Busy() return next(w.lacks) ~= nil and ns.L["Loading item names..."] or nil end
 	frame:SetScript("OnEvent", function(_, _, id)
 		if w.count == 0 then return end
 		if id ~= nil then

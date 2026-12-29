@@ -160,6 +160,7 @@ end
 ----------------------------------------------------------------------
 
 local nameWait = ns.NameWait("lockbox")
+LB.names = nameWait -- (tests)
 
 --- Shift+Enter's press: Pick Lock cast on the first one you carry, or that one opened once it's unlocked; nil when
 --- there's nothing for the game to do (none carried, no Pick Lock, the lock too hard: LB.WhyNot says why).
@@ -231,7 +232,7 @@ function LB.Rows()
 	local getIcon = C_Item and C_Item.GetItemIconByID
 	for i = 1, #boxes - 1, 2 do
 		local id, need = boxes[i], boxes[i + 1]
-		local name = nameWait.Name(id)
+		local name = nameWait.Known(id)
 		if name then
 			local colour = LB.Colour(need, rank, total)
 			local bags, bank = LB.Counts(id)
@@ -266,8 +267,10 @@ ns:RegisterProvider("lockbox", {
 	lazy = true,
 	-- (a skill point, a box picked up, banked or opened)
 	events = { "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED" }, guard = 1,
+	busy = nameWait.Busy,
 	collect = LB.Rows,
 })
+if ns.QuestieData then ns.QuestieData.OnReady(function() ns:Changed("lockbox") end) end -- (its names, for those the game never sent)
 
 ----------------------------------------------------------------------
 -- "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking"

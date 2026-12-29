@@ -144,7 +144,7 @@ function CR.Rows()
 	local out = {}
 	local getIcon = C_Item and C_Item.GetItemIconByID
 	for i, c in ipairs(CR.Crates() or {}) do
-		local name = NameOf(c.id)
+		local name = nameWait.Known(c.id)
 		if name then
 			local j = CR.Judge(c)
 			out[#out + 1] = {
@@ -188,6 +188,7 @@ OA.AddSetup(function()
 		lazy = true, refreshOnOpen = 60, -- (auction prices come in with no event: made again when older than a minute)
 		-- (materials gathered, bought, banked; a crate handed in)
 		events = { "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED", "CURRENCY_DISPLAY_UPDATE" }, guard = 1,
+		busy = nameWait.Busy,
 		collect = CR.Rows,
 	})
 	ns:RegisterRelation("bundles", {

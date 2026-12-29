@@ -166,7 +166,7 @@ end
 
 function IU.Rows()
 	CHATBOX = CHATBOX or ns.ChatBoxSpec(Link)
-	local me, I = CN.Me(), ns.Integrations
+	local me = CN.Me()
 	local side = Str(Safe(_G.UnitFactionGroup, "player"))
 	local getIcon = C_Item and C_Item.GetItemIconByID
 	local out, named = {}, {}
@@ -176,7 +176,7 @@ function IU.Rows()
 		local source = it.conjured and "conjured" or CN.From(it)
 		local mine = not (it.side and side and it.side ~= side) and not (it.class and me.classID and math.floor(it.class / 2 ^ (me.classID - 1)) % 2 == 0)
 		local name = (have > 0 or mine and (source or (source == nil and not it.season)))
-			and (nameWait.Name(it.id) or I and I.ItemField and Str(I.ItemField(it.id, "name")))
+			and nameWait.Known(it.id)
 		if name then
 			local now, needs = CN.Usable(it, me)
 			local label = IU.LABEL[it.does]
@@ -207,7 +207,7 @@ ns:RegisterProvider("itemuse", {
 	aliases = { "itemuse", "itemuses" },
 	explicit = true, lazy = true, idleDrop = 600,
 	events = { "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED" }, guard = 1,
-	busy = function() return nameWait.count > 0 and not CN.Sure() and L["Loading item names..."] or nil end,
+	busy = nameWait.Busy,
 	collect = IU.Rows,
 })
 ns:AfterWarm("questie", function() ns:Changed("itemuse") end)

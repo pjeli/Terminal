@@ -261,6 +261,7 @@ function WR.Cost(e) return rawget(e, "fillCost") end
 ----------------------------------------------------------------------
 
 local nameWait = ns.NameWait("writ")
+WR.names = nameWait -- (tests)
 local LinkOf = function(e) return (ns.ItemLink and ns.ItemLink(e.itemID)) or e.name end
 
 --- Who takes it, as an NPC's row (Questie), or nil: a few are left at an object.
@@ -327,7 +328,7 @@ function WR.Rows()
 	local TS = C_TradeSkillUI
 	for i, w in ipairs(WR.DATA) do
 		local item, line = w[3], w[5]
-		local name = nameWait.Name(item)
+		local name = nameWait.Known(item)
 		if name then
 			if profs[line] == nil then profs[line] = Str(Safe(TS and TS.GetTradeSkillDisplayName, line)) or false end
 			local recipe = known[w[4]]
@@ -359,8 +360,10 @@ ns:RegisterProvider("writ", {
 	lazy = true, refreshOnOpen = 60, -- (auction prices come in with no event: made again when older than a minute)
 	-- (an item made, bought or banked; a Writ handed in; a recipe learned)
 	events = { "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED", "QUEST_TURNED_IN", "NEW_RECIPE_LEARNED" }, guard = 1,
+	busy = nameWait.Busy,
 	collect = WR.Rows,
 })
+if ns.QuestieData then ns.QuestieData.OnReady(function() ns:Changed("writ") end) end -- (its names, for those the game never sent)
 
 ----------------------------------------------------------------------
 -- "craftsman's writs", "writs i can craft", "cheapest writs", "alchemy writs", "my writs"

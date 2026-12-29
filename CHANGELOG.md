@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.14 (in testing)
+
+**Craftsman's Writs and lockboxes were empty at first**
+- `@writ` and `@lockbox` showed nothing until the game had sent the name of every item in them, up to ten seconds, and did not
+  say so. Their names now come from Questie (or QuestieDB) until the game sends its own.
+- Without Questie, these lists and `@crate` say "Loading item names..." while they wait, and `.selftest` waits for them instead
+  of counting 0 rows.
+
 ## 1.16.13 (in testing)
 
 **Looks you do not have yet**
