@@ -1826,7 +1826,6 @@ L["Press Ctrl+V again to paste"] = true
 L["Press Enter: %s"] = true
 L["Price"] = true
 L["Price each"] = true
-L["Price in tokens"] = true
 L["Prices need TSM or Auctionator"] = true
 L["Profession"] = true
 L["Profession training"] = true

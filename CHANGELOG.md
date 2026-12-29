@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.7 (in testing)
+
+**What it costs, on the row**
+- An item bought with undermine reals, Merchant's Favor or prize tickets shows its cost in every search, "undermine reals" too,
+  where the page's name stood twice.
+- Sort has "What it costs" for them (it was "Price in tokens"): the cheapest first, picked again the dearest first.
+  "Cheapest undermine reals" and "undermine reals by cost" do it in words.
+
 ## 1.16.6 (in testing)
 
 **Raid boss abilities** (with OneForAll)

@@ -323,6 +323,27 @@ function BW.Named(words)
 	return out
 end
 
+local ownPage = {} -- a page's name -> is it the currency's own ("Tarnished Undermine Reals"): asked once a page
+--- A loot row's detail with what it costs in front, in every search (1.16.7, the player's screenshot of "undermine reals":
+--- the page's name twice, the price only in the tooltip): "125 Tarnished Undermine Real" alone when its page is named so
+--- too; else with the page: "1,500 Merchant's Favor  ·  Alchemy". Nil when it isn't bought with a token.
+function BW.Detail(e)
+	local id = ns.Integrations.LootPrice(e)
+	if not id then return nil end
+	local said, page = BW.Said(e), ns.Integrations.LootSplit(e.detail)
+	if not page then return said end
+	local key = id .. ":" .. page
+	local own = ownPage[key]
+	if own == nil then
+		local w = {}
+		for x in ns.QuestionName(page):gmatch("%S+") do w[#w + 1] = x end
+		local named = BW.Named(w)
+		own = named ~= nil and named[id] == true
+		if own or BW.Name(id) then ownPage[key] = own end -- (its name not in yet: asked again)
+	end
+	return own and said or ns.Detail(said, page)
+end
+
 do
 	local A, F, B = ns.Aggregate, ns.Filters, ns.Bar
 	local ON = { "loot" }
@@ -350,20 +371,14 @@ do
 	end
 	F.VALUES.buywith, F.APPLIES.buywith = { "undermine_reals", "merchants_favor", "prize_tickets" }, { ["*"] = ON }
 	F.HELP[#F.HELP + 1] = { "buywith:undermine_reals", L["@loot, what a token or a currency buys, as AtlasLoot lists it (buywith:reals:100: for 100 or fewer); sort:buywith the cheapest first, each with its price"] }
-	A.FIELDS.buywith = { label = L["Price in tokens"], num = Price }
+	A.FIELDS.buywith = { label = L["What it costs"], num = Price }
 	F.SORTS.buywith = "buywith"
 	F.VALUES.sort[#F.VALUES.sort + 1], F.APPLIES.sort.buywith = "buywith", ON
-	-- "125 Tarnished Undermine Real" alone, its page being named so too; else with the page: "1,500 Merchant's Favor"
-	B.SORTS[#B.SORTS + 1] = { id = "buywith", label = L["Price in tokens"], field = "buywith", asc = true, note = function(e)
-		local said = BW.Said(e)
-		if not said then return nil end
-		local page = ns.Integrations.LootSplit(e.detail)
-		local id = ns.Integrations.LootPrice(e)
-		local w = {}
-		for x in ns.QuestionName(page or ""):gmatch("%S+") do w[#w + 1] = x end
-		local own = BW.Named(w)
-		return (own and own[id] or not page) and said or ns.Detail(said, page), true
+	B.SORTS[#B.SORTS + 1] = { id = "buywith", label = L["What it costs"], field = "buywith", asc = true, note = function(e)
+		local said = BW.Detail(e)
+		if said then return said, true end
 	end }
+	B.LOW_FIRST.buywith = true -- (picked on the bar: the cheapest first, as a price is asked for)
 end
 
 local BUY_SAID = { "^what can i buy with (.+)$", "^what can i buy for (.+)$", "^what can i get with (.+)$", "^what can i get for (.+)$",
@@ -371,7 +386,7 @@ local BUY_SAID = { "^what can i buy with (.+)$", "^what can i buy for (.+)$", "^
 	"^what does (.+) buy$", "^what to buy with (.+)$", "^what to spend (.+) on$", "^things to buy with (.+)$",
 	"^items i can buy with (.+)$", "^gear i can buy with (.+)$", "^items bought with (.+)$", "^what is sold for (.+)$",
 	"^what are (.+) for$", "^what are (.+) used for$", "^where to spend (.+)$", "^where do i spend (.+)$", "^spend (.+)$",
-	"^(.+) rewards$", "^(.+) prices$" }
+	"^(.+) rewards$", "^(.+) prices$", "^cheapest (.+)$", "^(.+) cheapest first$", "^(.+) cheapest$", "^(.+) by cost$", "^(.+) by price$" }
 
 --- The question: { words = the currency's, ids, most = how many you'd spend }, or nil when the words name none.
 function BW.Question(text)

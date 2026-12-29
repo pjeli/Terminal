@@ -1000,7 +1000,9 @@ local function SetupAtlasLoot()
 		end,
 	})
 	loot.meta = ns:CompactMeta(ns.providers.loot, { activate = OpenLoot, secondary = LinkLoot, secondarySecure = LOOT_CHATBOX,
-		secondaryIsOpen = ns.Never, tipMore = function(e, t) return I.LootTipMore(e, t) end }, {
+		secondaryIsOpen = ns.Never, tipMore = function(e, t) return I.LootTipMore(e, t) end,
+		-- (its price in front of where it's from; a view of the row, its standing with a faction say, keeps its own words)
+		shownDetail = function(e) return rawget(e, "_compact") and ns.BuyWith and ns.BuyWith.Detail(e) or nil end }, {
 		icon = function(t) return C_Item.GetItemIconByID and C_Item.GetItemIconByID(t.itemID) or nil end,
 		link = function(t) return "item:" .. t.itemID end,
 		-- (read when drawn: its quality's colour, as bag items show; nothing kept on the row)

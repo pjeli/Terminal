@@ -931,6 +931,9 @@ local function FillRow(self, r, e, light)
 			-- Rewards.lua)
 			local how = self.showField and not e.raw and ns.FIELD_DETAIL[self.showField]
 			local d = how and how(e, self.showField)
+			-- (a row that shows something better than its own detail: what a loot row's item costs, Tokens.lua, 1.16.7)
+			local own = not d and not e.raw and not rawget(e, "_note") and e.shownDetail
+			if own then d = own(e) end
 			r.detail:SetText(e.raw and (d or e.detail or "") or WithLive(r, e, d or e.detail or ""))
 		end
 		FitDetail(r)
