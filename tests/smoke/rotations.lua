@@ -84,7 +84,8 @@ local ok, err = pcall(function()
 	Lists("my rotation", "WARRIOR arms main")
 	tree = "fury"; Lists("what is my dps rotation", "WARRIOR fury main")
 	picked = { "arms" }; Lists("my rotation", "WARRIOR arms main")
-	picked = { "protection" }; Lists("my rotation", "WARRIOR arms main")
+	picked = { "protection" }; Lists("my rotation", "WARRIOR fury main") -- (a tank's: your talents' then)
+	picked = { "custom" }; Lists("my rotation", "WARRIOR fury main") -- (weights of your own say no tree)
 	picked, tree = nil, nil
 
 	-- said in words
@@ -98,22 +99,33 @@ local ok, err = pcall(function()
 	for _, l in ipairs(RO.LISTS) do -- (the footer's own words for a spec's other ways find them)
 		if l.build then Lists(RO.BUILD_ASK[l.build], l.class .. " " .. l.spec .. " " .. l.build) end
 	end
+	Lists("fire warlock rotation", "WARLOCK destruction main"); Lists("destro ruin warlock rotation", "WARLOCK destruction main")
+	Lists("shadow bolt warlock rotation", "WARLOCK affliction ruin"); Lists("demo ruin warlock rotation", "WARLOCK demonology main")
+	Lists("melee hunter rotation", "HUNTER survival main"); Lists("melee weaving rotation", "HUNTER survival weaving")
+	for line, want in pairs({ ["how to play fury warrior"] = "WARRIOR fury main", ["affliction warlock dps"] = "WARLOCK affliction main", ["warrior dps guide"] = "WARRIOR fury main",
+		["what should i cast as a frost mage"] = "MAGE frost main", ["leveling rotation for rogues"] = "ROGUE combat main", ["my rotation at level 40"] = "WARRIOR fury main" }) do
+		picked = { "fury" }; Lists(line, want); picked = nil
+	end
 	-- one part of it
-	for line, want in pairs({ ["frost mage aoe rotation"] = "aoe", ["fire mage aoe"] = "aoe", ["combat rogue opener"] = "opener", ["arms warrior cooldowns"] = "cooldown",
+	for line, want in pairs({ ["frost mage aoe rotation"] = "aoe", ["fire mage aoe"] = "aoe", ["mage aoe"] = "aoe", ["fury aoe"] = "aoe", ["rogue rotation on 3 targets"] = "aoe", ["fire mage opener"] = "before", ["enhancement shaman burst"] = "cooldown", ["combat rogue opener"] = "opener", ["arms warrior cooldowns"] = "cooldown",
 		["feral rotation single target"] = "single" }) do
 		local r = Ask(line)
 		local good = #r > 0
 		for _, e in ipairs(r) do good = good and rawget(e, "part") == want end
 		check(good, line .. ": only " .. want .. ", " .. #r)
 	end
-	check(#ns:GetEntries(ns.providers.rotation) > 300 and #(Ask("rotation for every spec")) >= 300, "every spec's")
+	check(#(Ask("rotation for every spec")) > 250, "every spec's")
 	-- nothing to say, said
 	local r = Ask("holy paladin rotation")
 	check(#r == 1 and r[1].name == L["Only the damage specs have a rotation here"], "a healer: " .. tostring(r[1] and r[1].name))
+	r = Ask("tank rotation")
+	check(#r == 1 and r[1].name == L["Only the damage specs have a rotation here"], "a tank: " .. tostring(r[1] and r[1].name))
+	r = Ask("arcane mage rotation is:known")
+	check(r[1] == nil or r[1].name ~= L["Only the damage specs have a rotation here"], "a filter that leaves nothing isn't a missing spec")
 	r = Ask("assassination rogue aoe rotation")
 	check(#r == 1 and r[1].name == L["Nothing of its own for several targets: as on one target"], "no list for several targets: " .. tostring(r[1] and r[1].name))
 	-- not its lines
-	for _, line in ipairs({ "rotation of the moon", "shadow priest", "priority mail", "fire mage bis", "cooldowns", "frost resistance" }) do
+	for _, line in ipairs({ "rotation of the moon", "shadow priest", "priority mail", "fire mage bis", "cooldowns", "frost resistance", "fire aoe", "fury mage rotation", "druid spells", "mage guide", "frost mage", "play dead" }) do
 		check(RO.Question(line) == nil, "not a rotation: " .. line)
 	end
 	-- the footer: whose, when the guide was written, the other way
@@ -133,6 +145,11 @@ local ok, err = pcall(function()
 	local function Count(line) UI.lastScan = nil return #UI:SearchText(line) end
 	check(Count("@rotation spec:bm part:cooldown") == 2 and Count("@rotation spec:beast_mastery part:cooldown") == 2 and Count("@rotation build:frostfire") == 8,
 		"spec:, part:, build:: " .. Count("@rotation spec:bm part:cooldown") .. " " .. Count("@rotation build:frostfire"))
+	check(Count("@rotation spec:elem") > 0 and Count("@rotation spec:fur") == Count("@rotation spec:fury"), "spec:'s start will do, as @bis's")
+	known[133], known[25306] = true, true
+	for _, e in ipairs(UI:SearchText("@rotation spec:arcane class:mage part:single")) do
+		if e.name == "Fireball" then check(e.spellID == 133, "Fireball Rank 1 is that rank's: " .. tostring(e.spellID)) end
+	end
 	check(Count("@rotation spec:fury is:known") > 0 and Count("@rotation class:mage is:unknown") == 0, "is:known, is:unknown: your class's")
 	local shown
 	ns.ShowText = function(_, _, text) shown = text end

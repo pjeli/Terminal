@@ -51,18 +51,18 @@ RO.LISTS = {
 		before = { "Trueshot Aura|up" },
 		single = { "Hunter's Mark|up", "Serpent Sting|up", "Summon Hawk|ready", "Arcane Shot|third Summon Hawk", "Aimed Shot|ready" },
 		cooldown = { "Bestial Wrath|ready|extras", "Rapid Fire|ready|extras" },
-		aoe = { "Hunter's Mark|main", "Multi-Shot|few 4", "Explosive Trap|mana", "Volley|channel", "Serpent Sting|fill", "Arcane Shot|fill" } },
+		aoe = { "Hunter's Mark|main", "Multi-Shot|few 4", "Explosive Trap|mana", "Volley|channel", "Serpent Sting|usual" } },
 	{ class = "HUNTER", spec = "marksmanship", page = "hunter/marksmanship", date = "2026-12-17",
 		before = { "Trueshot Aura|up" },
 		single = { "Hunter's Mark|up", "Serpent Sting|up", "Arcane Shot|ready", "Aimed Shot|ready", "Sniper Shot|ready" },
 		cooldown = { "Rapid Fire|ready|extras" },
-		aoe = { "Hunter's Mark|main", "Multi-Shot|ready", "Explosive Trap|mana", "Volley|channel", "Serpent Sting|fill", "Arcane Shot|fill" } },
+		aoe = { "Hunter's Mark|main", "Multi-Shot|ready", "Explosive Trap|mana", "Volley|channel", "Serpent Sting|usual" } },
 	{ class = "HUNTER", spec = "survival", page = "hunter/survival", date = "2026-12-17",
 		before = { "Trueshot Aura|up" },
 		single = { "Hunter's Mark|up", "Raptor Strike|queue", "Serpent Sting|out Strider Kick", "Mongoose Bite|ready", "Immolation Trap|ready",
 			"Strider Kick|ready", "Summon Hawk|ready" },
 		cooldown = { "Rapid Fire|ready|extras" },
-		aoe = { "Hunter's Mark|main", "Multi-Shot|ready", "Explosive Trap|mana", "Volley|channel" } },
+		aoe = { "Hunter's Mark|main", "Multi-Shot|ready", "Explosive Trap|mana", "Volley|channel", "Raptor Strike|usual" } },
 	{ class = "HUNTER", spec = "survival", build = "weaving", page = "hunter/survival", date = "2026-12-17",
 		before = { "Trueshot Aura|up" },
 		single = { "Hunter's Mark|up", "Raptor Strike|queue", "Mongoose Bite|melee", "Immolation Trap|melee", "Wing Clip|melee",
@@ -71,13 +71,13 @@ RO.LISTS = {
 	{ class = "ROGUE", spec = "assassination", page = "rogue/assassination", date = "2026-12-27",
 		before = { "Instant Poison|mainhand", "Deadly Poison|offhand" },
 		opener = { "Mutilate", "Garrote|with Vanish", "Shank", "Slice and Dice", "Mutilate|upto 4", "Eviscerate|with Cold Blood" },
-		single = { "Slice and Dice|up|cheap", "Shank|ready", "Eviscerate|points 3|spare", "Mutilate|builds" },
+		single = { "Slice and Dice|up|cheap", "Shank|ready", "Eviscerate|points 3|proc Slice and Dice", "Mutilate|builds" },
 		cooldown = { "Cold Blood|with Eviscerate|full" } },
 	{ class = "ROGUE", spec = "combat", page = "rogue/combat", date = "2026-12-27",
 		before = { "Instant Poison|mainhand", "Deadly Poison|offhand" },
 		opener = { "Blade Flurry", "Sinister Strike|daggers Backstab", "Garrote|with Vanish", "Shank", "Slice and Dice", "Adrenaline Rush",
 			"Eviscerate|with Cold Blood|full" },
-		single = { "Slice and Dice|up|cheap", "Shank|ready", "Eviscerate|full|spare", "Sinister Strike|builds|daggers Backstab" },
+		single = { "Slice and Dice|up|cheap", "Shank|ready", "Eviscerate|full|proc Slice and Dice", "Sinister Strike|builds|daggers Backstab" },
 		cooldown = { "Blade Flurry|with Adrenaline Rush", "Adrenaline Rush|with Blade Flurry", "Cold Blood|with Eviscerate|full" },
 		aoe = { "Blade Flurry|targets 2|usual" } },
 	{ class = "ROGUE", spec = "subtlety", page = "rogue/subtlety", date = "2026-12-27",
@@ -87,7 +87,7 @@ RO.LISTS = {
 		cooldown = { "Premeditation|ready", "Vanish|renew Garrote", "Preparation|used Vanish" } },
 	{ class = "ROGUE", spec = "subtlety", build = "hemo", page = "rogue/subtlety", date = "2026-12-27",
 		before = { "Instant Poison|mainhand", "Deadly Poison|offhand", "Premeditation" },
-		single = { "Garrote|up|with Ghostly Strike", "Slice and Dice|up|cheap", "Rupture|up", "Shank|ready", "Eviscerate|spare", "Hemorrhage|builds" },
+		single = { "Garrote|up|with Ghostly Strike", "Slice and Dice|up|cheap", "Rupture|up", "Shank|ready", "Eviscerate|proc Slice and Dice", "Hemorrhage|builds" },
 		cooldown = { "Cold Blood|with Eviscerate|full", "Vanish|renew Garrote" } },
 	{ class = "PRIEST", spec = "shadow", page = "priest/shadow", date = "2026-12-07",
 		before = { "Shadowform|up", "Mind Blast" },
@@ -136,12 +136,12 @@ RO.LISTS = {
 			"Immolate|up", "Life Tap|gap", "Shadow Bolt|fill" },
 		cooldown = { "Amplify Curse|with Bane of Agony" } },
 	{ class = "WARLOCK", spec = "demonology", page = "warlock/demonology", date = "2026-12-24",
-		before = { "Demonic Sacrifice|succubus", "Soul Link|up", "Soul Fire" },
+		before = { "Demonic Sacrifice|succubus", "Soul Link|other", "Soul Fire" },
 		single = { "Searing Pain|missing Demonic Brand", "Bane of Doom|lasts 60", "Bane of Agony|ends 60", "Curse of the Elements|up|given", "Immolate|up",
 			"Soul Fire|proc Decimation", "Corruption|up", "Life Tap|gap", "Searing Pain|fill" },
 		aoe = { "Corruption|second", "Immolate|second", "Bane of Agony|second", "Hellfire|targets 3|melee", "Rain of Fire|targets 3|afar" } },
 	{ class = "WARLOCK", spec = "demonology", build = "shadowbolt", page = "warlock/demonology", date = "2026-12-24",
-		before = { "Demonic Sacrifice|imp", "Soul Link|up", "Shadow Bolt" },
+		before = { "Demonic Sacrifice|imp", "Soul Link|other", "Shadow Bolt" },
 		single = { "Bane of Doom|lasts 60", "Bane of Agony|ends 60", "Curse of the Elements|up|given", "Searing Pain|missing Demonic Brand", "Corruption|up",
 			"Life Tap|gap", "Shadow Bolt|fill" } },
 	{ class = "WARLOCK", spec = "destruction", page = "warlock/destruction", date = "2026-12-23",
@@ -324,7 +324,7 @@ RO.WHEN = {
 	rage = L["above %d rage"], ragebelow = L["below %d rage"], energybelow = L["below %d energy"], manabelow = L["below %d%% mana"],
 	stacks = L["%d stacks"], at = L["at %d stacks of %s"], proc = L["when %s is up"], missing = L["when %s is missing"], gone = L["when it's missing"],
 	with = L["together with %s"], after = L["after a few casts of %s"], behind = L["right after %s"], outside = L["not during %s"],
-	points = L["%d+ combo points"], full = L["at 5 combo points"], upto = L["up to %d combo points"], cheap = L["with few combo points"], spare = L["with points to spare"],
+	points = L["%d+ combo points"], full = L["at 5 combo points"], upto = L["up to %d combo points"], cheap = L["with few combo points"],
 	builds = L["for combo points"], daggers = L["%s with daggers"], front = L["%s from the front"],
 	party = L["if your group uses it"], group = L["for your group"], alone = L["if nobody else does"], given = L["or the curse you were given"],
 	undead = L["undead and demons only"], mana = L["if you have the mana"], dry = L["when almost out of mana"], nowaste = L["when no energy is lost"],
@@ -336,7 +336,7 @@ RO.WHEN = {
 	mainhand = L["on your main hand"], offhand = L["on your off hand"], renew = L["to renew %s"], used = L["once %s is used"],
 	reset = L["to cast %s again"], usual = L["then as on one target"], channel = L["the whole channel"], stop = L["stop when something above is due"],
 	again = L["again and again"], incoming = L["as they come in"], hurts = L["it hurts you if the target lives"], rank = L["Rank %d"], gap = L["in a gap or on the move"],
-	imp = L["your Imp"], succubus = L["your Succubus or Incubus"], dying = L["when the target is about to die"],
+	other = L["with your other demon out"], imp = L["your Imp"], succubus = L["your Succubus or Incubus"], dying = L["when the target is about to die"],
 }
 RO.PARTS = { "before", "opener", "single", "cooldown", "aoe" }
 RO.PART_SAY = { before = L["before the pull"], opener = L["opener"], single = L["one target"], cooldown = L["cooldown"], aoe = L["several targets"] }
@@ -385,7 +385,6 @@ end
 ----------------------------------------------------------------------
 
 local function SpecSay(l) return F.ROLE_SAY[l.spec] .. (l.build and " (" .. Say(RO.BUILDS[l.build]) .. ")" or "") end
-RO.SpecSay = SpecSay
 local function Link(e) return Safe(C_Spell and C_Spell.GetSpellLink, e.spellID) or e.name end
 local CHATBOX, LinkIt = ns.ChatBoxPair(Link)
 local function Title(l) return SpecSay(l) .. " " .. ns.ClassSpells.ClassName(l.class) end
@@ -436,7 +435,8 @@ function RO.Rows()
 						local have = l.class == mine and s and Mine(name, s)
 						local lacks = l.class == mine and not have and (s and s.talent and L["needs a talent"] or L["not learned"]) or nil
 						local said = Say(name)
-						local id = have or (s and s.ids[1])
+						local rank = tonumber(conds:match("rank (%d+)")) -- (Fireball Rank 1: that rank's, not your highest)
+						local id = s and (rank and s.ids[rank] or have or s.ids[1])
 						if id then
 							out[#out + 1] = {
 								key = l.class .. ":" .. l.spec .. ":" .. (l.build or "main") .. ":" .. part .. ":" .. i, kind = "rotation",
@@ -476,16 +476,19 @@ F._.KEYS.build = function(v)
 	if v ~= "main" and not RO.BUILDS[v] then return nil end
 	return function(e) return e.kind == "rotation" and rawget(e, "build") == v end
 end
---- spec:fury, spec:bm, spec:beast_mastery on these rows (Others.lua's spec:).
+--- spec:fury, spec:bm, spec:beast_mastery on these rows, its start will do (Others.lua's spec:, as @bis's).
 function RO.SpecFilter(v)
 	local want = Lower(v or ""):gsub("[%s_]", "")
 	if want == "" then return nil end
 	local id = F.ROLE_WORDS[want]
 	return function(e)
 		local s = rawget(e, "specName")
-		return s ~= nil and (s == id or Lower(F.ROLE_SAY[s]):gsub("%s", "") == want)
+		return s ~= nil and (s == id or s:sub(1, #want) == want or Lower(F.ROLE_SAY[s]):gsub("%s", ""):sub(1, #want) == want)
 	end
 end
+F.VALUES.spec = {}
+for id in pairs(F.ROLE_SAY) do if id ~= "custom" and id ~= "bear" then F.VALUES.spec[#F.VALUES.spec + 1] = id end end
+table.sort(F.VALUES.spec)
 F.VALUES.part, F.APPLIES.part = RO.PARTS, { ["*"] = { "rotation" } }
 F.VALUES.build, F.APPLIES.build = { "main", "holyshock", "weaving", "hemo", "frostfire", "ruin", "shadowbolt" }, { ["*"] = { "rotation" } }
 F.HELP[#F.HELP + 1] = { "part:aoe", L["@rotation: before, opener, single (one target), cooldown or aoe; with class:, spec: and build: (main, frostfire, weaving...)"] }
@@ -497,68 +500,96 @@ F.HELP[#F.HELP + 1] = { "part:aoe", L["@rotation: before, opener, single (one ta
 local function Words(s) local t = {} for w in s:gmatch("%S+") do t[w] = true end return t end
 local CUE = Words("rotation rotations rota")
 local PART = { aoe = "aoe", cleave = "aoe", multitarget = "aoe", multidot = "aoe", trash = "aoe", opener = "opener", openers = "opener", opening = "opener",
-	cooldowns = "cooldown", cds = "cooldown", single = "single", st = "single", boss = "single", prepull = "before" }
+	cooldown = "cooldown", cooldowns = "cooldown", cds = "cooldown", burst = "cooldown", single = "single", st = "single", boss = "single", prepull = "before" }
+-- (parts that ask it with a class or spec, no "rotation" said: "mage aoe", "fury cooldowns"; "boss" and "trash" don't)
+local ASKS = Words("aoe cleave opener openers cooldowns cds burst singletarget")
 -- (a build by its words: said with the spec or its class; "frostfire" is only a mage's)
 local BUILD = { frostfire = { "frostfire", "MAGE", "fire" }, ffb = { "frostfire", "MAGE", "fire" }, shockadin = { "holyshock", "PALADIN", "retribution" },
 	weaving = { "weaving", "HUNTER", "survival" }, weave = { "weaving", "HUNTER", "survival" }, hemo = { "hemo", "ROGUE", "subtlety" },
-	ruin = { "ruin", "WARLOCK", "affliction" } }
+	ruin = { "ruin", "WARLOCK", "affliction" }, shadowbolt = { "ruin", "WARLOCK", "affliction" } }
 local PAIRS = { -- (two words read as one)
 	["beast mastery"] = "beastmastery", ["holy shock"] = "shockadin", ["multi target"] = "aoe", ["multiple targets"] = "aoe", ["several targets"] = "aoe",
-	["single target"] = "single", ["one target"] = "single", ["before pull"] = "prepull", ["pre pull"] = "prepull", ["sm ruin"] = "ruin", ["seal fate"] = "hemo" }
-local FILL = Words([[what whats which is are the a an my me i do does did for of in on as with to how should use show list best good dps damage pve raid raids raiding dungeon dungeons
-	spec specs class spell spells cast casting ability abilities order priority prio guide and play your you optimal proper correct basic when current level 60 target targets
-	forever wow does work]])
+	["single target"] = "singletarget", ["one target"] = "singletarget", ["1 target"] = "singletarget", ["before pull"] = "prepull", ["pre pull"] = "prepull",
+	["sm ruin"] = "ruin", ["seal fate"] = "hemo", ["frostfire bolt"] = "frostfire", ["shadow bolt"] = "shadowbolt", ["melee weaving"] = "weaving",
+	["melee hunter"] = "survival hunter" }
+PART.singletarget = "single"
+local FILL = Words([[what whats which is are the a an my me i do does did for of in on as at with to how should use show list best good damage pve raid raids raiding dungeon dungeons
+	spec specs class classes spell spells ability abilities order priority prio and you your optimal proper correct basic when current level leveling levelling target targets
+	shot shots forever wow work]])
+local HOW = Words("dps guide play press") -- (these too with a class: "how do i dps as a rogue", "affliction warlock dps", "how to play fury")
+local CAST = Words("cast casting") -- ("what should i cast as a frost mage")
 local EVERY = Words("all every each everyone everything")
 local SHORT = { lock = "WARLOCK", locks = "WARLOCK", pally = "PALADIN", pala = "PALADIN", sham = "SHAMAN", shammy = "SHAMAN", warr = "WARRIOR", hunt = "HUNTER" }
+local ROLE = { tank = "protection", tanking = "protection", healer = "holy", healing = "holy", heal = "holy" }
+-- (trees that are words of their own: alone they don't ask it, "fire aoe")
+local PLAIN = Words("fire frost shadow holy arcane balance combat beast survival cat bear sub mark marks")
+-- (a tree the class doesn't have, said of it all the same)
+local SCHOOL = { WARLOCK = { fire = "destruction", shadow = "affliction" } }
 
 local function ListOf(class, spec, build)
 	for _, l in ipairs(RO.LISTS) do if l.class == class and l.spec == spec and l.build == build then return l end end
 end
+local function HasTree(class, id)
+	for _, r in ipairs(F.ROLES[class] or {}) do if r[1] == id then return true end end
+	return false
+end
 
---- The question: { class, spec, build, part, every }, or nil. The class and spec unsaid: yours.
+--- The question: { class, spec, build, part, every, none }, or nil. The class and spec unsaid: yours.
 function RO.Question(text)
 	local t = ns.QuestionText(text)
 	if not t then return nil end
-	t = ns.Squeeze(t)
-	for from, to in pairs(PAIRS) do t = (" " .. t .. " "):gsub(" " .. from .. " ", " " .. to .. " ") end
+	t = " " .. ns.Squeeze(t) .. " "
+	for from, to in pairs(PAIRS) do t = t:gsub(" " .. from .. " ", " " .. to .. " ") end
+	t = t:gsub(" (%d+) targets ", " aoe ")
 	local ClassOf = ns.ClassSpells.Q.ClassOf
-	local q, cue, prio, casts, dps, roles, build = {}, false, false, false, false, {}, nil
+	local q, cue, prio, casts, how, asks, plain, roles, build, role = {}, false, false, false, 0, false, false, {}, nil, nil
 	for w in t:gmatch("%S+") do
 		if w == "priority" or w == "prio" or w == "order" then prio = true end
-		if w == "spell" or w == "cast" or w == "casting" then casts = true end
-		if w == "dps" then dps = true end
+		if w == "spell" or w == "spells" then plain = true end
+		if ASKS[w] then asks = true end
 		if CUE[w] then cue = true
 		elseif PART[w] then
 			if q.part and q.part ~= PART[w] then return nil end
 			q.part = PART[w]
 		elseif BUILD[w] then build = BUILD[w]
 		elseif EVERY[w] then q.every = true
+		elseif HOW[w] then how = how + 1
+		elseif CAST[w] then casts = true
+		elseif ROLE[w] then role = ROLE[w]
 		elseif SHORT[w] or ClassOf(w) then
 			if q.class then return nil end
 			q.class = SHORT[w] or ClassOf(w)
 		elseif F.ROLE_WORDS[w] and F.ROLE_WORDS[w] ~= "custom" then roles[#roles + 1] = w
-		elseif not FILL[w] then return nil end
+		elseif not (FILL[w] or w:find("^%d+$")) then return nil end
 	end
 	if #roles > 2 then return nil end
-	local said = q.class or roles[1] or build
-	-- ("shadow priest priority", "spell priority", "combat rogue opener", "fire mage aoe", "how do i dps as a rogue")
-	if not cue and not (prio and (said or casts)) and not (q.part == "opener" and said) and not (q.part and q.class and roles[1]) and not (dps and said and t:find("^%s*how ")) then return nil end
+	local tree = roles[1]
+	local lead = t:find("^ how ") or t:find("^ what ")
+	-- ("shadow priest priority", "spell priority", "mage aoe", "fury cooldowns", "how do i dps as a rogue", "warrior dps guide")
+	if not (cue or (prio and (q.class or tree or build or plain or casts)) or (asks and (q.class or build or (tree and not PLAIN[tree])))
+		or (how > 0 and (q.class or (tree and not PLAIN[tree] and lead)) and (tree or lead or how > 1)) or (casts and lead and q.class and t:find(" as "))) then return nil end
 	local me = ns.ClassToken()
-	if build then
-		if q.class and q.class ~= build[2] then return nil end
-		q.build, q.class, q.spec = build[1], build[2], build[3]
-		roles = {}
-	end
 	-- ("shadow demonology": the demonology list that casts Shadow Bolt; "fire demonology" its usual one)
-	local demo = roles[2] and (F.ROLE_WORDS[roles[1]] == "demonology" and roles[2] or F.ROLE_WORDS[roles[2]] == "demonology" and roles[1])
-	if demo then
-		if F.ROLE_WORDS[demo] == "shadow" then q.build = "shadowbolt" elseif F.ROLE_WORDS[demo] ~= "fire" then return nil end
-		roles = { "demonology" }
+	if tree and (roles[2] or build and build[1] == "ruin") then
+		local other = F.ROLE_WORDS[tree] == "demonology" and (roles[2] or "") or F.ROLE_WORDS[roles[2] or ""] == "demonology" and tree
+		if other then
+			local id = F.ROLE_WORDS[other]
+			if roles[2] and id ~= "shadow" and id ~= "fire" then return nil end
+			q.build = (id == "shadow" or t:find(" shadowbolt ")) and "shadowbolt" or nil
+			tree, roles, build = "demonology", { "demonology" }, nil
+		end
 	end
 	if roles[2] then return nil end
-	if roles[1] then
+	if build and (q.class and q.class ~= build[2] or tree and F.ROLE_WORDS[tree] ~= build[3]) then
+		-- (a build of another spec than the one said: "destro ruin warlock" is Destruction; of another class: not a question)
+		if q.class and q.class ~= build[2] or not HasTree(build[2], F.ROLE_WORDS[tree]) then return nil end
+		q.class, build = build[2], nil
+	end
+	if build then
+		q.build, q.class, q.spec = build[1], build[2], build[3]
+	elseif tree then
 		-- (yours before another class's: "holy", "frost"; else the class that has a list for it)
-		local id = F.ROLE_WORDS[roles[1]]
+		local id = F.ROLE_WORDS[tree]
 		local class = q.class
 		if not class then
 			for _, l in ipairs(RO.LISTS) do if l.spec == id and (not class or l.class == me) then class = l.class end end
@@ -566,26 +597,28 @@ function RO.Question(text)
 				for _, r in ipairs(list) do if r[1] == id and (not class or c == me) then class = c end end
 			end
 		end
-		q.class, q.spec = class, F.TreeOf(roles[1], class)
-		if not q.spec then return nil end
+		local spec = F.TreeOf(tree, class)
+		if not HasTree(class, spec) then spec = SCHOOL[class] and SCHOOL[class][id] end
+		if not spec then return nil end
+		q.class, q.spec = class, spec
 	end
+	if role and not q.spec then q.spec = role end -- ("tank rotation": none here, said)
 	if q.every then return q end
 	if not q.class then
 		if not me then return nil end
-		q.class, q.yours = me, true
+		q.class = me
 	end
 	if not q.spec then
-		-- (yours: the tree .weights or your talents say, when it deals damage; else the class's usual one)
-		local tree
-		if q.class == me then
-			local picked = F.MyRoles()
-			tree = picked and picked[1] or F.TalentTree(me)
-		end
-		q.spec = tree and ListOf(q.class, tree) and tree or F.DEFAULT_TREE[q.class]
+		-- (yours: the tree .weights says, else your talents', when it deals damage; else the class's usual one)
+		local picked = q.class == me and F.MyRoles()
+		local talents = q.class == me and F.TalentTree(me)
+		q.spec = picked and ListOf(me, picked[1]) and picked[1] or talents and ListOf(me, talents) and talents or F.DEFAULT_TREE[q.class]
 	end
 	-- (another build's list has no part for several targets: the spec's own holds)
 	local l = ListOf(q.class, q.spec, q.build)
 	if q.build and q.part and l and not l[q.part] then q.build, l = nil, ListOf(q.class, q.spec) end
+	-- (no opener of its own: what is cast before the pull)
+	if q.part == "opener" and l and not l.opener and l.before then q.part = "before" end
 	q.none = not l and "spec" or q.part and not l[q.part] and "part" or nil
 	return q
 end
@@ -608,12 +641,13 @@ function RO.Footer(q)
 	for _, o in ipairs(RO.LISTS) do
 		if o.class == q.class and o.spec == q.spec and o.build ~= q.build then others[#others + 1] = '"' .. (o.build and RO.BUILD_ASK[o.build] or (o.spec .. " " .. Lower(o.class) .. " rotation")) .. '"' end
 	end
-	return ns.Join(SEP, Title(l), L["after Wowhead's guide of %s"]:format(l.date),
+	local level = ns.Num(Safe(rawget(_G, "UnitLevel"), "player"))
+	return ns.Join(SEP, Title(l), level and level > 0 and level < 60 and L["for level 60"] or nil, L["after Wowhead's guide of %s"]:format(l.date),
 		#others > 0 and not q.part and L["another way: %s"]:format(table.concat(others, ", ")) or nil)
 end
 function RO.None(q)
 	if q and q.none == "part" then
 		return { ns.NoteRow(q.part == "aoe" and L["Nothing of its own for several targets: as on one target"] or L["The guide has nothing on that for this spec"]) }
 	end
-	return { ns.NoteRow(L["Only the damage specs have a rotation here"]) }
+	return q and q.none == "spec" and { ns.NoteRow(L["Only the damage specs have a rotation here"]) } or nil -- (a filter left nothing: said as any search's)
 end

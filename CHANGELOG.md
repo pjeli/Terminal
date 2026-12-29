@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.17 (in testing)
+
+- **Rotations, reviewed.** "Mage aoe", "how to play fury warrior", "affliction warlock dps", "what should i cast as a
+  frost mage" and "rogue rotation on 3 targets" are understood; "fire mage opener" shows what to cast before the pull;
+  "tank rotation" says only damage specs have one; "fire warlock" is Destruction.
+- "My rotation" follows your talents again when `.weights` holds weights of your own.
+- Warlocks: the demon steps say which demon to sacrifice and which to keep out. Arcane's Fireball is Rank 1 in its tooltip
+  and link too. Below level 60, the line under the results says the guide is for level 60.
+
 ## 1.16.16 (in testing)
 
 - **Damage rotations for every spec.** "My rotation", "fury warrior rotation", "frost mage aoe rotation", "combat rogue
