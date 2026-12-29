@@ -14,13 +14,13 @@ local back, world, planner, warmRows = T.KeepLists(), ns.OneForAllWorld, ns.OneF
 local fields = {}
 for _, k in ipairs({ "rows", "byKey", "pending", "unnamed", "failed", "modules", "loaded", "on", "places", "groups", "missing", "enchants",
 	"sets", "setRows", "setSeen", "done", "building", "cached", "startedAt", "retries", "pumpGen", "pumping", "renamed",
-	"chancesOf", "chanceAt", "listed", "listedOf", "listedN", "meta", "nameFrame", "listening", "queued", "factionRows" }) do fields[k] = loot[k] or false end
+	"chancesOf", "chanceAt", "listed", "listedOf", "listedN", "prices", "meta", "nameFrame", "listening", "queued", "factionRows" }) do fields[k] = loot[k] or false end
 
 local function Body()
 	local loads, refuse = {}, {} -- (the modules asked for; those that don't load)
 	local rates = { [639] = { [5191] = 15.7, [5193] = 23.08 }, [700] = { [9001] = 0.4, [9003] = 3.14 } }
 	local MODULES = {
-		ALGood = { items = { [1] = { npcID = 639 }, [2] = {} }, list = { { { 1, 5190 }, { 2, 5191 }, { 3, 5193 } }, { { 1, 5199 } } } },
+		ALGood = { items = { [1] = { npcID = 639 }, [2] = {} }, list = { { { 1, 5190 }, { 2, 5191 }, { 3, 5193, 226404, [904] = 125 } }, { { 1, 5199 } } } },
 		ALLate = { items = { [1] = { npcID = { 700, 701 } } }, list = { { { 1, 9001 }, { 2, 9002 }, { 3, 9003 } } } },
 	}
 	local function Storage(m)
@@ -100,6 +100,12 @@ local function Body()
 	for _, id in ipairs({ 5191, 5193, 9001, 9003 }) do live[id] = Tip(id) end
 	A.Loader:LoadModule("ALGood"); A.Loader:LoadModule("ALLate")
 	for id, s in pairs(live) do check(Tip(id) == s, "the module loaded: the same said: " .. Tip(id) .. " / " .. s) end
+
+	-- (1.16.5) what an item bought with a token costs, from the saved index and from the module itself
+	local function Paid(id) local cur, n = I.LootPrice(Has(id)) return tostring(cur) .. "x" .. tostring(n) end
+	loot.prices = {}
+	Login(); FlushAll()
+	check(Paid(5193) == "226404x125" and Paid(5190) == "nilxnil" and Paid(5191) == "nilxnil", "a token's price, from the saved index: " .. Paid(5193) .. " " .. Paid(5190))
 
 	-- a module whose reading failed: not loaded again by this version of Terminal, but by the next
 	MODULES.ALLate.items = 5

@@ -119,6 +119,9 @@ Scan.ANSWERS = {
 	-- "argent dawn rewards", "what can i buy at honored", "my class sets", "pieces of battlegear of might": OneForAll's
 	-- armory, the item sets also AtlasLoot's (Providers/Integrations/OneForAll/Armory.lua; was before the auctions' "what can i buy")
 	Asks("Armory", { over = { "Auctions" }, custom = "a faction's rewards by standing, sets started first, a set's pieces" }),
+	-- "what can i buy with undermine reals", "what do prize tickets buy": AtlasLoot's pages with prices (Tokens.lua,
+	-- 1.16.5); over the favor recipes': "what can i buy with merchant's favor" is all of it
+	Asks("BuyWith", { over = { "OneForAllWorld", "Armory", "Auctions", "Chains", "HaveQ" }, examples = { "what can i buy with undermine reals", "what can i buy with 500 favor" } }),
 	-- "waylaid crates", "crates i can fill", "cheapest crate for favor", "plan for 1000 favor": OneForAll's Waylaid Crates
 	-- (Providers/Integrations/OneForAll/Crates.lua, 1.10.3)
 	Asks("Crates", { examples = { "waylaid crates", "crates i can fill", "cheapest crate for favor", "plan for 1000 favor" }, custom = "the cheapest by gold a Favor (AH prices of a crate and its cheapest bundle), and OneForAll's plan for an amount" }),

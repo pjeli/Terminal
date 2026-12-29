@@ -238,3 +238,171 @@ if ns.RegisterRelation and P then
 		end,
 	})
 end
+
+----------------------------------------------------------------------
+-- "what can i buy with undermine reals", "what do prize tickets buy", "what can i buy with 500 merchant's favor": what a
+-- token or a currency buys (1.16.5), from AtlasLoot's pages that say what an item costs (Loot.lua's I.LootPrice), the
+-- cheapest first, each row with its price: "@loot buywith:undermine_reals sort:buywith".
+----------------------------------------------------------------------
+
+local BW = {}
+ns.BuyWith = BW
+-- what AtlasLoot's pages are paid with, as a player says it; its Merchant's Favor is written as an item with that icon
+-- (12219, its own note says), the currency being the game's. One not here goes by its item's name.
+BW.ENGLISH = { [226404] = "tarnished undermine reals", [12219] = "merchants favor favour", [19182] = "darkmoon faire prize tickets",
+	[22523] = "insignia insignias of the dawn", [22524] = "insignia insignias of the crusade" }
+BW.CURRENCY = { [12219] = ns.Crates and ns.Crates.CURRENCY or 3402 }
+
+local function CurrencyInfo(id)
+	local C = _G.C_CurrencyInfo
+	local info = BW.CURRENCY[id] and C and C.GetCurrencyInfo and Safe(C.GetCurrencyInfo, BW.CURRENCY[id])
+	return type(info) == "table" and info or nil
+end
+--- What it's paid with, by name (the game's), or nil until the client has it.
+function BW.Name(id)
+	if BW.CURRENCY[id] then
+		local info = CurrencyInfo(id)
+		return info and Str(info.name) or "Merchant's Favor"
+	end
+	local name = ns.ItemName(id)
+	if not name and C_Item and C_Item.RequestLoadItemDataByID then Safe(C_Item.RequestLoadItemDataByID, id) end
+	return name
+end
+--- How many of it you have (bags and bank), or nil when the game doesn't say.
+function BW.Have(id)
+	if BW.CURRENCY[id] then
+		local info = CurrencyInfo(id)
+		return info and ns.Num(info.quantity) or nil
+	end
+	local f = C_Item and C_Item.GetItemCount or _G.GetItemCount
+	return f and ns.Num(Safe(f, id, true)) or nil
+end
+--- A loot row's price as it's said, "125 Tarnished Undermine Real", or nil when it isn't bought with a token.
+function BW.Said(e)
+	local I = ns.Integrations
+	local id, n = I.LootPrice(e)
+	if not id then return nil end
+	return ns.Thousands(n) .. " " .. (BW.Name(id) or L["tokens"])
+end
+
+-- (a word and it without its plural's s: "reals" is Real, "tickets" Ticket)
+local function Same(a, b) return a == b or a == b .. "s" or b == a .. "s" end
+-- the word that says it's the currency ("darkmoon rewards", "dawn items" are searches); the last of a name not here
+local NOUNS = { reals = true, favor = true, favour = true, tickets = true, insignia = true, insignias = true }
+local known = {} -- a name's words, by currency: made once
+local function WordsOf(id)
+	local name = BW.Name(id)
+	local k = known[id]
+	if not (k and k.name == name) then
+		k = { name = name }
+		local own = name and ns.QuestionName(name) or ""
+		for w in (own .. " " .. (BW.ENGLISH[id] or "")):gmatch("%S+") do k[#k + 1] = w end
+		k.last = own:match("(%S+)$")
+		known[id] = k
+	end
+	return k
+end
+--- Which of AtlasLoot's currencies these words name, each word one of its name's: { [id] = true }, or nil.
+function BW.Named(words)
+	if #words == 0 then return nil end
+	local seen, out = {}, nil
+	for _, p in pairs(ns.Integrations.loot.prices) do
+		local id = p[1]
+		if seen[id] == nil then
+			seen[id] = true
+			local fits, said, k = true, false, WordsOf(id)
+			for _, w in ipairs(words) do
+				local any = false
+				for _, n in ipairs(k) do if Same(w, n) then any = true break end end
+				if not any then fits = false break end
+				if NOUNS[w] or NOUNS[w .. "s"] or (k.last and Same(w, k.last)) then said = true end
+			end
+			if fits and said then out = out or {}; out[id] = true end
+		end
+	end
+	return out
+end
+
+do
+	local A, F, B = ns.Aggregate, ns.Filters, ns.Bar
+	local ON = { "loot" }
+	-- (a page of the other faction's: AtlasLoot says so in its name, "Durotar Supply and Logistics (Horde)")
+	local OTHER = { A = "(Horde)", H = "(Alliance)" }
+	local function Price(e) return e.kind == "loot" and select(2, ns.Integrations.LootPrice(e)) or nil end
+	-- buywith:undermine_reals, buywith:reals:100 (100 of them, or fewer)
+	F._.KEYS.buywith = function(v)
+		local what, most = v:match("^(.-):(%d+)$")
+		most = tonumber(most)
+		local words = {}
+		for w in ns.QuestionName((what or v):gsub("[_%-]", " ")):gmatch("%S+") do words[#words + 1] = w end
+		if #words == 0 then return nil end
+		local ids
+		local side = OTHER[ns.OneForAll and ns.OneForAll.Side() or ""]
+		return function(e)
+			if e.kind ~= "loot" then return false end
+			local id, n = ns.Integrations.LootPrice(e)
+			if not id then return false end
+			ids = ids or BW.Named(words) or {}
+			if not ids[id] or (most and n > most) then return false end
+			local d = side and e.detail
+			return not (type(d) == "string" and d:find(side, 1, true))
+		end
+	end
+	F.VALUES.buywith, F.APPLIES.buywith = { "undermine_reals", "merchants_favor", "prize_tickets" }, { ["*"] = ON }
+	F.HELP[#F.HELP + 1] = { "buywith:undermine_reals", L["@loot, what a token or a currency buys, as AtlasLoot lists it (buywith:reals:100: for 100 or fewer); sort:buywith the cheapest first, each with its price"] }
+	A.FIELDS.buywith = { label = L["Price in tokens"], num = Price }
+	F.SORTS.buywith = "buywith"
+	F.VALUES.sort[#F.VALUES.sort + 1], F.APPLIES.sort.buywith = "buywith", ON
+	-- "125 Tarnished Undermine Real" alone, its page being named so too; else with the page: "1,500 Merchant's Favor"
+	B.SORTS[#B.SORTS + 1] = { id = "buywith", label = L["Price in tokens"], field = "buywith", asc = true, note = function(e)
+		local said = BW.Said(e)
+		if not said then return nil end
+		local page = ns.Integrations.LootSplit(e.detail)
+		local id = ns.Integrations.LootPrice(e)
+		local w = {}
+		for x in ns.QuestionName(page or ""):gmatch("%S+") do w[#w + 1] = x end
+		local own = BW.Named(w)
+		return (own and own[id] or not page) and said or ns.Detail(said, page), true
+	end }
+end
+
+local BUY_SAID = { "^what can i buy with (.+)$", "^what can i buy for (.+)$", "^what can i get with (.+)$", "^what can i get for (.+)$",
+	"^what can you buy with (.+)$", "^what can i purchase with (.+)$", "^what can i spend (.+) on$", "^what do (.+) buy$",
+	"^what does (.+) buy$", "^what to buy with (.+)$", "^what to spend (.+) on$", "^things to buy with (.+)$",
+	"^items i can buy with (.+)$", "^gear i can buy with (.+)$", "^items bought with (.+)$", "^what is sold for (.+)$",
+	"^what are (.+) for$", "^what are (.+) used for$", "^where to spend (.+)$", "^where do i spend (.+)$", "^spend (.+)$",
+	"^(.+) rewards$", "^(.+) prices$" }
+
+--- The question: { words = the currency's, ids, most = how many you'd spend }, or nil when the words name none.
+function BW.Question(text)
+	if not ns.providers.loot or not next(ns.Integrations.loot.prices) then return nil end
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	t = t:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	for _, pat in ipairs(BUY_SAID) do
+		local what = t:match(pat)
+		if what then
+			local q = { words = {} }
+			for w in what:gmatch("%S+") do
+				if tonumber(w) and not q.most then q.most = tonumber(w)
+				elseif w ~= "my" and w ~= "the" and w ~= "a" and w ~= "an" and w ~= "of" then q.words[#q.words + 1] = w end
+			end
+			q.ids = BW.Named(q.words)
+			if q.ids then return q end
+		end
+	end
+	return nil
+end
+function BW.Line(q)
+	return ("@loot buywith:%s%s sort:buywith "):format(table.concat(q.words, "_"), q.most and (":%d"):format(q.most) or "")
+end
+--- The footer: what it's paid with and how many you have.
+function BW.Footer(q)
+	local id = next(q.ids or {})
+	if not id or next(q.ids, id) then return nil end
+	local have = BW.Have(id)
+	return ns.Detail(BW.Name(id), have and L["you have %s"]:format(ns.Thousands(have)) or nil)
+end
+function BW.None(q)
+	return { ns.NoteRow(q.most and L["Nothing AtlasLoot lists costs that little"] or L["AtlasLoot lists nothing bought with it"]) }
+end

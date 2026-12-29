@@ -55,11 +55,25 @@ end
 -- The index is kept between sessions (db.lootCache), so a /reload doesn't load every loot module
 -- again: rows come from the cache at once and a module is loaded only to open its window. It is
 -- rebuilt when AtlasLoot, a module, the game version or this format changes (CacheKey).
-local CACHE_FORMAT = 7 -- (2: indexed for the window's game version, I.WindowVersion; 3: each place's kind and level;
+local CACHE_FORMAT = 8 -- (2: indexed for the window's game version, I.WindowVersion; 3: each place's kind and level;
 -- 4: Enchanting's spells that make no item, the enchants, kept beside the groups: @enchant, OneForAll/Enchants.lua;
 -- 5: where each item set is listed, kept beside them: Enter on @itemset opens it there, OneForAll/Armory.lua;
 -- 6: every set page's rows with their positions: the class columns, OneForAll/Armory.lua's A.ClassGrid; 7: each boss's
--- NPC and its items' drop rates, for their tooltips: I.LootTipMore)
+-- NPC and its items' drop rates, for their tooltips: I.LootTipMore; 8: what an item bought with a token costs,
+-- I.LootPrice)
+
+-- what the items bought with a token or a currency cost, by a row's key: { its item id, how many } ("125 Tarnished
+-- Undermine Reals"; AtlasLoot's rows: { place, item, what it's paid with, [ATLASLOOT_IT_AMOUNT2] = how many }; 1.16.5)
+loot.prices = {}
+local function NotePrice(key, said)
+	local cur, n = tostring(said or ""):match("^(%d+):(%d+)$")
+	if cur then loot.prices[key] = { tonumber(cur), tonumber(n) } end
+end
+--- What a loot row's item costs: the item it's paid with (AtlasLoot's id for it) and how many, or nil.
+function I.LootPrice(e)
+	local p = loot.prices[rawget(e, "key") or e.key]
+	if p then return p[1], p[2] end
+end
 
 --- One loot row (compact: shared fields come from loot.meta); its name is filled in once the
 --- server has sent it. page: the page the item is on (AtlasLoot shows 100 positions per page).
@@ -249,7 +263,7 @@ end
 --- difficulty it drops on), kept apart from names, which arrive from the server over time.
 --- groups: the cache being built, one entry per boss table ({ addon, content, boss, inst,
 --- boss name, "id.diff.page ...", the place's kind, its level, the boss's NPC, "20,,1.5": its items' drop rates in the
---- same order, empty for one AtlasLoot has none of }).
+--- same order, empty for one AtlasLoot has none of, "226404:125,,": what they cost in the same way }).
 local function IndexModule(addon, storage, groups)
 	local A = AL()
 	local DR = type(A.Data) == "table" and A.Data.Droprate
@@ -274,6 +288,7 @@ local function IndexModule(addon, storage, groups)
 				-- the same for every item of this boss
 				local detail, ltext = GroupText(inst, bossName)
 				local packed, rates, rated = {}, {}, false
+				local prices, priced = {}, false
 				local npc = I.LootNpc({ addon = addon, content = content, boss = boss })
 				for d = 1, ndiff do
 					local list, typ = Safe(A.ItemDB.GetItemTable, A.ItemDB, addon, content, boss, d)
@@ -297,6 +312,12 @@ local function IndexModule(addon, storage, groups)
 									local pct = npc and type(DR) == "table" and ns.Num(Safe(DR.GetData, DR, npc, id))
 									rates[#packed] = pct and I._.RateText(pct) or ""
 									if pct then rated = true end
+									local cur, much = tonumber(row[3]), tonumber(row[_G.ATLASLOOT_IT_AMOUNT2 or 904])
+									prices[#packed] = tableKind == "Item" and cur and much and much > 0 and ("%d:%d"):format(cur, much) or ""
+									if prices[#packed] ~= "" then
+										priced = true
+										NotePrice(addon .. ":" .. tostring(content) .. ":" .. id, prices[#packed])
+									end
 								end
 							end
 						end
@@ -304,7 +325,7 @@ local function IndexModule(addon, storage, groups)
 				end
 				if groups and #packed > 0 then
 					groups[#groups + 1] = { addon, content, boss, inst, bossName, table.concat(packed, " "), kind, enter, npc,
-						rated and table.concat(rates, ",") or nil }
+						rated and table.concat(rates, ",") or nil, priced and table.concat(prices, ",") or nil }
 				end
 			end
 		end
@@ -415,8 +436,10 @@ local function FromCache(key, done)
 		if type(addon) == "string" and type(packed) == "string" then
 			I.NotePlace(addon, content, g[7], g[8])
 			local detail, ltext = GroupText(tostring(inst), tostring(bossName))
+			local price = type(g[11]) == "string" and (g[11] .. ","):gmatch("([^,]*),")
 			for id, diff, page in packed:gmatch("(%d+)%.(%d+)%.(%d+)") do
 				AddRow(addon, content, boss, tonumber(diff), tonumber(page), tonumber(id), detail, ltext)
+				if price then NotePrice(addon .. ":" .. tostring(content) .. ":" .. id, price()) end
 			end
 		end
 	end, function() done(c) end)
@@ -852,8 +875,10 @@ function I.LootTipMore(e, t)
 		local DR = type(A) == "table" and type(A.Data) == "table" and A.Data.Droprate
 		pct = type(DR) == "table" and ns.Num(Safe(DR.GetData, DR, npc, e.itemID)) or SavedRate(BossGroup(e), e.itemID)
 	end
-	if not (said or pct) then return end
+	local cost = ns.BuyWith and ns.BuyWith.Said(e)
+	if not (said or pct or cost) then return end
 	t:AddLine(" ")
+	if cost then t:AddLine(L["Costs %s"]:format(cost), 1, 1, 1) end
 	if said then t:AddLine((boss or rec.name) .. ": " .. said, 1, 0.82, 0, true) end
 	if pct then
 		local W = ns.OneForAllWorld

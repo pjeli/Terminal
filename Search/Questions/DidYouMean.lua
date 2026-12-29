@@ -400,7 +400,7 @@ function DYM.Rows(text)
 	local scored, said = {}, {}
 	for _, w in ipairs(Words(typed)) do if not STOP[w] then said[#said + 1] = w end end
 	for i, p in ipairs(phrases) do
-		if i % 8 == 0 then Pause() end
+		if i % 2 == 0 then Pause() end -- (each may be measured letter by letter: eight ran a frame over, 1.16.5)
 		-- (one much shorter or longer than the line can't share half of the longer: not compared, most of the work)
 		local n = #Split(p).said
 		local s = (n < #said * DYM.MIN_SCORE or #said < n * DYM.MIN_SCORE) and 0 or DYM.Score(said, p)

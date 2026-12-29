@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.5 (in testing)
+
+**What a currency buys**
+- "What can i buy with undermine reals", "what do prize tickets buy" and "what can i buy with merchant's favor" list what
+  AtlasLoot says each buys, the cheapest first, with the price on the row and how many you have at the bottom. They found nothing.
+- "What can i buy with 100 reals" lists what that many are enough for.
+- An item bought with one of them says its price in its tooltip.
+- Advanced: `buywith:undermine_reals`, `buywith:reals:100`, `sort:buywith`.
+- AtlasLoot's loot is indexed again once, at your next login.
+
 ## 1.16.4 (in testing)
 
 **Fishing in a zone**
