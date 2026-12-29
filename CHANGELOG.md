@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.10 (in testing)
+
+**Where to level Lockpicking**
+- "Where can i level lockpicking" lists the footlockers and other locked chests that give a skill point at your Lockpicking,
+  the surest first: the skill each needs, its zone and how many spots there are. None yet: the next ones, and how much more
+  you need.
+- "Footlockers", "footlockers in wetlands", "nearest footlocker". Enter shows the spot nearest to you on the map, Shift+Enter
+  pins it; the tooltip lists the others.
+- Advanced: `@footlocker` with is:skillup, is:openable, sort:need, sort:distance. Needs Questie, which knows where they stand.
+
 ## 1.16.9 (in testing)
 
 **Your alts and new reputations, asked plainly**

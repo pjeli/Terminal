@@ -104,6 +104,8 @@ Scan.ANSWERS = {
 	Asks("Keybinds", { examples = { "free keys", "free ctrl keys", "whats on f", "what does ctrl 2 do", "spells on my bars without a key", "spells with no keybind" } }),
 	-- "lockboxes i can open", "lockpicking skill ups", "my lockboxes": @lockbox (Providers/Lockboxes.lua, 1.10.1)
 	Asks("Lockboxes", { examples = { "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking" } }),
+	-- "where can i level lockpicking", "nearest footlocker", "footlockers in wetlands": @footlocker (the same file, 1.16.10)
+	Asks("Footlockers", { over = { "Lockboxes", "Zones" }, examples = { "where can i level lockpicking", "footlockers", "nearest footlocker" } }),
 	-- "craftsman's writs", "writs i can craft", "cheapest writs": @writ (Providers/Writs.lua, 1.16.8)
 	Asks("Writs", { examples = { "craftsmans writs", "writs i can craft", "cheapest writs", "alchemy writs", "my writs" } }),
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)

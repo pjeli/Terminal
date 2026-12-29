@@ -117,7 +117,7 @@ local function ColourNow(e)
 end
 local function DiffIs(which) return function(e) return Difficulty(e) ~= nil and ColourNow(e) == which end end
 local function SkillUp(e)
-	if e.kind == "lockbox" then local c = rawget(e, "colourNow") return c == "orange" or c == "yellow" end
+	if e.kind == "lockbox" or e.kind == "footlocker" then local c = rawget(e, "colourNow") return c == "orange" or c == "yellow" end
 	if not Difficulty(e) then return false end
 	local c = ColourNow(e)
 	return c == "orange" or c == "yellow"
@@ -497,18 +497,18 @@ local function DiffOrQuest(which)
 	local recipe = DiffIs(which)
 	return function(e)
 		if e.kind == "quests" then return e.diffName == which end
-		if e.kind == "lockbox" then return rawget(e, "colourNow") == which end -- (its colour at your Lockpicking: Lockboxes.lua)
+		if e.kind == "lockbox" or e.kind == "footlocker" then return rawget(e, "colourNow") == which end -- (its colour at your Lockpicking: Lockboxes.lua)
 		return recipe(e)
 	end
 end
 IS.skillup, IS.orange, IS.yellow = SkillUp, DiffOrQuest("orange"), DiffOrQuest("yellow")
 IS.green = DiffOrQuest("green")
 IS.red = function(e)
-	if e.kind == "lockbox" then return rawget(e, "colourNow") == "red" end -- (a lock too hard for you yet)
+	if e.kind == "lockbox" or e.kind == "footlocker" then return rawget(e, "colourNow") == "red" end -- (a lock too hard for you yet)
 	return e.kind == "quests" and e.diffName == "red"
 end
 -- a lockbox your Lockpicking opens now, one you carry (Lockboxes.lua, 1.10.1)
-IS.openable = function(e) return e.kind == "lockbox" and rawget(e, "openable") == true end
+IS.openable = function(e) return (e.kind == "lockbox" or e.kind == "footlocker") and rawget(e, "openable") == true end
 IS.carried = function(e) return (e.kind == "lockbox" or e.kind == "writ") and rawget(e, "carried") == true end -- (a Writ: Writs.lua, 1.16.8)
 IS.pickable, IS.canopen = IS.openable, IS.openable
 -- a Waylaid Crate one of whose bundles is in your bags and bank now (Crates.lua, 1.10.3)
@@ -532,7 +532,7 @@ local RecipeGrey = DiffIs("grey")
 -- grey: a recipe the window shows grey, or a quest the quest log shows grey for your level (Quests.lua's `grey`)
 IS.grey = function(e)
 	if e.kind == "quests" then return e.grey == true end
-	if e.kind == "lockbox" then return rawget(e, "colourNow") == "grey" end
+	if e.kind == "lockbox" or e.kind == "footlocker" then return rawget(e, "colourNow") == "grey" end
 	return RecipeGrey(e)
 end
 -- quests in a zone you've left behind (its levels, as the world map says them, top out below yours), and the ones to
@@ -810,7 +810,7 @@ local MADE = { "items", "gear", "consumables", "mats", "loot", "lootlog", "store
 local OWN = { "items", "gear", "consumables", "mats" } -- (stacks of yours: bound or not)
 local HELD = { "items", "gear", "stored", "bank", "shared" } -- (copies of yours or your friends': enchanted or not)
 local RECIPES = { "recipes", "professions" } -- (@profession is:skillup searches the recipes too)
-local RECIPE_QUEST = { "recipes", "professions", "quests", "lockbox" } -- (is:orange: a quest's colour too, a lockbox's)
+local RECIPE_QUEST = { "recipes", "professions", "quests", "lockbox", "footlocker" } -- (is:orange: a quest's colour too, a lockbox's)
 -- (done / todo: turned in or not, by the game's record: Questie's quests and achievements; a quest in your log is never
 -- done, so the quest log isn't offered them. Its own: complete (ready to turn in), grey, leftbehind, drop)
 local QUESTS = { "questie", "achievements", "attune", "book", "bis", "writ" } -- (a BiS list's item: done = yours)
@@ -818,21 +818,21 @@ local PEOPLE = { "guild", "friends", "who", "group" }
 local NPC = { "npc" }
 local MAIL = { "mail" }
 local GROUP = { "group" }
-local SPOTS = { "npc", "mailbox", "forge", "anvil", "cookingfire", "moonwell", "dungeon", "raid", "flight" }
+local SPOTS = { "npc", "footlocker", "mailbox", "forge", "anvil", "cookingfire", "moonwell", "dungeon", "raid", "flight" }
 F.APPLIES = {
 	is = {
 		done = QUESTS, todo = QUESTS, complete = { "quests" }, ready = { "spells" }, -- (ready on a quest = complete: offered once)
 		usable = USABLE, equippable = ITEMS, upgrade = UPGRADES, quest = MADE, soulbound = OWN, boe = MADE,
 		enchanted = HELD, unenchanted = HELD, petfood = ITEMS,
 		online = PEOPLE, offline = PEOPLE,
-		craftable = { "recipes", "professions", "writ" }, skillup = { "recipes", "professions", "lockbox" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
-		red = { "quests", "lockbox" }, openable = { "lockbox" }, carried = { "lockbox", "writ" }, fillable = { "crate", "writ" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
+		craftable = { "recipes", "professions", "writ" }, skillup = { "recipes", "professions", "lockbox", "footlocker" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
+		red = { "quests", "lockbox", "footlocker" }, openable = { "lockbox", "footlocker" }, carried = { "lockbox", "writ" }, fillable = { "crate", "writ" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
 		needed = { "items", "gear", "consumables", "mats", "bank" }, bis = { "items", "gear", "loot", "lootlog", "stored", "bank", "shared", "bis", "itemset" },
 		tracked = { "quests" }, untracked = { "quests" }, here = { "quests" }, -- (unneeded, needed: QuestItems.lua's MINE)
 		elite = { "npc" }, rare = { "npc" }, rareelite = { "npc" }, boss = { "npc" }, worldboss = { "npc" },
 		daily = { "questie", "quests" }, repeatable = { "questie", "quests" },
 		foryou = { "questie", "quests" }, cantake = { "questie", "quests" }, itemstart = { "questie" }, started = { "achievements", "quests" },
-		grey = { "recipes", "professions", "quests", "lockbox" }, leftbehind = { "quests" }, drop = { "quests" },
+		grey = { "recipes", "professions", "quests", "lockbox", "footlocker" }, leftbehind = { "quests" }, drop = { "quests" },
 		passive = { "spells" }, unplaced = { "spells" }, nokey = { "spells" }, changed = { "statistics" }, free = { "keybinds" }, unbound = { "keybinds" }, known = { "spells", "classspells" }, ability = { "spells" }, tameable = { "npc" }, tamable = { "npc" }, reward = { "reputation" }, rewards = { "reputation" },
 		canbuy = { "reputation" }, buyable = { "reputation" }, capped = { "currency" },
 		vendor = NPC, trainer = NPC, classtrainer = NPC, proftrainer = NPC, innkeeper = NPC, banker = NPC, repair = NPC,
@@ -864,7 +864,7 @@ F.APPLIES = {
 		name = { "items", "spells", "classspells", "talents", "quests", "recipes" }, level = { "quests", "classspells", "recipes" },
 		damage = { "combatlog" }, line = { "attune" }, owner = { "shared" }, standing = { "reputation" }, progress = { "achievements", "quests" },
 		grey = { "quests" },
-		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" }, xp = { "questie", "quests" }, pays = { "questie", "quests" }, change = { "statistics" },
+		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox", "footlocker" }, xp = { "questie", "quests" }, pays = { "questie", "quests" }, change = { "statistics" },
 		-- (sort:list: the lists that keep an order of their own)
 		list = { "quests", "spells", "history", "buyback", "lootlog", "combatlog", "lockouts", "auctions", "calendar", "groupquests",
 			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox", "leyline", "crate", "bis", "writ" } },
@@ -955,7 +955,7 @@ F.HELP = {
 	{ "skill:tailoring", L["@questie, @quest: the quests that need that profession (skill:any: any one); is:daily, is:repeatable (Questie); \"tailoring quests\", \"daily quests\" in plain words"] },
 	{ "is:elite", L["@npc: an NPC's rank, Questie's: is:elite (rare elites too), is:rare, is:rareelite, is:boss; \"rare mobs near me\", \"elite npcs\" in plain words"] },
 	{ "is:tameable", L["@npc, for a hunter with OneForAll: the beasts you can tame, with their family and the ranks they teach (@npc \"teaches bite 4;\"); @spell is:ability: your pet's abilities, each rank, learned or not"] },
-	{ "near:500", L["@npc, @mailbox, @forge, @anvil, @cookingfire, @moonwell, @dungeon, @raid, @flight: within that many yards of you (near:<300, near:200-800)"] },
+	{ "near:500", L["@npc, @mailbox, @forge, @anvil, @cookingfire, @moonwell, @footlocker, @dungeon, @raid, @flight: within that many yards of you (near:<300, near:200-800)"] },
 	{ "sort:name", L["by name, A to Z; sort:level (the lowest first), sort:ilvl, sort:quality, sort:value, sort:count (the most first): the rows that have it, then the rest"] },
 	{ "sort:-level", L["a - turns a sort round: sort:-level the highest first, sort:-name Z to A, sort:-quality the worst first (not sort:best or plan); Simple mode's Sort turns round when picked again, its arrow saying which way"] },
 	{ "sort:quality,-level", L["several fields: by the first, then on a tie by the next (sort:quality,-level: the best first, the highest level first among equals); Simple mode's Sort takes a then by with Shift"] },
@@ -966,7 +966,7 @@ F.HELP = {
 	{ "sort:need", L["recipes to learn: the least skill needed first (those whose skill isn't known last); sort:cantake: the quests you can take first, then by level, saying what each needs"] },
 	{ "sort:grey", L["your quest log: the grey quests first, then by level (as \"quests to drop\" lists them)"] },
 	{ "sort:list", L["the rows in their list's own order (your quest log's, the spellbook's, the newest first...), not your picks first; a sorted list with no words is listed whole"] },
-	{ "sort:distance", L["NPCs, mailboxes, forges, anvils, cooking fires, moonwells, dungeon and raid entrances and flight paths closest to you first, with how far (the other rows stay, after them); sort:-distance the farthest first, those with no distance known before them, as if infinitely far (sort:nearest and sort:farthest say the same)"] },
+	{ "sort:distance", L["NPCs, mailboxes, forges, anvils, cooking fires, moonwells, footlockers, dungeon and raid entrances and flight paths closest to you first, with how far (the other rows stay, after them); sort:-distance the farthest first, those with no distance known before them, as if infinitely far (sort:nearest and sort:farthest say the same)"] },
 	{ "sort:best", L["with is:upgrade: the biggest upgrades first, by how much each beats what you wear (Simple mode's upgrades sorts so on its own)"] },
 	{ "sort:plan", L["levelling a profession: your recipes that still give skill, by how many times your materials make each (bags and bank; with alts too), vendor-bought materials left out; the footer says the skill they'd give"] },
 	{ "do:use", L["what Enter does, as Simple mode's action words: use cast summon equip wear target link where (do:cast frost nova)"] },

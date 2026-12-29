@@ -13,6 +13,10 @@ local L = ns.L
 -- unlocked. is:openable, is:carried, is:skillup and is:orange... judge them; sort:need is by the skill needed.
 --   "lockboxes i can open", "lockpicking skill ups", "my lockboxes", "lockpicking"   Simple mode's questions (LB.Question)
 
+-- And @footlocker (1.16.10, the player's pick from the 2026-12-29 addon survey): the locked chests that stand in the
+-- world, a row a chest and zone with its nearest spot (QuestieDB's spawns), coloured the same way:
+--   "where can i level lockpicking", "footlockers", "nearest footlocker", "footlockers in wetlands"   (FL.Question)
+
 local Safe, Str, Num, Lower = ns.Safe, ns.Str, ns.Num, ns.Lower
 local SEP = ns.DETAIL_SEP
 
@@ -27,6 +31,13 @@ LB.BOXES = {
 	4632, 1, 6354, 1, 6712, 1, 7209, 1, 16882, 1, 208838, 1, 4633, 25, 4634, 70, 5046, 70, 6355, 70, 7869, 70,
 	16883, 70, 4636, 125, 4637, 175, 13875, 175, 16884, 175, 227937, 175, 4638, 225, 5758, 225, 5759, 225, 5760,
 	225, 13918, 250, 16885, 250, 12033, 275,
+}
+-- 30 chests of the world locked so: { object, Lockpicking needed }, in pairs, by the skill needed
+LB.CHESTS = {
+	3714, 1, 75295, 1, 123330, 1, 123331, 1, 123332, 1, 123333, 1, 178244, 1, 178245, 1, 178246, 1, 181665, 1,
+	4095, 25, 74447, 25, 75296, 70, 105570, 70, 179486, 70, 179487, 70, 179488, 110, 179489, 110, 75297, 125,
+	179490, 150, 179491, 150, 131978, 175, 179492, 175, 179493, 175, 179494, 200, 179496, 225, 179497, 225,
+	153468, 250, 179498, 250, 153469, 275,
 }
 -- end of generated: locks
 
@@ -336,4 +347,148 @@ function LB.None(q)
 	if not rank then return { ns.NoteRow(L["You have no Lockpicking (rogues pick locks)"]) } end
 	if q.up then return { ns.NoteRow(L["No lockbox gives a skill point at Lockpicking %d"]:format(rank)) } end
 	return { ns.NoteRow(L["No lockbox you can open yet"]) }
+end
+
+----------------------------------------------------------------------
+-- The locked chests of the world: where a rogue levels Lockpicking (@footlocker, 1.16.10)
+----------------------------------------------------------------------
+
+local FL = {}
+ns.Footlockers = FL
+FL.SPOTS_SAID = 8 -- (a tooltip lists this many spots)
+
+local function ChestTip(e, t)
+	t:SetText(e.name, 1, 0.82, 0)
+	t:AddLine(ns.Join(SEP, e.zone, #e.spots > 1 and L["%d spots"]:format(#e.spots) or nil), 1, 1, 1)
+	t:AddLine(L["Lockpicking %d to open"]:format(e.need), 1, 1, 1)
+	local rank, total = LB.Skill()
+	if rank then
+		local c = LB.Colour(e.need, rank, total)
+		t:AddLine(total ~= rank and L["Your Lockpicking: %d (%d with gear)"]:format(rank, total) or L["Your Lockpicking: %d"]:format(rank), 1, 1, 1)
+		if c then t:AddLine(LB.HEX[c] .. LB.SAID[c] .. "|r") end
+	else
+		t:AddLine(L["You have no Lockpicking (rogues pick locks)"], 0.62, 0.62, 0.62)
+	end
+	local at = {}
+	for i = 1, math.min(#e.spots, FL.SPOTS_SAID) do at[i] = ("%.1f, %.1f"):format(e.spots[i][1], e.spots[i][2]) end
+	t:AddLine(table.concat(at, "   ") .. (#e.spots > #at and " ..." or ""), 0.8, 0.8, 0.8, true)
+end
+
+--- @footlocker's rows: one a kind of chest (its name and the skill it needs) and zone, at its spot nearest to you, else
+--- the first; by the skill needed, then the zone with the most of them.
+function FL.Rows()
+	local I, QD = ns.Integrations, ns.QuestieData
+	local DB = QD and QD.DB and QD.DB()
+	local out = {}
+	if not (I and I._ and I._.EachSpot and QD.Ready() and DB and DB.QueryObjectSingle) then return out end
+	local here = I.Here and I.Here() or nil
+	local rank, total = LB.Skill()
+	local by = {}
+	for i = 1, #LB.CHESTS - 1, 2 do
+		local id, need = LB.CHESTS[i], LB.CHESTS[i + 1]
+		local name
+		I._.EachSpot(Safe(DB.QueryObjectSingle, id, "spawns"), function(cont, x, y, ui, c)
+			name = name or Str(Safe(DB.QueryObjectSingle, id, "name")) or L["Footlocker"]
+			local key = need .. ":" .. name .. ":" .. ui
+			local row = by[key]
+			local d = here and x and cont == here.cont and math.sqrt((x - here.x) ^ 2 + (y - here.y) ^ 2) or nil
+			if not row then
+				local colour, zone = LB.Colour(need, rank, total), I.ZoneName(ui)
+				row = { key = key, kind = "footlocker", name = name, _lname = Lower(name), zone = zone, ui = ui, need = need, spots = {},
+					icon = ICON, colourNow = colour, color = colour and LB.HEX[colour] or nil,
+					openable = colour ~= nil and colour ~= "red", tooltip = ChestTip, generic = false, pinName = name }
+				by[key] = row
+				out[#out + 1] = row
+			end
+			row.spots[#row.spots + 1] = { c[1], c[2] }
+			if not row.px or (d and (not row.d or d < row.d)) then
+				row.px, row.py, row.wcont, row.wx, row.wy, row.d = c[1], c[2], cont, x, y, d
+			end
+		end, true)
+	end
+	table.sort(out, function(a, b)
+		if a.need ~= b.need then return a.need < b.need end
+		if #a.spots ~= #b.spots then return #a.spots > #b.spots end
+		return a.key < b.key
+	end)
+	for i, e in ipairs(out) do
+		e.order = i
+		e.distNote = ns.Join(SEP, L["Lockpicking %d"]:format(e.need), e.colourNow == "red" and L["needs %d more"]:format(e.need - (total or 0)) or nil,
+			e.zone, #e.spots > 1 and L["%d spots"]:format(#e.spots) or nil)
+		e.detail = e.distNote
+		e.text = Lower("footlocker footlockers strongbox locked chest lockpicking " .. (e.zone or "") .. " " .. (e.zone or ""):gsub("'", ""))
+		out[i] = I.SpotRow(e)
+	end
+	return out
+end
+
+ns:RegisterProvider("footlocker", {
+	label = L["Footlocker"], color = "ffb0a070",
+	aliases = { "footlocker", "footlockers" },
+	namesOnly = true, lazy = true, refreshOnOpen = 60, -- (the nearest spot is where you were)
+	events = { "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL" }, guard = 1,
+	collect = FL.Rows,
+})
+if ns.QuestieData then ns.QuestieData.OnReady(function() ns:Changed("footlocker") end) end
+
+local CHEST = { footlocker = true, footlockers = true, strongbox = true, strongboxes = true }
+local SKILL = { lockpicking = true, lockpick = true, lockpicks = true, locks = true, lock = true }
+local LEARN = { level = true, levelling = true, leveling = true, skill = true, skillup = true, skillups = true, raise = true, practice = true,
+	practise = true, grind = true, farm = true, up = true, increase = true, improve = true, pick = true }
+local NEAR = { nearest = true, closest = true, nearby = true, near = true }
+local FILL = {}
+for w in ([[where what which is are the a an my me i im can could do should to go at in on of for with now best place places spot spots
+	zone zones all list show find open there any good next chests chest need how much from]]):gmatch("%S+") do FILL[w] = true end
+
+--- The question: { level (where to level), near, words (a chest's or a zone's name) }, or nil.
+function FL.Question(text)
+	if not ns.providers.footlocker then return nil end
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	local q, about, skill, learn, where = { words = {} }, false, false, false, false
+	for w in t:gmatch("%S+") do
+		if w == "where" or w == "place" or w == "places" or w == "spots" or w == "zones" or w == "zone" then where = true end
+		if CHEST[w] then about = true
+		elseif SKILL[w] then skill = true
+		elseif LEARN[w] then learn = true
+		elseif NEAR[w] then q.near = true
+		elseif not FILL[w] then q.words[#q.words + 1] = w end
+	end
+	-- ("where can i level lockpicking"; "lockpicking skill ups" alone is the lockboxes', Lockboxes.lua)
+	if not about and not (skill and learn and where) then return nil end
+	q.level = learn or nil
+	if #q.words > 0 then
+		local any = false
+		for _, e in ipairs(ns:GetEntries(ns.providers.footlocker)) do
+			if ns.OneForAll and ns.OneForAll.Has(e, q.words) then any = true break end
+		end
+		if not any then return nil end
+	end
+	return q
+end
+
+--- Its Advanced line: to level, the ones giving skill at your Lockpicking (green too: between two kinds there's nothing
+--- better), the hardest, the surest point, first.
+function FL.Line(q)
+	q = q or {}
+	local parts = { "@footlocker" }
+	if q.level and LB.Skill() then parts[#parts + 1] = "is:skillup|green" end
+	for _, w in ipairs(q.words or {}) do parts[#parts + 1] = w end
+	parts[#parts + 1] = q.near and "sort:distance" or q.level and LB.Skill() and "sort:-need" or "sort:need"
+	return table.concat(parts, " ") .. " "
+end
+FL.Footer = LB.Footer
+
+--- None giving a point now: the next one to come, else that there's none.
+function FL.None(q)
+	local rows = ns:GetEntries(ns.providers.footlocker)
+	if #rows == 0 then return { ns.NoteRow(L["Needs Questie: it knows where the footlockers are"]) } end
+	local rank, total = LB.Skill()
+	if not (q and q.level and rank) then return { ns.NoteRow(L["Nothing has that. Check the spelling, or try other words."]) } end
+	local out = { ns.NoteRow(L["No footlocker gives a skill point at Lockpicking %d"]:format(rank)) }
+	local need
+	for _, e in ipairs(rows) do
+		if e.need > (total or rank) and (not need or e.need == need) then need = e.need; out[#out + 1] = e end
+	end
+	return out
 end

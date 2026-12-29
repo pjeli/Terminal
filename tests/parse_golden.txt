@@ -7123,7 +7123,7 @@ explain: "Everything matching defias brotherhood, Enter: who"
 question: -
 tokens: do i turn defias brotherhood
 sort: -
-kinds: dungeon flight maps quests raid
+kinds: dungeon flight footlocker maps quests raid
 action: Where is  word=where
 place: -
 send: -
@@ -7507,7 +7507,7 @@ explain: "Everything matching linen, then: sources "
 question: -
 tokens: hogger
 sort: -
-kinds: dungeon flight maps quests raid
+kinds: dungeon flight footlocker maps quests raid
 action: Where is  word=where
 place: -
 send: -
@@ -8085,7 +8085,7 @@ question: -
 tokens: -
 filter: soft is:innkeeper  sig=~innkeeper  word=innkeeper
 sort: -
-kinds: dungeon flight maps quests raid
+kinds: dungeon flight footlocker maps quests raid
 action: Where is  word=where
 place: -
 send: -
@@ -8102,7 +8102,7 @@ question: -
 tokens: do i master
 filter: soft is:flight  sig=~flight  word=flight
 sort: -
-kinds: dungeon flight maps quests raid
+kinds: dungeon flight footlocker maps quests raid
 action: Where is  word=where
 place: -
 send: -

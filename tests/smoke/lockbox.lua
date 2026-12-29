@@ -186,3 +186,68 @@ end
 C_Item.GetItemNameByID, C_Item.GetItemCount, ns.Bags.Locations, ns.SpellName, ns.Print = was.name, was.count, was.locs, was.spell, was.print
 _G.C_SkillInfo, _G.IsPlayerSpell, _G.C_TooltipInfo = was.skill, was.known, was.tip
 ns:Changed("lockbox")
+
+-- @footlocker (1.16.10): the world's locked chests, a row a chest and zone at its spot nearest to you, coloured as the
+-- boxes; "where can i level lockpicking"
+do
+	local FL, QD, I, UI = ns.Footlockers, ns.QuestieData, ns.Integrations, T.UI
+	local ids = {}
+	for i = 1, #LB.CHESTS - 1, 2 do ids[LB.CHESTS[i]] = LB.CHESTS[i + 1] end
+	check(ids[179486] == 70 and ids[179488] == 110 and ids[179498] == 250 and not ids[129127], "the chests and their skill; none that's a quest's")
+	local keep = { db = QD.DB, ready = QD.Ready, each = I._.EachSpot, here = I.Here, zone = I.ZoneName, skill = rawget(_G, "C_SkillInfo"), easy = ns.db.easyMode,
+		print = ns.Print }
+	local NAME = { [179486] = "Battered Footlocker", [179488] = "Battered Footlocker", [179498] = "Scarlet Footlocker", [178244] = "Practice Lockbox" }
+	-- (map 11: two spots, the second nearer; map 25: one)
+	local AT = { [179486] = { { 11, 20, 20, 1000 }, { 11, 60, 60, 100 }, { 25, 40, 40, 5000 } }, [179488] = { { 25, 41, 41, 5100 } }, [179498] = { { 22, 80, 30, 9000 } },
+		[178244] = { { 49, 50, 40, 3000 } } }
+	local ready = true
+	QD.Ready = function() return ready end
+	QD.DB = function() return { QueryObjectSingle = function(id, f) if f == "name" then return NAME[id] end return AT[id] end } end
+	I._.EachSpot = function(spawns, fn) for _, s in ipairs(spawns or {}) do fn(0, s[4], 0, s[1], { s[2], s[3] }) end end
+	I.Here = function() return { cont = 0, x = 0, y = 0, ui = 11 } end
+	I.ZoneName = function(ui) return ({ [11] = "Wetlands", [25] = "Hillsbrad Foothills", [22] = "Western Plaguelands", [49] = "Redridge Mountains" })[ui] end
+	local rank = 80
+	_G.C_SkillInfo = { GetSkillLineInfoByID = function() return rank and { rank = rank, modifier = 0, maxRank = 300 } or nil end }
+	local function Names(line)
+		ns:Changed("footlocker")
+		UI.lastScan = nil
+		local out = {}
+		for _, e in ipairs(UI:Search(line)) do out[#out + 1] = tostring(e.name):match("^%S+") .. " " .. tostring(e.zone and e.zone:match("^%S+")) end
+		return table.concat(out, ", "), UI:Search(line)
+	end
+	for _, easy in ipairs({ true, false }) do
+		ns.db.easyMode = easy
+		local got, rows = Names("where can i level lockpicking")
+		check(got == "Battered Wetlands, Battered Hillsbrad, Practice Redridge", "at 80: what gives a point, the hardest first: " .. got)
+		check(rows[1] and #rows[1].spots == 2 and rows[1].px == 60 and rows[1].detail:find(L["%d spots"]:format(2), 1, true) and rows[1].color == LB.HEX.orange,
+			"one row a zone, at the nearer of its two spots: " .. tostring(rows[1] and rows[1].detail))
+		rank = 300
+		got = Names("where can i level lockpicking")
+		check(got == "Scarlet Western", "at 300 only Scarlet is left (green): " .. got)
+		rank = 350
+		_, rows = Names("where can i level lockpicking")
+		check(rows[1] and rows[1].name == L["No footlocker gives a skill point at Lockpicking %d"]:format(350), "none: said: " .. tostring(rows[1] and rows[1].name))
+		rank = 80
+		check(Names("footlockers in hillsbrad") == "Battered Hillsbrad, Battered Hillsbrad", "a zone's, by the skill: " .. Names("footlockers in hillsbrad"))
+		check(Names("nearest footlocker"):find("^Battered Wetlands"), "the nearest first: " .. Names("nearest footlocker"))
+	end
+	rank = nil
+	check(select(1, Names("where can i level lockpicking")):find("Scarlet", 1, true), "no rogue: every one listed")
+	check(FL.Question("lockpicking skill ups") == nil and FL.Question("where to train lockpicking") == nil and FL.Question("where should i level") == nil,
+		"the lockboxes', the trainer's and the zones' questions stay theirs")
+	-- its tooltip, Enter and Shift+Enter: the map and the pin, as any spot's
+	local e = FL.Rows()[2]
+	local tip = { lines = {} }
+	function tip:SetText(s) self.lines[1] = s end
+	function tip:AddLine(s) self.lines[#self.lines + 1] = s end
+	e.tooltip(e, tip)
+	check(table.concat(tip.lines, "\n"):find("20.0, 20.0   60.0, 60.0", 1, true) and e.secure == ns.Maps.SECURE and e.secondary == I.PinObject, "its spots in the tooltip; Enter the map: "
+		.. table.concat(tip.lines, " / "))
+	-- Questie not ready: nothing kept, said
+	ready = false
+	local _, rows = Names("footlockers")
+	check(rows[1] and rows[1].name == L["Needs Questie: it knows where the footlockers are"], "without Questie: said")
+	QD.DB, QD.Ready, I._.EachSpot, I.Here, I.ZoneName, _G.C_SkillInfo, ns.db.easyMode = keep.db, keep.ready, keep.each, keep.here, keep.zone, keep.skill, keep.easy
+	ns:Changed("footlocker")
+	UI.lastScan = nil
+end

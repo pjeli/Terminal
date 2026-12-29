@@ -707,6 +707,10 @@ def biomes(check):
 # (names the client keeps for items that were never handed out: left out)
 UNUSED_ITEM = re.compile(r"^(deprecated|test|\[|zzold|old )", re.I)
 
+# Locked chests holding one quest's item and nothing else (QuestieDB's objectDrops): Benedict's Chest, Cozzle's Footlocker,
+# Ambermill Strongbox, Venture Co. Strongbox, Lucius's Lockbox, Duskwood Chest, Gallywix's Lockbox. No place to level.
+QUEST_CHESTS = {3239, 20691, 103815, 105176, 121264, 123214, 129127}
+
 def locks(check):
     # LockType "PickLock" is the lock a rogue's Pick Lock opens; the spell is the one whose Open Lock effect (33) names
     # that lock type, and its skill line (SkillLineAbility) is Lockpicking. An item's lock (ItemSparse.LockID) needs a
@@ -747,10 +751,26 @@ def locks(check):
     body += f"LB.SKILL_LINE, LB.PICK_LOCK = {line}, {pick}\n"
     body += "-- { item, Lockpicking needed }, in pairs, by the skill needed\n"
     body += "LB.BOXES = {\n" + wrapped([n for b in boxes for n in (b[1], b[0])], "\t") + "}\n"
+    # The locked chests that stand in the world (1.16.10): Mangos Zero's gameobject_template, type 3 (a chest), whose data0
+    # is its lock and data8 the quest it's for (those are left out: opened once, for that quest)
+    with open(cached("mangos-zero/gameobject_template.sql", OBJECTS_SQL), encoding="utf-8", errors="replace") as f:
+        sql = f.read()
+    row = re.compile(r"\((\d+),3,\d+,'((?:[^'\\]|\\.)*)',\d+,\d+,[\d.eE+-]+,((?:\d+,){9})")
+    chests = []
+    for e, name, data in row.findall(sql):
+        d = data.split(",")
+        if d[0] in need and need[d[0]] <= 300 and d[8] == "0" and int(e) not in QUEST_CHESTS:
+            chests.append((need[d[0]], int(e), name.replace("\\'", "'")))
+    chests.sort()
+    if not any("Footlocker" in n for _, _, n in chests):
+        raise SystemExit("no footlocker read: has the table's layout changed?")
+    body += f"-- {len(chests)} chests of the world locked so: {{ object, Lockpicking needed }}, in pairs, by the skill needed\n"
+    body += "LB.CHESTS = {\n" + wrapped([n for b in chests for n in (b[1], b[0])], "\t") + "}\n"
     rel = "Providers/Lockboxes.lua"
     old = read(rel)
     write(rel, old, block(old, "locks", body), check)
     print(f"  {len(boxes)} lockboxes; left out: {', '.join(left) or 'none'}")
+    print(f"  {len(chests)} locked chests: {', '.join(sorted({n for _, _, n in chests}))}")
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Consumables: what each does, from its own spell (1.15.13)
