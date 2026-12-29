@@ -72,14 +72,18 @@ do
 		local set = CN.Cheap()
 		return set ~= nil and set.by[e.key] ~= nil
 	end
-	local function BuyCost(e) return e.kind == "supply" and AN.On() and AN.CostOf(e.itemID) or nil end
+	local function BuyCost(e)
+		if e.kind == "writ" then return ns.Writs.Cost(e) end -- (what it takes to fill one: Writs.lua, 1.16.8)
+		return e.kind == "supply" and AN.On() and AN.CostOf(e.itemID) or nil
+	end
 	F._.KEYS.buycost = function(v)
 		local r = F.MoneyRange(v)
 		return r and function(e) local n = BuyCost(e) return n ~= nil and r(n) or false end
 	end
-	F.APPLIES.buycost = { ["*"] = ON }
+	F.APPLIES.buycost = { ["*"] = { "supply", "writ" } }
 	--- "1g 20s, instead of Elixir of the Mongoose (6g 10s)"
 	local function CostNote(e)
+		if e.kind == "writ" then return nil end -- (its row says it)
 		local cost, set = BuyCost(e), CN.Cheap()
 		local x = set and set.by[e.key]
 		local pick = x and x.pick.key ~= e.key and x.pick
@@ -97,7 +101,7 @@ do
 	F.VALUES.strong, F.APPLIES.strong = { "you", "strength", "agility", "stamina", "intellect", "spirit" }, { ["*"] = ON }
 	A.FIELDS.buycost = { label = L["What it costs"], money = true, num = BuyCost }
 	F.SORTS.buycost = "buycost"
-	F.VALUES.sort[#F.VALUES.sort + 1], F.APPLIES.sort.buycost = "buycost", ON
+	F.VALUES.sort[#F.VALUES.sort + 1], F.APPLIES.sort.buycost = "buycost", { "supply", "writ" }
 	A.FIELDS.strongest = { label = L["Strongest"], num = function(e) return rawget(e, "strongest") end }
 	F.SORTS.strongest = "strongest"
 	F.VALUES.sort[#F.VALUES.sort + 1], F.APPLIES.sort.strongest = "strongest", ON

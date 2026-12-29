@@ -214,6 +214,20 @@ same zones: its counts of named and unnamed areas per type were compared and agr
 | Your Lockpicking | the game, live: `C_SkillInfo.GetSkillLineInfoByID(633)` (its rank, and with gear's bonus) |
 | The colour of a lock at your skill | CMaNGOS (mangos-classic) `Player::UpdateGatherSkill`: Lockpicking is a gathering skill, its chance of a point `SkillGainChance(skill, lock + 100, lock + 50, lock + 25)`: orange below the lock's skill +25 (every time), yellow to +50 (often), green to +100 (seldom), grey after; a lock needing 1 counts as 5. The chances themselves are the server's settings: Terminal says only the colours. |
 
+## Craftsman's Writs
+
+`WR.DATA` in `Providers/Writs.lua`, from `gen_data.py writs` (1.16.8), for `@writ` and "craftsman's writs". Only ids and
+levels are carried: the names are the game's.
+
+| What | Source |
+|---|---|
+| The Writs, their quests, the level to use one | DB2 `ItemSparse` (1.60.1.71619): the items named "Craftsman's Writ: ...", `StartQuestID`, `RequiredLevel` (10, 20, 35). The Argent Dawn's old ones ("Craftsman's Writ - ...") are left out |
+| What each asks for, and the craft | The item of that name a profession's spell makes: DB2 `SpellEffect` (Create Item), `SkillLineAbility`; of two named alike the first one made; a few Writs spell it another way (the closest name, printed by the script). Checked 2026-12-28 against QuestieDB's objectives: all 150 the same item |
+| The tiers' names | The sealed Writs' (Journeyman, Expert, Artisan) |
+| How many it asks for, the money it pays | the game, live: `C_QuestLog.GetQuestObjectives` and `GetQuestLogRewardMoney`, once `RequestLoadQuestByID` has the quest. The 12 Writs seen in a client's quest cache all ask for one, and carry no quest money: gaming sites report "up to" 1g, 2g 50s and 6g since the hotfix of 8 December 2026, not found in the game's data, so Terminal doesn't say it |
+| Done | the game's record: `C_QuestLog.IsQuestFlaggedCompleted` |
+| Who takes it, the reputation | QuestieDB, live (`finishedBy`, `reputationReward`) |
+
 ## Consumables
 
 `CN.DATA` in `Providers/Consumables.lua`, from `gen_data.py consumables` (1.15.13), for `@supply` and "best consumables".

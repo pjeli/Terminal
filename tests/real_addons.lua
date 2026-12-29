@@ -378,6 +378,15 @@ local ok, err = pcall(function()
 		{ "@training", "WhatsTraining", function() return Rows("training") end },
 		{ "@crate", "OneForAll", function() return Rows("crate") end },
 		{ "@leyline", "OneForAll", function() return Rows("leyline") end },
+		{ "Writs whose item Questie names too", "QuestieDB", function()
+			local DB, n = QD.DB(), 0
+			for _, w in ipairs(ns.Writs.DATA) do
+				local o = DB.QueryQuestSingle(w[2], "objectives")
+				for _, it in ipairs(type(o) == "table" and type(o[3]) == "table" and o[3] or {}) do if it[1] == w[3] then n = n + 1 end end
+			end
+			if n < #ns.Writs.DATA then Say("Writs: ", #ns.Writs.DATA - n, " differ from Questie's") end
+			return n
+		end },
 		{ "@bossability", "OneForAll", function() return Rows("bossability") end },
 		{ "@transport", "OneForAll", function() return Rows("transport") end },
 		{ "Library Book rewards", "OneForAll", function() return Count(ns.LibraryBooks.Rewards()) end },

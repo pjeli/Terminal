@@ -1,4 +1,4 @@
-"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|vendormats|consumables|all] [--check]
+"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|vendormats|consumables|writs|all] [--check]
 
 Each table the addon carries about the world is written here from where it comes from (docs/DATA_SOURCES.md says which
 and why), never typed in by hand:
@@ -31,6 +31,8 @@ and why), never typed in by hand:
   consumables Providers/Consumables.lua          CN.DATA          Blizzard's Item, ItemSparse, ItemEffect, SpellEffect,
                                                                    SpellItemEnchantment and others (DB2): what each
                                                                    potion, food, elixir... does, and what it needs
+  writs      Providers/Writs.lua                WR.DATA          Blizzard's ItemSparse, SpellEffect, SkillLineAbility
+                                                                   (DB2): each Craftsman's Writ, what it asks for
 
 Blizzard's tables come from wago.tools' DB2 exports of the client build below (WoW Forever: product "wowf"). What the
 addon decides itself stays in the Lua files and is read from there: which instances WoW Forever has (I.INSTANCES), the
@@ -1038,9 +1040,60 @@ def consumables(check):
     write(rel, old, block(old, "consumables", body), check)
     print("  " + ", ".join(f"{len(rows[p])} {p}" for p in CONS_ORDER))
 
+# ----------------------------------------------------------------------------------------------------------------------
+# Craftsman's Writs: the item each asks for, and the craft that makes it (1.16.8)
+# ----------------------------------------------------------------------------------------------------------------------
+
+WRIT = "Craftsman's Writ: " # (Forever's; the Argent Dawn's old ones are "Craftsman's Writ - ...")
+
+def writs(check):
+    # A Writ names what it asks for ("Craftsman's Writ: Catseye Draught") and starts its quest (ItemSparse.StartQuestID).
+    # The item is the one of that name a profession's spell makes (SpellEffect's Create Item, SkillLineAbility); of two
+    # named alike, the first one made. A few Writs spell it another way ("Elixir of Ogre's Strength"): the closest name.
+    import difflib
+    items = db2("ItemSparse")
+    lines_by = {r["ID"]: r["DisplayName_lang"] for r in db2("SkillLine")}
+    taught = {}
+    for r in db2("SkillLineAbility"):
+        taught.setdefault(r["Spell"], r["SkillLine"])
+    makes = {}
+    for r in db2("SpellEffect"):
+        if r["Effect"] in CONS_CREATE and taught.get(r["SpellID"]) in VENDORMAT_LINES:
+            makes.setdefault(int(r["EffectItemType"]), set()).add(int(r["SpellID"]))
+    def plain(n):
+        return re.sub(r"[^a-z0-9 ]", "", n.lower().replace("'s", ""))
+    by = {}
+    for it in items:
+        if int(it["ID"]) in makes:
+            by.setdefault(plain(it["Display_lang"]), []).append(int(it["ID"]))
+    out, close = [], []
+    for it in items:
+        name = it["Display_lang"]
+        if not name.startswith(WRIT) or it["StartQuestID"] == "0":
+            continue
+        want = plain(name[len(WRIT):])
+        if want not in by:
+            near = difflib.get_close_matches(want, by, 2, 0.88)
+            if not near:
+                raise SystemExit(f"{name}: no crafted item is named like that")
+            close.append(f"{name[len(WRIT):]} = {near[0]}")
+            want = near[0]
+        item = min(by[want])
+        spell = min(makes[item])
+        out.append((int(it["RequiredLevel"]), int(taught[str(spell)]), int(it["ID"]), int(it["StartQuestID"]), item, spell))
+    if len(out) < 100:
+        raise SystemExit(f"only {len(out)} Writs read")
+    out.sort()
+    body = f"-- {len(out)} Writs; { '{' } Writ, its quest, the item it asks for, the spell making that, its skill line, level {'}'}, by level\n"
+    body += "WR.DATA = {\n" + "".join(f"\t{{ {w}, {q}, {i}, {sp}, {line}, {lv} }},\n" for lv, line, w, q, i, sp in out) + "}\n"
+    rel = "Providers/Writs.lua"
+    old = read(rel)
+    write(rel, old, block(old, "writs", body), check)
+    print(f"  {len(out)} Writs; spelt another way: {', '.join(close) or 'none'}; {', '.join(sorted({lines_by[str(o[1])] for o in out}))}")
+
 STEPS = {"flights": flights, "instances": instances, "fishing": fishing, "cookingfires": cookingfires, "music": music, "cvars": cvars,
     "shorthand": shorthand, "legacy": legacy, "biomes": biomes,
-    "locks": locks, "vendormats": vendormats, "consumables": consumables}
+    "locks": locks, "vendormats": vendormats, "consumables": consumables, "writs": writs}
 
 def main(args):
     check = "--check" in args

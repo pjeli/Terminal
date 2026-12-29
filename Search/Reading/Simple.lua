@@ -69,7 +69,7 @@ E.CATEGORIES = {
 	{ id = "stored", label = L["Bank & alts"], kinds = { "stored", "shared" }, icon = "Interface\\Icons\\INV_Misc_Bag_10", was = { "alts" } },
 	{ id = "quests", label = L["Quests"], kinds = { "quests", "questie", "attune", "book" }, icon = "Interface\\GossipFrame\\AvailableQuestIcon" },
 	{ id = "spells", label = L["Spells"], kinds = { "spells", "talents", "training", "classspells" }, icon = "Interface\\Icons\\Spell_Holy_MagicalSentry" },
-	{ id = "crafting", label = L["Crafting"], kinds = { "professions", "recipes", "camp", "enchant", "lockbox", "crate" }, icon = "Interface\\Icons\\Trade_BlackSmithing" },
+	{ id = "crafting", label = L["Crafting"], kinds = { "professions", "recipes", "camp", "enchant", "lockbox", "crate", "writ" }, icon = "Interface\\Icons\\Trade_BlackSmithing" },
 	{ id = "npcs", label = L["NPCs"], kinds = { "npc", "bossability" }, icon = "Interface\\Icons\\INV_Misc_Head_Human_01" },
 	{ id = "places", label = L["Places"], kinds = { "maps", "dungeon", "raid", "flight", "corpse", "transport", "leyline" }, icon = "Interface\\Icons\\INV_Misc_Map_01" },
 	{ id = "loot", label = L["Loot"], kinds = { "loot" }, -- (was "Dungeon loot": quests', crafted, reputation gear too since 1.0.25)
@@ -313,6 +313,10 @@ E.VERBS = {
 	professions = { L["open"], L["link in chat"] }, recipes = { L["show recipe"], L["link in chat"] },
 	addons = AddonVerbs,
 	camp = { L["show recipe"], L["make / use"] },
+	-- (Writs.lua: what it asks for shown, then who takes it)
+	writ = function(e)
+		return ns.Lockboxes.Where(e.itemID) and L["show in bags"] or L["where to get it"], ns.Writs.Taker(e.questID) and ShowVerb() or L["link in chat"]
+	end,
 	crate = { L["what fills it"], L["link in chat"] }, -- (OneForAll's Waylaid Crates: Crates.lua)
 	bis = { L["link in chat"] }, -- (OneForAll's BiS lists: Bis.lua)
 	minimap = function(e) return rawget(e, "shown") and L["hide"] or L["show"] end, -- (an addon's minimap button: MinimapButtons.lua) -- (OneForAll's Waylaid Crates: Crates.lua)

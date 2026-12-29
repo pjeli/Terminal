@@ -171,6 +171,18 @@ Check("enchants: what they take", function()
 	if n == 0 then return nil, "no enchants listed (AtlasLoot or OneForAll has them)" end
 	return #none == 0, ("%d, %d answered by the game, %d with none known%s"):format(n, game, #none, none[1] and (" (" .. table.concat(none, ", ", 1, math.min(3, #none)) .. ")") or "")
 end)
+Check("writs: how many each asks for", function()
+	-- (the first Writ's quest: loaded from the server, so asked again while it's on its way)
+	local WR = ns.Writs
+	local id = WR.DATA[1][2]
+	local n = WR.Need(id)
+	if n then
+		local money = ns.QuestTip.Money(id)
+		return true, ("quest %d asks for %d; money said: %s"):format(id, n, tostring(money or "none"))
+	end
+	if C_QuestLog and C_QuestLog.RequestLoadQuestByID then Safe(C_QuestLog.RequestLoadQuestByID, id) end
+	return false, "quest " .. id .. ": no objective from the game", true
+end)
 Check("fonts: each choice's file", function()
 	local TH, missing = ns.Theme, {}
 	SE.fs = SE.fs or CreateFrame("Frame"):CreateFontString()

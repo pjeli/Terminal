@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.8 (in testing)
+
+**Craftsman's Writs**
+- "Craftsman's writs" lists the ones you haven't handed in, the cheapest to fill first: "in your bags", what the mats cost when
+  you know the recipe, or what one costs at the auction house, whichever is less.
+- "Writs i can craft", "cheapest writs", "alchemy writs", "expert writs", "my writs", "which writs can i turn in" narrow it.
+- The tooltip says how many the customer wants (the game's own number), both costs, what the Writ itself sells for, the
+  reputation and who takes it (with Questie). Enter shows where to get the item, Shift+Enter who takes it, on the map.
+- Advanced: `@writ` with is:todo, is:done, is:carried, is:fillable, is:learned, is:craftable, prof:alchemy, sort:buycost.
+
 ## 1.16.7 (in testing)
 
 **What it costs, on the row**

@@ -509,10 +509,10 @@ IS.red = function(e)
 end
 -- a lockbox your Lockpicking opens now, one you carry (Lockboxes.lua, 1.10.1)
 IS.openable = function(e) return e.kind == "lockbox" and rawget(e, "openable") == true end
-IS.carried = function(e) return e.kind == "lockbox" and rawget(e, "carried") == true end
+IS.carried = function(e) return (e.kind == "lockbox" or e.kind == "writ") and rawget(e, "carried") == true end -- (a Writ: Writs.lua, 1.16.8)
 IS.pickable, IS.canopen = IS.openable, IS.openable
 -- a Waylaid Crate one of whose bundles is in your bags and bank now (Crates.lua, 1.10.3)
-IS.fillable = function(e) return e.kind == "crate" and rawget(e, "fillable") == true end
+IS.fillable = function(e) return (e.kind == "crate" or e.kind == "writ") and rawget(e, "fillable") == true end
 -- your quest items no longer needed (every quest they're for done or shut to you), and those still needed
 -- (Search/Questions/QuestItems.lua, 1.10.4)
 IS.unneeded = function(e) return ns.QuestItems ~= nil and ns.QuestItems.Unneeded(e) end
@@ -813,7 +813,7 @@ local RECIPES = { "recipes", "professions" } -- (@profession is:skillup searches
 local RECIPE_QUEST = { "recipes", "professions", "quests", "lockbox" } -- (is:orange: a quest's colour too, a lockbox's)
 -- (done / todo: turned in or not, by the game's record: Questie's quests and achievements; a quest in your log is never
 -- done, so the quest log isn't offered them. Its own: complete (ready to turn in), grey, leftbehind, drop)
-local QUESTS = { "questie", "achievements", "attune", "book", "bis" } -- (a BiS list's item: done = yours)
+local QUESTS = { "questie", "achievements", "attune", "book", "bis", "writ" } -- (a BiS list's item: done = yours)
 local PEOPLE = { "guild", "friends", "who", "group" }
 local NPC = { "npc" }
 local MAIL = { "mail" }
@@ -825,8 +825,8 @@ F.APPLIES = {
 		usable = USABLE, equippable = ITEMS, upgrade = UPGRADES, quest = MADE, soulbound = OWN, boe = MADE,
 		enchanted = HELD, unenchanted = HELD, petfood = ITEMS,
 		online = PEOPLE, offline = PEOPLE,
-		craftable = RECIPES, skillup = { "recipes", "professions", "lockbox" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
-		red = { "quests", "lockbox" }, openable = { "lockbox" }, carried = { "lockbox" }, fillable = { "crate" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
+		craftable = { "recipes", "professions", "writ" }, skillup = { "recipes", "professions", "lockbox" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
+		red = { "quests", "lockbox" }, openable = { "lockbox" }, carried = { "lockbox", "writ" }, fillable = { "crate", "writ" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
 		needed = { "items", "gear", "consumables", "mats", "bank" }, bis = { "items", "gear", "loot", "lootlog", "stored", "bank", "shared", "bis", "itemset" },
 		tracked = { "quests" }, untracked = { "quests" }, here = { "quests" }, -- (unneeded, needed: QuestItems.lua's MINE)
 		elite = { "npc" }, rare = { "npc" }, rareelite = { "npc" }, boss = { "npc" }, worldboss = { "npc" },
@@ -838,7 +838,7 @@ F.APPLIES = {
 		vendor = NPC, trainer = NPC, classtrainer = NPC, proftrainer = NPC, innkeeper = NPC, banker = NPC, repair = NPC,
 		auctioneer = NPC, questgiver = NPC, stablemaster = NPC, spirithealer = NPC, battlemaster = NPC, weaponmaster = NPC,
 		weaponmasters = NPC, pvpvendor = NPC, pvp = { "npc", "quests" },
-		flightmaster = { "npc", "flight" }, flightpath = { "flight" }, learned = { "flight", "recipes", "professions" },
+		flightmaster = { "npc", "flight" }, flightpath = { "flight" }, learned = { "flight", "recipes", "professions", "writ" },
 		unlearned = { "flight", "recipes", "professions", "missing", "classspells" },
 		unknown = { "flight", "recipes", "professions", "missing", "classspells" },
 		learnable = { "recipes", "professions", "missing" },
@@ -867,7 +867,7 @@ F.APPLIES = {
 		cantake = { "questie", "quests" }, need = { "missing", "recipes", "lockbox" }, xp = { "questie", "quests" }, pays = { "questie", "quests" }, change = { "statistics" },
 		-- (sort:list: the lists that keep an order of their own)
 		list = { "quests", "spells", "history", "buyback", "lootlog", "combatlog", "lockouts", "auctions", "calendar", "groupquests",
-			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox", "leyline", "crate", "bis" } },
+			"attune", "training", "durability", "mail", "group", "book", "transport", "items", "bank", "stored", "lockbox", "leyline", "crate", "bis", "writ" } },
 	near = { ["*"] = SPOTS },
 	fish = { ["*"] = { "maps" } },
 	cast = { ["*"] = { "spells", "classspells" } }, cost = { ["*"] = { "spells", "classspells" } },
@@ -977,6 +977,7 @@ F.HELP = {
 	{ "is:unneeded", L["your quest items (@item, @bank) no longer needed: every quest Questie ties them to is done or one you can never take; is:needed: the ones still needed (in your log, a quest still to do)"] },
 	{ "is:bis", L["with OneForAll or AtlasLoot: items on your spec's pre-raid BiS list (the tree picked in .weights, else your talents'; your class's lists when neither says); @bis lists them, spec:fury another spec's, is:todo the ones you don't have"] },
 	{ "is:fillable", L["Waylaid Crates (@crate, with OneForAll): one of whose bundles is in your bags and bank now; \"> bundles\" lists what fills one"] },
+	{ "is:carried", L["Craftsman's Writs (@writ): carried (you have the Writ), fillable (you have what it asks for), learned (you know its recipe), craftable (the mats too), todo, done; sort:buycost: the cheapest to fill first"] },
 	{ "is:openable", L["lockboxes (@lockbox): openable (your Lockpicking opens it now), carried (you carry one); skillup, orange yellow green grey red: their colour at your skill; sort:need: the least skill first"] },
 	{ "is:todo", L["quests: done todo complete (ready = complete) grey leftbehind drop; achievements: done todo; items: usable equippable quest soulbound boe enchanted unenchanted; recipes: craftable skillup (orange or yellow) orange yellow green grey; mounts, pets, toys: favorite; items, loot: favorite (starred in DungeonJournal)"] },
 	{ "is:ready", L["spells: ready (off cooldown) passive unplaced (not on any bar or key); currencies: capped; NPCs: vendor trainer classtrainer proftrainer flightmaster innkeeper banker repair..."] },
