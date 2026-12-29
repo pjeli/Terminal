@@ -327,7 +327,7 @@ local ok, err = pcall(function()
 	-- as after a login: what the smoke tests' own start left of these put away
 	_G.Questie, _G.QuestieLoader = nil, nil
 	for _, k in ipairs({ "npc", "questie", "mailbox", "forge", "anvil", "cookingfire", "moonwell", "book", "itemset", "transport",
-		"crate", "leyline", "enchant", "bis", "attune", "loot", "training" }) do
+		"crate", "leyline", "enchant", "bis", "bossability", "attune", "loot", "training" }) do
 		ns.providers[k] = nil
 		for i = #ns.providerOrder, 1, -1 do if ns.providerOrder[i] == k then table.remove(ns.providerOrder, i) end end
 	end
@@ -378,6 +378,7 @@ local ok, err = pcall(function()
 		{ "@training", "WhatsTraining", function() return Rows("training") end },
 		{ "@crate", "OneForAll", function() return Rows("crate") end },
 		{ "@leyline", "OneForAll", function() return Rows("leyline") end },
+		{ "@bossability", "OneForAll", function() return Rows("bossability") end },
 		{ "@transport", "OneForAll", function() return Rows("transport") end },
 		{ "Library Book rewards", "OneForAll", function() return Count(ns.LibraryBooks.Rewards()) end },
 		{ "attunement keys", "OneForAll", function() return Count(OA.Attunements.Data()) end },

@@ -86,7 +86,7 @@ do
 		local QD, OA = ns.QuestieData, ns.OneForAll
 		local was = { refused = QD.Refused, questie = QD.HasQuestie, lib = QD.Lib, loaded = OA.Loaded, core = _G.C_AddOns }
 		local Lists = T.KeepLists()
-		for _, k in ipairs({ "crate", "leyline", "bis", "enchant", "transport", "book", "itemset" }) do
+		for _, k in ipairs({ "crate", "leyline", "bossability", "bis", "enchant", "transport", "book", "itemset" }) do
 			ns.providers[k] = nil
 			for i = #ns.providerOrder, 1, -1 do if ns.providerOrder[i] == k then table.remove(ns.providerOrder, i) end end
 		end
@@ -111,7 +111,7 @@ do
 		Is("crates i can fill", "nil") -- (Advanced mode's words are a search)
 		ns.db.easyMode = true
 		for _, s in ipairs({ "waylaid crates", "crates i can fill", "cheapest crate for favor", "plan for 1000 favor", "nearest leyline",
-			"leylines in ashenvale", "ley lines", "where are the convergences", "nearest boat", "zeppelin to orgrimmar", "boats",
+			"leylines in ashenvale", "ley lines", "where are the convergences", "nearest boat", "zeppelin to orgrimmar", "boats", "hyjal boss abilities",
 			"when does the next boat to auberdine leave" }) do Is(s, "Install OneForAll for this.") end
 		Is("best in slot trinkets", "Install OneForAll or AtlasLoot for this.")
 		Is("my bis", "Install OneForAll or AtlasLoot for this.")

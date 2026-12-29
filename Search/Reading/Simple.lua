@@ -70,7 +70,7 @@ E.CATEGORIES = {
 	{ id = "quests", label = L["Quests"], kinds = { "quests", "questie", "attune", "book" }, icon = "Interface\\GossipFrame\\AvailableQuestIcon" },
 	{ id = "spells", label = L["Spells"], kinds = { "spells", "talents", "training", "classspells" }, icon = "Interface\\Icons\\Spell_Holy_MagicalSentry" },
 	{ id = "crafting", label = L["Crafting"], kinds = { "professions", "recipes", "camp", "enchant", "lockbox", "crate" }, icon = "Interface\\Icons\\Trade_BlackSmithing" },
-	{ id = "npcs", label = L["NPCs"], kinds = { "npc" }, icon = "Interface\\Icons\\INV_Misc_Head_Human_01" },
+	{ id = "npcs", label = L["NPCs"], kinds = { "npc", "bossability" }, icon = "Interface\\Icons\\INV_Misc_Head_Human_01" },
 	{ id = "places", label = L["Places"], kinds = { "maps", "dungeon", "raid", "flight", "corpse", "transport", "leyline" }, icon = "Interface\\Icons\\INV_Misc_Map_01" },
 	{ id = "loot", label = L["Loot"], kinds = { "loot" }, -- (was "Dungeon loot": quests', crafted, reputation gear too since 1.0.25)
 		icon = "Interface\\Icons\\INV_Box_02" },
@@ -298,7 +298,7 @@ E.VERBS = {
 		if rawget(e, "fromTrainerSpells") then return L["who teaches it"], L["link in chat"] end
 		return L["show in What's Training"], L["who teaches it"]
 	end,
-	classspells = { L["Wowhead link"], L["link in chat"] },
+	classspells = { L["Wowhead link"], L["link in chat"] }, bossability = { L["Wowhead link"], L["link in chat"] },
 	addonoptions = AddonOptionVerbs,
 	quests = QuestVerbs,
 	altrecipe = { L["its mats"], L["link in chat"] }, -- (AltRecipes.lua)

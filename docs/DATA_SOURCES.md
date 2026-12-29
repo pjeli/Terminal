@@ -255,7 +255,7 @@ of December 11, 2026 made them an hour): Terminal doesn't say them.
   (Questie's dungeon doors), Terminal reads it in the game through that addon's public interface, and says so in chat
   when it can't. OneForAll - Forever has no interface: its tables (Library Books, hunter pets, the armory, the
   Merchant's Favor recipes, boats and roads, drop chances, gear value, the reagents' skinning, fishing and disenchanting
-  sources) are read in the game from its namespace, each
+  sources, the raid bosses' abilities) are read in the game from its namespace, each
   checked first, while it's installed (Providers/Integrations/OneForAll/OneForAll.lua), never copied into Terminal.
   AtlasLoot's token data (what a token turns into) is read through its `AtlasLoot.Data.Token` functions in the game,
   and its item sets (without OneForAll, 1.4.9) through `AtlasLoot.Data.ItemSet` and its set pages; a dungeon set's class

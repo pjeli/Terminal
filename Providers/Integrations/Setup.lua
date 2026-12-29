@@ -329,6 +329,10 @@ I.ADDONS[#I.ADDONS + 1] = { name = "AtlasLootEnchants", label = "AtlasLoot", als
 	kinds = { enchant = true, enchants = true, enchantment = true, enchantments = true }, words = { enchants = true, enchantments = true },
 	-- ("enchant for my weapon")
 	asks = function(line) return line:find("%f[%w]enchant for ") ~= nil end }
+-- (1.16.6: "hyjal boss abilities", "raid boss mechanics")
+I.ADDONS[#I.ADDONS + 1] = { name = "OneForAllBossAbilities", label = "OneForAll", missing = function() return not ns.providers.bossability end,
+	kinds = { bossability = true, bossabilities = true, bossspell = true, bossspells = true },
+	asks = function(_, words) return (words.boss or words.bosses) and (words.abilities or words.mechanics or words.spells) or false end }
 local BY_NAME = {}
 for _, a in ipairs(I.ADDONS) do BY_NAME[a.name] = a end
 

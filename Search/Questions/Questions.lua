@@ -283,6 +283,8 @@ Scan.ANSWERS = {
 	-- "summoned bosses in blackrock spire", "which bosses are summoned": OneForAll's (Providers/Integrations/OneForAll/Bosses.lua)
 	Asks("OneForAllBosses", { examples = { "summoned bosses in blackrock spire", "which bosses are summoned" },
 		custom = "OneForAll's bosses aren't a list: one row per boss, its level and type" }),
+	-- "onyxia abilities", "what does bandalar do", "hyjal boss abilities", "who casts flame breath": @bossability (the same file)
+	Asks("BossAbilities", { over = { "Chains", "InstanceBosses" }, examples = { "onyxia abilities", "hyjal boss abilities", "what does onyxia do" } }),
 	-- "where is my body", "my corpse", "where did i die": Corpse.lua (and the nearest spirit healers)
 	Asks("Corpse", { examples = { "where is my body", "my corpse" }, custom = "your corpse, then the nearest spirit healers" }),
 	-- "durability", "repair cost", "what needs repair", "broken gear": Durability.lua

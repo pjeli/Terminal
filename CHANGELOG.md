@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.6 (in testing)
+
+**Raid boss abilities** (with OneForAll)
+- "Onyxia abilities", "what does bandalar do", "hyjal boss abilities" and "raid boss abilities" list what the bosses of Barrow
+  Deeps, Hyjal Summit and Onyxia's Lair cast, each with the game's own text. "Who casts flame breath" finds the boss.
+- Enter shows an ability's Wowhead page, Shift+Enter links it in chat.
+- A boss OneForAll has no abilities of is said so.
+- Advanced: `@bossability`, `boss:onyxia`, `boss:hyjal`.
+
 ## 1.16.5 (in testing)
 
 **What a currency buys**

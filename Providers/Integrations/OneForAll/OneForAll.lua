@@ -16,6 +16,7 @@ local I = ns.Integrations
 --                                         loot drop chances (World.lua)
 --   FAVOR_CRATES, FavorCalc               @crate: the Waylaid Crates, "> bundles", its plan for an amount of Favor (Crates.lua)
 --   SKYBORNE_SPOTS                        @leyline: the Ley Lines and Elemental Convergences (Skyborne.lua)
+--   BOSS_ABILITIES                        @bossability: what the open raids' bosses cast (Bosses.lua)
 --   GearValue, GearIndex                  is:upgrade judged by OneForAll's gear value, its suggested gear (Upgrades.lua)
 --   UI.panels, OpenPanel                  its window's tabs as @panel rows (below): through its public API where
 --                                         it has one (GetTabs, OpenTab; 1.12.3), its list only for their names
