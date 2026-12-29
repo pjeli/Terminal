@@ -209,6 +209,21 @@ Check("looks: which you have", function()
 	return asked > 0 and #new == 0, ("%d worn, %d with a look; said to be new: %s; loot sampled: %d new, %d not, %d waiting"):format(worn, asked,
 		#new > 0 and table.concat(new, ", ") or "none", yes, no, wait)
 end)
+Check("rotations: every spell in the game", function()
+	-- (ids from the client's files; the game must know each, by the same name on an English client. 1.16.16)
+	local RO, gone, other, n, mine, known = ns.Rotations, {}, {}, 0, 0, 0
+	for name in pairs(RO.SPELLS) do
+		n = n + 1
+		local said = ns.SpellName(RO.Spell(name).ids[1])
+		if not said then gone[#gone + 1] = name elseif said ~= name and GetLocale():sub(1, 2) == "en" then other[#other + 1] = name .. " = " .. said end
+	end
+	local me = ns.ClassToken()
+	for _, e in ipairs(Entries("rotation")) do
+		if e.classFile == me then mine = mine + 1; known = known + (rawget(e, "known") and 1 or 0) end
+	end
+	return #gone == 0 and #other == 0 and mine > 0, ("%d spells; unknown to the game: %s; named otherwise: %s; your class: %d steps, you have %d"):format(n,
+		#gone > 0 and table.concat(gone, ", ") or "none", #other > 0 and table.concat(other, ", ") or "none", mine, known)
+end)
 Check("fonts: each choice's file", function()
 	local TH, missing = ns.Theme, {}
 	SE.fs = SE.fs or CreateFrame("Frame"):CreateFontString()

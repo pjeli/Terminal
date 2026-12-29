@@ -517,9 +517,16 @@ IS.fillable = function(e) return (e.kind == "crate" or e.kind == "writ") and raw
 -- (Search/Questions/QuestItems.lua, 1.10.4)
 IS.unneeded = function(e) return ns.QuestItems ~= nil and ns.QuestItems.Unneeded(e) end
 -- is:bis: on your spec's pre-raid BiS list (OneForAll's: Providers/Integrations/OneForAll/Bis.lua; a search makes its
--- test once, KEYS.is); spec:fury: @bis's rows of that spec
+-- test once, KEYS.is); spec:fury: @bis's rows of that spec, @rotation's (Providers/Rotations.lua)
 IS.bis = function(e) return ns.Bis ~= nil and ns.Bis.Filter()(e) end
-KEYS.spec = function(v) return ns.Bis and ns.Bis.SpecFilter(v) or nil end
+KEYS.spec = function(v)
+	local bis, rotation = ns.Bis and ns.Bis.SpecFilter(v), ns.Rotations and ns.Rotations.SpecFilter(v)
+	if not (bis or rotation) then return nil end
+	return function(e)
+		local f = e.kind == "rotation" and rotation or bis
+		return f and f(e) or false
+	end
+end
 IS.needed = function(e) return ns.QuestItems ~= nil and ns.QuestItems.Needed(e) end
 IS.leftover, IS.obsolete = IS.unneeded, IS.unneeded
 -- quests the tracker shows (the game's, or Questie's), and those where you are (QuestTrack.lua)
@@ -833,14 +840,14 @@ F.APPLIES = {
 		daily = { "questie", "quests" }, repeatable = { "questie", "quests" },
 		foryou = { "questie", "quests" }, cantake = { "questie", "quests" }, itemstart = { "questie" }, started = { "achievements", "quests" },
 		grey = { "recipes", "professions", "quests", "lockbox", "footlocker" }, leftbehind = { "quests" }, drop = { "quests" },
-		passive = { "spells" }, unplaced = { "spells" }, nokey = { "spells" }, changed = { "statistics" }, free = { "keybinds" }, unbound = { "keybinds" }, known = { "spells", "classspells", "camp" }, ability = { "spells" }, tameable = { "npc" }, tamable = { "npc" }, reward = { "reputation" }, rewards = { "reputation" },
+		passive = { "spells" }, unplaced = { "spells" }, nokey = { "spells" }, changed = { "statistics" }, free = { "keybinds" }, unbound = { "keybinds" }, known = { "spells", "classspells", "camp", "rotation" }, ability = { "spells" }, tameable = { "npc" }, tamable = { "npc" }, reward = { "reputation" }, rewards = { "reputation" },
 		canbuy = { "reputation" }, buyable = { "reputation" }, capped = { "currency" },
 		vendor = NPC, trainer = NPC, classtrainer = NPC, proftrainer = NPC, innkeeper = NPC, banker = NPC, repair = NPC,
 		auctioneer = NPC, questgiver = NPC, stablemaster = NPC, spirithealer = NPC, battlemaster = NPC, weaponmaster = NPC,
 		weaponmasters = NPC, pvpvendor = NPC, pvp = { "npc", "quests" },
 		flightmaster = { "npc", "flight" }, flightpath = { "flight" }, learned = { "flight", "recipes", "professions", "writ", "camp" },
 		unlearned = { "flight", "recipes", "professions", "missing", "classspells" },
-		unknown = { "flight", "recipes", "professions", "missing", "classspells", "camp" },
+		unknown = { "flight", "recipes", "professions", "missing", "classspells", "camp", "rotation" },
 		learnable = { "recipes", "professions", "missing" },
 		cod = MAIL, expiring = MAIL, unread = MAIL, returned = MAIL, auction = { "mail", "auctions" }, money = { "mail", "auctions" },
 		sent = MAIL, incoming = { "auctions" },
@@ -873,8 +880,8 @@ F.APPLIES = {
 	cast = { ["*"] = { "spells", "classspells" } }, cost = { ["*"] = { "spells", "classspells" } },
 	range = { ["*"] = { "spells", "classspells" } }, cd = { ["*"] = { "spells", "classspells" } },
 	cooldown = { ["*"] = { "spells", "classspells" } },
-	class = { ["*"] = { "talents", "attune", "spells", "classspells", "itemset" } },
-	spec = { ["*"] = { "bis" } },
+	class = { ["*"] = { "talents", "attune", "spells", "classspells", "itemset", "rotation" } },
+	spec = { ["*"] = { "bis", "rotation" } },
 	trainer = { ["*"] = NPC },
 	dura = { ["*"] = { "durability" } }, durability = { ["*"] = { "durability" } },
 	reward = { ["*"] = { "questie", "quests" } }, rewards = { ["*"] = { "questie", "quests" } }, -- (Rewards.lua)

@@ -291,6 +291,9 @@ Scan.ANSWERS = {
 	-- Providers/Integrations/OneForAll/Bis.lua, 1.12.6)
 	Asks("Bis", { examples = { "my bis", "bis for my spec", "bis im missing", "bis trinkets", "bis for fire mage" },
 		custom = "another class's lists: @bis holds your class's" }),
+	-- "my rotation", "fury warrior rotation", "frost mage aoe rotation", "combat rogue opener": @rotation (Providers/Rotations.lua, 1.16.16)
+	Asks("Rotations", { over = { "ClassSpells", "Group" }, examples = { "my rotation", "fury warrior rotation", "frost mage aoe rotation", "combat rogue opener",
+		"frostfire mage rotation", "shadow priest priority" } }),
 	-- "best consumables", "best healing potion", "best agility food": the strongest you can use now (BestConsumables.lua)
 	Asks("BestConsumables", { over = { "Group" }, examples = { "best consumables", "best healing potion", "best food", "best agility elixir", "cheap consumables", "cheap healing potion" } }),
 	-- "what can my pet eat", "who sells pet food", "nearest pet food vendor": a hunter's pet's food (@item is:petfood,

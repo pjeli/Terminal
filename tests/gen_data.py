@@ -1,4 +1,4 @@
-"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|vendormats|consumables|writs|all] [--check]
+"""Terminal's game data, made again from its sources: python tests/gen_data.py [flights|instances|fishing|cookingfires|music|cvars|legacy|biomes|locks|vendormats|consumables|writs|camps|uses|rotations|all] [--check]
 
 Each table the addon carries about the world is written here from where it comes from (docs/DATA_SOURCES.md says which
 and why), never typed in by hand:
@@ -33,6 +33,9 @@ and why), never typed in by hand:
                                                                    potion, food, elixir... does, and what it needs
   writs      Providers/Writs.lua                WR.DATA          Blizzard's ItemSparse, SpellEffect, SkillLineAbility
                                                                    (DB2): each Craftsman's Writ, what it asks for
+  rotations  Providers/Rotations.lua             RO.SPELLS        Blizzard's SpellName, Spell, SkillLineAbility,
+                                                                   SpellCooldowns, TraitDefinition (DB2):
+                                                                   the ids of the spells the rotations there name
 
 Blizzard's tables come from wago.tools' DB2 exports of the client build below (WoW Forever: product "wowf"). What the
 addon decides itself stays in the Lua files and is read from there: which instances WoW Forever has (I.INSTANCES), the
@@ -1280,9 +1283,72 @@ def uses(check):
     write(rel, old, block(old, "uses", body), check)
     print(f"  {len(seen)} items, {len(rows)} things they do")
 
+# ----------------------------------------------------------------------------------------------------------------------
+# Rotations: the ids of the spells the hand-written lists name (1.16.16)
+# ----------------------------------------------------------------------------------------------------------------------
+
+CLASS_MASK = dict(WARRIOR=1, PALADIN=2, HUNTER=4, ROGUE=8, PRIEST=16, SHAMAN=64, MAGE=128, WARLOCK=256, DRUID=1024)
+ROT_NAMED = {"Shadow Trance": 17941, "Clearcasting": 16870} # (procs no line of the class's has: by their ids)
+
+def rotations(check):
+    # RO.LISTS is read from the Lua file: a step's spell, and the one a condition names ("at 3 Heating Up"). A spell's ids
+    # are its class's (SkillLineAbility: its mask, or none in a line of the class's), and its talent's, by rank: the talent's first of a rank, then the
+    # lowest; one without the cooldown others of its rank have is what they set off. A name the class doesn't have fails.
+    rel = "Providers/Rotations.lua"
+    old = read(rel)
+    text = old[old.index("RO.LISTS = {"):old.index("-- generated: tests/gen_data.py rotations")]
+    want, klass = {}, None
+    for m in re.finditer(r'class = "(\w+)"|"([A-Z][^"]*)"', text):
+        if m.group(1):
+            klass = m.group(1)
+            continue
+        step, *conds = m.group(2).split("|")
+        for n in [step] + [c.group(1) for c in (re.match(r"[a-z]+ (?:\d+ )?([A-Z].*)$", x) for x in conds) if c]:
+            if want.setdefault(n, klass) != klass:
+                raise SystemExit(f"{n}: two classes' lists name it")
+    by, sub, lines, books, cd, talent = {}, {}, {}, {}, set(), set()
+    for r in db2("SpellName"):
+        if r["Name_lang"] in want:
+            by.setdefault(r["Name_lang"], []).append(int(r["ID"]))
+    named = {i for ids in by.values() for i in ids}
+    for r in db2("Spell"):
+        if int(r["ID"]) in named:
+            sub[int(r["ID"])] = r["NameSubtext_lang"]
+    for r in db2("SkillLineAbility"):
+        lines.setdefault(int(r["Spell"]), []).append((r["SkillLine"], int(r["ClassMask"])))
+        for k, m in CLASS_MASK.items():
+            if int(r["ClassMask"]) & m:
+                books.setdefault(k, set()).add(r["SkillLine"])
+    for r in db2("SpellCooldowns"):
+        if int(r["RecoveryTime"]) or int(r["CategoryRecoveryTime"]):
+            cd.add(int(r["SpellID"]))
+    for r in db2("TraitDefinition"):
+        talent.update((int(r["SpellID"]), int(r["VisibleSpellID"])))
+    out = []
+    for n, klass in sorted(want.items()):
+        if n in ROT_NAMED:
+            out.append((n, [ROT_NAMED[n]], False))
+            continue
+        def its(i, mask=CLASS_MASK[klass], book=books[klass]):
+            return i in talent or any(m & mask or (m == 0 and ln in book) for ln, m in lines.get(i, ()))
+        own = [i for i in by.get(n, ()) if its(i)]
+        single = [i for i in own if i in talent and not sub[i].startswith("Rank ")] # (a talent of one rank: that alone)
+        own = single or [i for i in own if sub[i].startswith("Rank ")] or own
+        if not own:
+            raise SystemExit(f"{n}: no spell of the {klass.lower()}'s is named that in {BUILD}")
+        rank = {i: int(re.sub(r"\D", "", sub[i]) or 0) for i in own}
+        own = [i for i in own if i in talent or i in cd or not any(j in cd and rank[j] == rank[i] for j in own)]
+        own.sort(key=lambda i: (rank[i], i not in talent, i))
+        out.append((n, own, any(i in talent for i in own)))
+    body = f"-- {len(out)} spells: each one's ids by rank, the likeliest of a rank first; t: a talent\n"
+    body += "RO.SPELLS = {\n" + "".join(f'\t["{n}"] = "{" ".join(map(str, ids))}{" t" if t else ""}",\n' for n, ids, t in out) + "}\n"
+    write(rel, old, block(old, "rotations", body), check)
+    print(f"  {len(out)} spells the rotations name, {sum(1 for o in out if o[2])} talents")
+
 STEPS = {"flights": flights, "instances": instances, "fishing": fishing, "cookingfires": cookingfires, "music": music, "cvars": cvars,
     "shorthand": shorthand, "legacy": legacy, "biomes": biomes,
-    "locks": locks, "vendormats": vendormats, "consumables": consumables, "writs": writs, "camps": camps, "uses": uses}
+    "locks": locks, "vendormats": vendormats, "consumables": consumables, "writs": writs, "camps": camps, "uses": uses,
+    "rotations": rotations}
 
 def main(args):
     check = "--check" in args

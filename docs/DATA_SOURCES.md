@@ -287,10 +287,26 @@ on water". Only ids and numbers: what an item does in full is its own tooltip.
 | Lasts, level, skill, classes | `SpellDuration`, `ItemSparse`; the side, by the item's name (the client marks none) |
 | Where it is from | asked at runtime as the consumables': Questie, and `SkillLineAbility` for what's crafted |
 
+## Damage rotations
+
+`RO.LISTS` in `Providers/Rotations.lua` (1.16.16), for `@rotation` and "fury warrior rotation": the order each of the 20
+damage specs casts in, on one target and on several, and when its cooldowns go. It is written by hand, in Terminal's own
+words: which spell, in which place, on what condition. No guide's text is carried, and Enter on a row gives the guide's
+address, where the reasons are.
+
+| What | Source |
+|---|---|
+| The order and the conditions | Wowhead's WoW Forever guides, `wowhead.com/forever/guide/classes/<class>/<spec>/rotation-cooldowns-pve-dps`, each opened one at a time in a browser and read on 29 December 2026, no script (the player's own choice of source). `date` in each list is the guide's "Updated" |
+| Checked against | Method's, `method.gg/wow-forever/class-guides/<spec>-<class>/rotation-and-playstyle`, the same day. They agree on what is cast; where the order or a number differs (Fury's Execute before Whirlwind, Arms' Overpower first, a few rage and mana limits) Wowhead's is kept |
+| The spells' ids | `gen_data.py rotations`: DB2 `SpellName`, `Spell` (the rank), `SkillLineAbility` (the class), `TraitDefinition` (talents), `SpellCooldowns`. A name the class doesn't have in the client's build stops it |
+| Names, icons, tooltips, what you know | the game, live |
+
+To bring a list up to date: read its guide again, change the steps and the `date`, then `python tests/gen_data.py rotations`.
+
 ## Not used
 
 - Wowhead: its robots.txt doesn't allow automated reading, and it has no public interface. (Single pages are looked at by
-  hand to check a doubt; no data comes from it.)
+  hand to check a doubt; the rotations' order above is the one thing taken from it, read by hand.)
 - Other addons' tables: Terminal doesn't copy another addon's data. Where another addon has what Terminal needs
   (Questie's dungeon doors), Terminal reads it in the game through that addon's public interface, and says so in chat
   when it can't. OneForAll - Forever has no interface: its tables (Library Books, hunter pets, the armory, the

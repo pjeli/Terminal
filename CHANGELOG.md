@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.16 (in testing)
+
+- **Damage rotations for every spec.** "My rotation", "fury warrior rotation", "frost mage aoe rotation", "combat rogue
+  opener": what each of the 20 damage specs casts first, on one target and on several, with when each step is due and what
+  you do not know yet marked. Enter gives the Wowhead guide it follows. Some specs have a second way to play, which the
+  line under the results names ("frostfire mage rotation"). In Advanced mode: `@rotation` with `spec:`, `class:`, `part:`
+  and `build:`. (A new file: restart the game once.)
+
 ## 1.16.15 (in testing)
 
 **Loot that was missing until the game named it**
