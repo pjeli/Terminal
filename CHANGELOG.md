@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.4 (in testing)
+
+**Fishing in a zone**
+- "Fishing skill for feralas", "what can i fish in tanaris" and "fishing here" answer with that zone's fishing skill beside
+  yours, then the fish OneForAll knows are caught there. They found nothing.
+- "Where to fish stonescale eel" and "where do i catch stonescale eel" list the zones it's caught in, with the skill each needs.
+
 ## 1.16.3 (in testing)
 
 **Where to learn a weapon skill**

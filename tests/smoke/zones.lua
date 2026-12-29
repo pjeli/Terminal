@@ -18,7 +18,7 @@ do
 	local k2, l2 = Z.Question("dungeon for 25")
 	check(k2 == "dungeon" and l2 == 25, "zones: 'dungeon for 25'")
 	check(not Q("dungeon") and not Q("fishing") and not Q("where is hogger") and not Q("where do i turn in hogger quest")
-		and not Q("fishing trainer") and not Q("best sword") and not Q("where to fish in feralas")
+		and not Q("fishing trainer") and not Q("best sword")
 		and not Q("@dungeon lvl:25") and not Q(".help where should i level") and not Q("nearest dungeon"),
 		"zones: searches that look like questions stay searches")
 end
@@ -66,6 +66,50 @@ do
 		local dup = false
 		for _, r in ipairs(d) do if names[r.name] then dup = true end names[r.name] = true end
 		check(not dup, "zones: one row per dungeon")
+	end
+
+	-- (1.16.4) one zone's fishing: the skill it needs beside yours, then the fish OneForAll knows are caught there; the
+	-- zone by its name, a part of it after "in" or "for", its shorthand, or where you are
+	do
+		local function Zone(text) local k, z = Z.Question(text) return k == "fishzone" and z.name or nil end
+		for text, want in pairs({ ["fishing skill for feralas"] = "Feralas", ["what can i fish in tanaris"] = "Tanaris",
+			["feralas fishing"] = "Feralas", ["Fishing level for the barrens?"] = "The Barrens", ["fishing in barrens"] = "The Barrens",
+			["how much fishing do i need for un'goro crater"] = "Un'Goro Crater", ["where can i fish in stv"] = "Stranglethorn Vale",
+			["fishing in stranglethorn"] = "Stranglethorn Vale", ["what can i catch in azshara"] = "Azshara", ["feralas fish"] = "Feralas" }) do
+			check(Zone(text) == want, "zones: " .. text .. ": " .. tostring(Zone(text)))
+		end
+		for _, text in ipairs({ "swamp fish", "fishing trainer in feralas", "fishing quests in feralas", "feralas", "fish feast",
+			"fishing skill", "quests in feralas" }) do
+			check(Zone(text) == nil, "zones: " .. text .. ": not a zone's fishing")
+		end
+		local cm, here = rawget(_G, "C_Map"), 1444
+		_G.C_Map = setmetatable({ GetBestMapForUnit = function() return here end }, { __index = cm or {} })
+		check(Zone("what can i fish here") == "Feralas", "zones: here: the zone you're in: " .. tostring(Zone("what can i fish here")))
+		here = nil
+		check(Zone("fishing here") == nil, "zones: here, not known: a search")
+		_G.C_Map = cm
+
+		_G.GetProfessions = function() return nil, nil, nil, 4 end
+		_G.GetProfessionInfo = function(i) if i == 4 then return "Fishing", nil, 230, 300, 0, 0, 356 end end
+		local RS = ns.OneForAll.Reagents
+		local data, names = RS.Data, C_Item.GetItemNameByID
+		RS.Data = function() return { raw = { [13422] = { f = "Tanaris, Azshara" }, [13759] = { f = "Moonglade" }, [13756] = { f = "Feralas" } }, n = 3 } end
+		C_Item.GetItemNameByID = function(id) return ({ [13422] = "Stonescale Eel", [13759] = "Raw Nightfin Snapper", [13756] = "Raw Summer Bass" })[id] or names(id) end
+		local fr, fn = Z.Answer(Z.Question("fishing skill for feralas"))
+		check(#fr == 2 and fr[1].mapID == 1444 and fr[1].detail:find("Fishing 205 (330 in places)", 1, true)
+			and fr[1].detail:find("deeper spots need 330", 1, true) and fr[2].itemID == 13756 and fn == "Your fishing: 230",
+			"zones: Feralas's skill, then its fish: " .. tostring(fr[1] and fr[1].detail) .. " / " .. #fr)
+		local tr = Z.Answer(Z.Question("what can i fish in tanaris"))
+		check(#tr == 2 and tr[1].detail:find("yours is enough", 1, true) and tr[2].itemID == 13422, "zones: Tanaris: yours is enough, the eel")
+		RS.Data, C_Item.GetItemNameByID = data, names
+		local top = ns.Questions.Ranked("what can i fish in tanaris")[1]
+		check(top and top.a.id == "Zones", "zones: asked before the chains: " .. tostring(top and top.a.id))
+		-- a fish by name: where it's caught, the chain's
+		check(ns.Pipes.Canonical("where to fish stonescale eel") == "stonescale eel > sources"
+			and ns.Pipes.Canonical("where do i catch stonescale eel") == "stonescale eel > sources"
+			and ns.Pipes.Canonical("where should i fish") == nil and ns.Pipes.Canonical("where can i fish") == nil,
+			"where to fish <a fish>: its sources")
+		_G.GetProfessions = function() return end
 	end
 
 	-- through the search: the answer, and its footer note

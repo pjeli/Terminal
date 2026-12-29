@@ -165,6 +165,12 @@ P.PHRASES = {
 	{ "^where to farm (.+)$", "sources", "thing" }, { "^where do i farm (.+)$", "sources", "thing" },
 	{ "^where can i farm (.+)$", "sources", "thing" }, { "^where to find (.+)$", "sources", "thing" },
 	{ "^where do i find (.+)$", "sources", "thing" }, { "^where can i find (.+)$", "sources", "thing" },
+	-- (a fish: the zones it's caught in, OneForAll/Reagents.lua; 1.16.4)
+	{ "^where to fish for (.+)$", "sources", "thing" }, { "^where to fish (.+)$", "sources", "thing" },
+	{ "^where do i fish for (.+)$", "sources", "thing" }, { "^where do i fish (.+)$", "sources", "thing" },
+	{ "^where can i fish for (.+)$", "sources", "thing" }, { "^where can i fish (.+)$", "sources", "thing" },
+	{ "^where to catch (.+)$", "sources", "thing" }, { "^where do i catch (.+)$", "sources", "thing" },
+	{ "^where can i catch (.+)$", "sources", "thing" }, { "^where is (.+) caught$", "sources", "thing" },
 	{ "^best place to farm (.+)$", "sources", "thing" }, { "^farming (.+)$", "sources", "thing" },
 	{ "^where to get (.+)$", "sources" }, { "^where do i get (.+)$", "sources" }, { "^where can i get (.+)$", "sources" },
 	{ "^where to buy (.+)$", "sources" }, { "^where can i buy (.+)$", "sources" }, { "^how to get (.+)$", "sources" },

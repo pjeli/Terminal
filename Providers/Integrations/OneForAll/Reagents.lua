@@ -124,6 +124,23 @@ local function FishRow(zone, lib)
 	return r
 end
 
+--- The fish caught in a zone (its English name), as far as OneForAll knows ("what can i fish in tanaris"; Zones.lua): an
+--- item row each, by name.
+function RS.FishOf(zone)
+	local d, P = RS.Data(), ns.Pipes
+	local out = {}
+	if not (d and P and P.ItemRow and type(zone) == "string") then return out end
+	for id, s in pairs(d.raw) do
+		if type(id) == "number" and type(s) == "table" and s.f then
+			for _, z in ipairs(Texts(s.f)) do
+				if z == zone then out[#out + 1] = P.ItemRow(id, L["Caught there"]) break end
+			end
+		end
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return out
+end
+
 local function AddRows(out, id, s, lib)
 	local P, I = ns.Pipes, ns.Integrations
 	if s.sk then

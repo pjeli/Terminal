@@ -6,7 +6,8 @@ local L = ns.L
 -- Used for the map rows' detail ("Lv 18-30"), `lvl:` on zones and dungeons, and three questions in plain words:
 --   "where should i level" (or quest): zones for your level, quests there at your level, best fit and nearest first;
 --   "what dungeon should i do": dungeons for your level (raids: "what raid should i do");
---   "where should i fish": zones your fishing skill is enough for, the best first, then the next ones to unlock.
+--   "where should i fish": zones your fishing skill is enough for, the best first, then the next ones to unlock;
+--   "fishing skill for feralas", "what can i fish here": that zone's, and the fish OneForAll knows are caught there.
 -- A level said in the question is used instead of yours ("zones for level 35", "dungeon for 25").
 
 local Z = {}
@@ -179,11 +180,72 @@ for w in ([[where should i can do to go what which whats wheres best good next f
 	questing quests xp exp grind grinding dungeon dungeons instance instances raid raids fish fishing run try
 	please some lv right spot spots hole holes pool pools location locations upgrade upgrades]]):gmatch("%S+") do ASKS[w] = true end
 
+-- "fishing skill for feralas", "what can i fish in feralas", "feralas fishing", "fishing here" (1.16.4): the words beside
+-- the zone's name
+local FISH_ASKS = {}
+for w in ([[fish fishing skill level lvl need needed required requirement for in at to the a do does i my is it of what which
+	whats how much high can catch caught catches there be where should you good spots spot pools]]):gmatch("%S+") do FISH_ASKS[w] = true end
+local CATCH = { catch = true, caught = true, catches = true, fish = true, fishing = true }
+
+--- The zone you're in, or the asker's: its record, or nil (a city or an instance with no fishing listed).
+local function ZoneHere()
+	if ns.Asker then return nil end
+	local M = _G.C_Map
+	local ui = M and M.GetBestMapForUnit and Safe(M.GetBestMapForUnit, "player")
+	for _ = 1, 4 do
+		if type(ui) ~= "number" or Secret(ui) then return nil end
+		if byMap[ui] then return byMap[ui] end
+		local info = M.GetMapInfo and Safe(M.GetMapInfo, ui)
+		ui = type(info) == "table" and info.parentMapID or nil
+	end
+end
+
+--- A zone by its words, as a question's text has them ("feralas", "ungoro crater", "barrens"): its name, English or
+--- your client's, with or without "the", or its shorthand ("stv"); with `part`, the start of one zone's alone too
+--- ("stranglethorn"). Its record, or nil.
+function Z.Named(words, part)
+	if type(words) ~= "string" or #words < 2 then return nil end
+	local I, S = ns.Integrations, ns.Shorthand
+	for _, f in ipairs(S and type(S[words]) == "table" and S[words] or {}) do
+		if type(f) == "string" then words, part = ns.QuestionName(f), true break end
+	end
+	local names = { [words] = true, ["the " .. words] = true }
+	local starts, many
+	for _, z in ipairs(Z.LIST) do
+		local zz = byMap[z[1]]
+		for _, n in ipairs({ z[6], I and I.ZoneName and I.ZoneName(z[1]) or nil }) do
+			local q = ns.QuestionName(n)
+			if names[q] then return zz end
+			if part and #words >= 4 and (q:sub(1, #words + 1) == words .. " " or q:sub(1, #words + 5) == "the " .. words .. " ") and starts ~= zz then
+				starts, many = zz, starts ~= nil
+			end
+		end
+	end
+	return not many and starts or nil
+end
+
+--- The zone whose fishing a line asks about, or nil.
+local function FishZone(line)
+	-- ("fishing in stranglethorn", "fishing skill for swamp": a part of the name will do, not in "swamp fish")
+	local rest, about, here, part = {}, false, false, false
+	for w in line:gmatch("%S+") do
+		if CATCH[w] then about = true
+		elseif w == "here" then here = true
+		elseif not FISH_ASKS[w] then rest[#rest + 1] = w
+		elseif w == "in" or w == "for" or w == "at" then part = true end
+	end
+	if not about then return nil end
+	if #rest == 0 then return here and ZoneHere() or nil end
+	return not here and Z.Named(table.concat(rest, " "), part) or nil
+end
+
 --- What a line of plain words asks, if it's one of the questions: "level", "dungeon", "raid" or "fish", and the
---- level said in it (nil: yours). nil when it isn't one.
+--- level said in it (nil: yours); or "fishzone" and the zone's record. nil when it isn't one.
 function Z.Question(text)
 	local line = ns.QuestionText(text)
 	if not line then return nil end
+	local zone = FishZone(line)
+	if zone then return "fishzone", zone end
 	local t, has, level = {}, {}, nil
 	for w in line:gmatch("%S+") do
 		local n = tonumber(w)
@@ -427,13 +489,29 @@ local function FishRows(skill)
 	return rows
 end
 
+--- One zone's fishing: its own row, saying the skill it needs and whether yours is enough, then the fish OneForAll knows
+--- are caught there (Reagents.lua; Enter: where else).
+local function FishZoneRows(zz, skill)
+	local parts = { FishText(zz) or L["no fishing skill known for it"] }
+	if zz.fish and skill then
+		if zz.fish > skill then parts[#parts + 1] = L["needs %d"]:format(zz.fish)
+		elseif zz.fishHigh and zz.fishHigh > skill then parts[#parts + 1] = L["deeper spots need %d"]:format(zz.fishHigh)
+		else parts[#parts + 1] = L["yours is enough"] end
+	end
+	local rows = { ZoneRow(zz, Join(parts), 0) }
+	local RS = ns.OneForAll and ns.OneForAll.Reagents
+	for _, r in ipairs(RS and RS.FishOf and RS.FishOf(zz.name) or {}) do rows[#rows + 1] = r end
+	ns.ScoreInOrder(rows)
+	return rows
+end
+
 function Z.Answer(kind, said)
-	local level = said or PlayerLevel()
-	if kind == "fish" then
+	if kind == "fish" or kind == "fishzone" then
 		local skill = Z.FishingSkill()
 		local note = skill and L["Your fishing: %d"]:format(skill) or L["You haven't learned Fishing: a fishing trainer teaches it"]
-		return FishRows(skill), note
+		return kind == "fish" and FishRows(skill) or FishZoneRows(said, skill), note
 	end
+	local level = said or PlayerLevel()
 	if not level then return {}, L["Your level isn't known here"] end
 	if kind == "dungeon" then return InstanceRows(level, false), L["Dungeons for level %d"]:format(level) end
 	if kind == "raid" then

@@ -197,8 +197,9 @@ Scan.ANSWERS = {
 		-- (CB.Line is a log line's text)
 		line = function(k) return ns.CombatLog.QuestionLine(k) end, note = function(k, rows) return ns.CombatLog.QuestionFooter(k, rows) end,
 		empty = function() return {} end }),
-	-- "where should i level", "what dungeon should i do", "where should i fish": Zones.lua
-	Asks("Zones", { examples = { "where should i level", "what dungeon should i do" },
+	-- "where should i level", "what dungeon should i do", "where should i fish"; "fishing skill for feralas", "what can i
+	-- fish in tanaris" (over the chains: "where can i fish in tanaris" names no fish; 1.16.4): Zones.lua
+	Asks("Zones", { over = { "Chains" }, examples = { "where should i level", "what dungeon should i do", "fishing skill for feralas", "what can i fish in tanaris" },
 		custom = "zones ranked by fit, quest counts and distance" }),
 	-- "spells not on my bars": Spells.lua
 	{ id = "UnplacedSpells", examples = { "spells not on my bars" },
