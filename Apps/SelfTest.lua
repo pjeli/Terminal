@@ -183,6 +183,32 @@ Check("writs: how many each asks for", function()
 	if C_QuestLog and C_QuestLog.RequestLoadQuestByID then Safe(C_QuestLog.RequestLoadQuestByID, id) end
 	return false, "quest " .. id .. ": no objective from the game", true
 end)
+Check("looks: which you have", function()
+	-- (what you wear is a look you have: none of it may be said to be new. 1.16.13, the game's answers never seen by a test)
+	local LK, T = ns.Looks, _G.C_TransmogCollection
+	if not LK.On() then return nil, "this client has no appearance collection to ask" end
+	LK.Forget()
+	local worn, asked, new = 0, 0, {}
+	for _, slot in ipairs({ 1, 3, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18 }) do
+		local id = Safe(_G.GetInventoryItemID, "player", slot)
+		if ns.Num(id) then
+			worn = worn + 1
+			if ns.Num((Safe(T.GetItemInfo, id))) then asked = asked + 1 end
+			if LK.New(id) then new[#new + 1] = id end
+		end
+	end
+	local yes, no, wait = 0, 0, 0
+	for i, e in ipairs(Entries("loot")) do
+		if i % 40 == 0 and e.itemID then
+			local n = LK.New(e.itemID)
+			if n then yes = yes + 1 elseif n == nil then wait = wait + 1 else no = no + 1 end
+		end
+	end
+	ns.Filters.loading = nil
+	if worn == 0 then return nil, "nothing worn to compare" end
+	return asked > 0 and #new == 0, ("%d worn, %d with a look; said to be new: %s; loot sampled: %d new, %d not, %d waiting"):format(worn, asked,
+		#new > 0 and table.concat(new, ", ") or "none", yes, no, wait)
+end)
 Check("fonts: each choice's file", function()
 	local TH, missing = ns.Theme, {}
 	SE.fs = SE.fs or CreateFrame("Frame"):CreateFontString()

@@ -4127,4 +4127,8 @@ L["Turn invisible"] = "Volverse invisible"
 L["Walk on water"] = "Caminar sobre el agua"
 L["items by what they do"] = "objetos según lo que hacen"
 L["while worn"] = "mientras se lleva puesto"
+L["@loot and the lists of items: gear whose look (appearance) you don't have yet and your class can collect; @loot is:newlook | group by dungeon: how many each dungeon has"] = "@loot y las listas de objetos: equipo cuya apariencia aún no tienes y tu clase puede coleccionar; @loot is:newlook | group by dungeon: cuántas tiene cada mazmorra"
+L["Looks you don't have yet, of those your class can collect"] = "Apariencias que aún no tienes, de las que tu clase puede coleccionar"
+L["No look you're missing there"] = "No te falta ninguna apariencia ahí"
+L["The game doesn't say which looks you have"] = "El juego no dice qué apariencias tienes"
 --@end-do-not-package@

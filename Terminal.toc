@@ -2,7 +2,7 @@
 ## Title: Terminal
 ## Notes: Fuzzy-finder terminal. Search items, quests (by text), spells, mounts, achievements, keybindings, slash commands and more, then open and highlight the result.
 ## Author: pjeli
-## Version: 1.16.12
+## Version: 1.16.13
 ## SavedVariables: TerminalDB, TerminalCacheDB
 ## OptionalDeps: QuestieDB
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
@@ -175,6 +175,7 @@ Search\Questions\WhereToLearn.lua
 Search\Questions\AuctionValues.lua
 Search\Questions\CraftProfit.lua
 Search\Questions\BestConsumables.lua
+Search\Questions\Looks.lua
 Search\Questions\ProfTraining.lua
 Search\Questions\SpellIds.lua
 Search\Questions\ClassSpells.lua

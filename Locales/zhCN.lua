@@ -4127,4 +4127,8 @@ L["Turn invisible"] = "隐形"
 L["Walk on water"] = "水上行走"
 L["items by what they do"] = "按作用分的物品"
 L["while worn"] = "穿戴时"
+L["@loot and the lists of items: gear whose look (appearance) you don't have yet and your class can collect; @loot is:newlook | group by dungeon: how many each dungeon has"] = "@loot 以及各物品列表：你还没有其外观且你的职业可以收集的装备；@loot is:newlook | group by dungeon：每个地下城有多少"
+L["Looks you don't have yet, of those your class can collect"] = "你还没有的外观（限你的职业可收集的）"
+L["No look you're missing there"] = "那里没有你缺少的外观"
+L["The game doesn't say which looks you have"] = "游戏没有提供你拥有哪些外观"
 --@end-do-not-package@

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.16.13 (in testing)
+
+**Looks you do not have yet**
+- "Looks im missing from scarlet monastery", "missing transmog", "which dungeon has the most looks im missing", "uncollected
+  appearances in my bags": gear whose appearance you have not collected and your class can. The game's own Appearances window
+  shows only the ones you have.
+- Another item with the same look counts as having it.
+- Advanced: is:newlook on `@loot` and your own lists of items, `@loot is:newlook | group by dungeon`.
+- `.selftest` checks it: nothing you wear may be said to be a new look.
+- A new file: restart the game once after updating, a reload is not enough.
+
 ## 1.16.12 (in testing)
 
 **Items by what they do**

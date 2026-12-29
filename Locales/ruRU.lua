@@ -4127,4 +4127,8 @@ L["Turn invisible"] = "Стать невидимым"
 L["Walk on water"] = "Ходить по воде"
 L["items by what they do"] = "предметы по их действию"
 L["while worn"] = "пока надето"
+L["@loot and the lists of items: gear whose look (appearance) you don't have yet and your class can collect; @loot is:newlook | group by dungeon: how many each dungeon has"] = "@loot и списки предметов: экипировка, облика которой у вас ещё нет и которую ваш класс может собрать; @loot is:newlook | group by dungeon: сколько их в каждом подземелье"
+L["Looks you don't have yet, of those your class can collect"] = "Облики, которых у вас ещё нет, из доступных вашему классу"
+L["No look you're missing there"] = "Там нет обликов, которых вам не хватает"
+L["The game doesn't say which looks you have"] = "Игра не сообщает, какие облики у вас есть"
 --@end-do-not-package@

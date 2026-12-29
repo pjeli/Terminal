@@ -108,6 +108,9 @@ Scan.ANSWERS = {
 	Asks("Footlockers", { over = { "Lockboxes", "Zones" }, examples = { "where can i level lockpicking", "footlockers", "nearest footlocker" } }),
 	-- "craftsman's writs", "writs i can craft", "cheapest writs": @writ (Providers/Writs.lua, 1.16.8)
 	Asks("Writs", { examples = { "craftsmans writs", "writs i can craft", "cheapest writs", "alchemy writs", "my writs" } }),
+	-- "looks i'm missing from scarlet monastery", "missing transmog", "uncollected appearances in my bags": is:newlook
+	-- (Search/Questions/Looks.lua, 1.16.13)
+	Asks("Looks", { over = { "HaveQ", "ItemUses" }, steps = true, examples = { "looks im missing from deadmines", "missing transmog", "uncollected appearances in my bags", "which dungeon has the most looks im missing" } }),
 	-- "items that let me walk on water", "what cures poison", "trinkets that break fear", "disguises": @itemuse
 	-- (Providers/ItemUses.lua, 1.16.12)
 	Asks("ItemUses", { examples = { "items that let me walk on water", "how can i breathe underwater", "what cures poison", "trinkets that break fear", "do i have anything that teleports", "disguises" } }),
