@@ -85,8 +85,10 @@ function G.Index(list)
 	return out
 end
 
--- (as @loot's rows are named: Loot.lua's I.LootName, the game's name or the one the name pump got)
-local function ItemName(id) return I.LootName and I.LootName(id) or nil end
+-- (as @loot's rows are named: Loot.lua's I.LootName, the game's name or the one the name pump got; else Questie's, 1.16.15)
+local function ItemName(id)
+	return I.LootName and (I.LootName(id) or not (I.loot and I.loot.failed[id]) and I.ItemField and ns.Str(I.ItemField(id, "name"))) or nil
+end
 
 local function Tooltip(e, t)
 	if not pcall(t.SetHyperlink, t, "item:" .. e.itemID) then t:SetText(e.name, 1, 1, 1) end

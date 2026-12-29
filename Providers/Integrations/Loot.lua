@@ -196,10 +196,7 @@ function I.FactionLoot(mine, have, absent)
 		local r = x.r
 		local id = r.itemID
 		local name = rawget(r, "name")
-		if not name and I.LootName then -- (named as @loot's collect names them: @loot may not be built yet)
-			name = I.LootName(id)
-			if name then r.name = name end
-		end
+		if not name and I.NameLootRow then name = I.NameLootRow(r) end -- (as @loot's collect does: it may not be built yet)
 		if type(name) == "string" and not (have and have[id]) and not (absent and absent[x.lfac]) then
 			local my = mine and mine[x.lfac]
 			if not x.row or x.rowMy ~= my or not x.typeText then -- (else the row made before: your standing is the same)
@@ -491,6 +488,22 @@ local function LootName(id, ask)
 	if type(n) == "string" and n ~= "" and not ns.Secret(n) then return n end
 end
 I.LootName = LootName -- (tests)
+-- the items whose rows carry Questie's name until the game sends its own: WoW Forever's own dungeon loot is named only by
+-- the server, and some 2,500 of its rows were left out till then, unsaid (a player's self-test: 4,686 rows of 8,182; 1.16.15)
+loot.lent = {}
+--- A loot row's name kept on the row: the game's; else Questie's meanwhile (still asked for); none for an item the server
+--- said it doesn't have. Gives the name, or nil.
+function I.NameLootRow(r)
+	local was, id = rawget(r, "name"), r.itemID
+	if was and not loot.lent[id] then return was end
+	local name = LootName(id)
+	if not name and not loot.failed[id] then
+		name = was or (I.ItemField and ns.Str(I.ItemField(id, "name"))) or nil
+		if name then loot.lent[id] = true end
+	end
+	if name ~= was then r.name, r._lname = name, nil end -- (its lowercase copy is the old name's: Core.lua's Stamped)
+	return name
+end
 
 -- Ask the server for item names a little at a time; the provider refreshes as they arrive.
 -- WoW Forever's own items (Snake Eye Kaleidoscope, 273088) aren't in the client's item data: their
@@ -588,6 +601,12 @@ local function PumpNames(round, gen)
 	step()
 end
 
+--- How many of them are listed by Questie's name meanwhile (.selftest).
+function I.LootLent()
+	local n = 0
+	for id in pairs(loot.lent) do if not LootName(id) then n = n + 1 end end
+	return n
+end
 --- How many loot items still have no name, asked now (loot.unnamed is tidied only when the list is read).
 function I.LootWaiting()
 	local n, seen = 0, {}
@@ -595,7 +614,7 @@ function I.LootWaiting()
 		local id = r.itemID
 		if not seen[id] then
 			seen[id] = true
-			if not rawget(r, "name") and not LootName(id) then n = n + 1 else loot.unnamed[id] = nil end
+			if (not rawget(r, "name") or loot.lent[id]) and not LootName(id) then n = n + 1 else loot.unnamed[id] = nil end
 		end
 	end
 	return n
@@ -929,10 +948,7 @@ local function ChancesNow()
 end
 -- a row's name, once it's known, and its chance to drop, kept on the row
 local function ReadRow(r, W, chances, byDetail)
-	if not rawget(r, "name") then
-		local name = LootName(r.itemID)
-		if name then r.name = name end
-	end
+	I.NameLootRow(r)
 	local d = chances and rawget(r, "detail")
 	if type(d) == "string" and not d:find(ns.DETAIL_SEP, 1, true) then -- (said already: not again)
 		local pct = I.LootChance(d, r.itemID, byDetail)
@@ -994,7 +1010,9 @@ local function SetupAtlasLoot()
 			-- what's still unnamed, for the name events (ids, not rows: several rows can share an item)
 			loot.unnamed = {}
 			for _, r in ipairs(loot.rows) do
-				if not rawget(r, "name") then loot.unnamed[r.itemID] = true end
+				local id = r.itemID
+				if loot.lent[id] and (loot.failed[id] or LootName(id)) then loot.lent[id] = nil end
+				if not rawget(r, "name") or loot.lent[id] then loot.unnamed[id] = true end
 			end
 			return out
 		end,
@@ -1020,7 +1038,10 @@ local function SetupAtlasLoot()
 	loot.nameFrame, loot.listening = names, false
 	names:SetScript("OnEvent", function(_, _, id, ok)
 		if id and not loot.unnamed[id] then return end
-		if ok == false then loot.failed[id] = true return end -- (the server doesn't have it: not asked again)
+		if ok == false then -- (the server doesn't have it: not asked again, and not listed by Questie's name)
+			loot.failed[id] = true
+			if not loot.lent[id] then return end
+		end
 		if loot.queued then return end
 		loot.queued = true
 		C_Timer.After(2, function() loot.queued = nil; Dirty() end)

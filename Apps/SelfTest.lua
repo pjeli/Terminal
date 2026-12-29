@@ -257,6 +257,11 @@ local function List(p)
 		end
 		local busy = p.busy and Safe(p.busy, p)
 		local said = #list .. " rows" .. (busy and ", still loading" or "") .. (ms >= SE.SLOW and (", %.0f ms"):format(ms) or "")
+		if p.atlasLoot then -- (rows by Questie's name till the game sends its own; those neither names are left out)
+			local I = ns.Integrations
+			local n = I.LootWaiting and Safe(I.LootWaiting) or 0
+			if n > 0 then said = ("%s, %d items waiting for the game's name (%d by Questie's meanwhile)"):format(said, n, I.LootLent()) end
+		end
 		if nopress then return false, said .. "; Enter has nothing to press (" .. nopress .. ")" end
 		return true, said, busy and true or nil
 	end }

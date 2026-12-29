@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.15 (in testing)
+
+**Loot that was missing until the game named it**
+- The names of WoW Forever's own dungeon loot come only from the server, slowly, and `@loot` left those items out until then
+  without saying so: a player's list had 4,686 rows of about 8,200. They are listed by Questie's (or QuestieDB's) name at once,
+  and by the game's own as soon as it is in. The looks you are missing in a dungeon are counted over more of its loot, too.
+- An item the server says it does not have is not listed, whatever Questie calls it.
+- `.selftest` says how many loot items still wait for the game's name.
+
 ## 1.16.14 (in testing)
 
 **Craftsman's Writs and lockboxes were empty at first**
