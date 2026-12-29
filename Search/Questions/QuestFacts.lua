@@ -381,12 +381,19 @@ function RQ.Question(text)
 		end
 	end
 	what = what or RepOf(t)
+	-- ("argent dawn reputation", 1.16.9: a faction you've met is the reputations' own row; one you haven't, how to begin)
+	local bare = not what and (t:match("^(.+) rep$") or t:match("^(.+) reputation$") or t:match("^reputation with (.+)$"))
+	what = what or bare
 	if not what then return nil end
 	what = what:gsub("^the ", "")
 	local words = {}
 	for w in what:gmatch("%S+") do words[#words + 1] = w end
 	local fids = QR.FactionsNamed(words)
 	if not fids then return nil end
+	if bare then
+		local p = ns.providers.reputation
+		for _, e in ipairs(p and ns:GetEntries(p) or {}) do if fids[e.factionID] then return nil end end
+	end
 	return { fids = fids, said = what, standing = standing }
 end
 function RQ.Answer(q)
@@ -405,7 +412,8 @@ function RQ.Answer(q)
 	for _, e in ipairs(qp and ns:GetEntries(qp) or {}) do
 		local id = QuestIdOf(e)
 		local v = id and RepWith(id, q.fids) or 0
-		if v > 0 and not (done and Safe(done, id)) and QR.ForYou(id) then found[#found + 1] = { v = v, e = e } end
+		-- ("DND FLAG ...": the client's own bookkeeping, no quest to take)
+		if v > 0 and not tostring(e.name):find("^DND ") and not (done and Safe(done, id)) and QR.ForYou(id) then found[#found + 1] = { v = v, e = e } end
 	end
 	table.sort(found, function(a, b) if a.v ~= b.v then return a.v > b.v end return tostring(a.e.name) < tostring(b.e.name) end)
 	for i = 1, math.min(#found, RQ.MAX) do

@@ -288,6 +288,37 @@ ns:RegisterProvider("experience", {
 	collect = function() return X.Collect() end,
 })
 
+----------------------------------------------------------------------
+-- "my alts", "which alt has the most rested xp", "my highest level alt" (1.16.9): @experience's rows, the alts'
+----------------------------------------------------------------------
+
+local XA = {}
+ns.AltsXp = XA
+local ALT = { alt = "alt", alts = "alt", twink = "alt", twinks = "alt", toon = "all", toons = "all", characters = "all", chars = "all" }
+local ASK = { rested = "rested", rest = "rested", level = "level", levels = "level", highest = "level", lowest = "lowest" }
+local FILL = {}
+for w in ([[my which what who is are the all list show me of have has got with most much how many do i any a an xp exp experience
+	on right now other each]]):gmatch("%S+") do FILL[w] = true end
+--- { all (you too), rested, level, lowest }, or nil: no character said, or a word that asks for something else.
+function XA.Question(text)
+	local t = ns.QuestionText(text)
+	if not t then return nil end
+	local q, who = {}, nil
+	for w in t:gmatch("%S+") do
+		if ALT[w] then who = ALT[w]
+		elseif ASK[w] then q[ASK[w]] = true
+		elseif not FILL[w] then return nil end
+	end
+	if not who or t:find("^how many ") then return nil end
+	q.all = who == "all" or nil
+	return q
+end
+function XA.Line(q)
+	return "@experience " .. (q.all and "" or "alts ") .. (q.rested and "sort:rested " or q.lowest and "sort:level " or q.level and "sort:-level " or "")
+end
+function XA.Footer(q) return q.rested and L["Rested"] or nil end
+function XA.None() return { ns.NoteRow(L["No other character noted yet: log in on each of them once"]) } end
+
 --- An alt forgotten (`.forget <name>`, Saved.lua): not listed again as unnoted while the bag addon still knows it.
 function X.Forget(name)
 	Forgotten()[(Who(name))] = true -- (as Unnoted reads it)

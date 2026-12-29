@@ -199,6 +199,8 @@ A.FIELDS = {
 			return n and (ns.StandingName(n) or tostring(n)) or nil -- (Util.lua)
 		end, order = true },
 	-- (a quest's experience for you, and the money it pays: sort:xp, sort:money; Quests.lua's QT.RowXP/RowMoney, 1.13.5)
+	-- (a character's rested experience, as a share of its level: @experience, 1.16.9)
+	rested = { label = L["Rested"], num = function(e) return e.kind == "experience" and Num(e.xpMax) and (Num(e.rested) or 0) / e.xpMax or nil end },
 	xp = { label = L["experience"], num = function(e) local QT = ns.QuestTip return QT and QT.RowXP(e) or nil end },
 	pays = { label = L["quest money"], money = true, num = function(e) local QT = ns.QuestTip return QT and QT.RowMoney(e) or nil end },
 	-- (a statistic's move since login: sort:change; Statistics.lua, 1.13.6)

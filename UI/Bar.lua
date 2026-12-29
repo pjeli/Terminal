@@ -97,6 +97,8 @@ B.SORTS = {
 	{ id = "need", label = L["Skill needed"], field = "need", asc = true, tie = "prof" },
 	-- (statistics: the most moved since login first)
 	{ id = "change", label = L["Since login"], field = "change" },
+	-- (your characters: the most rested first, as a share of the level: 1.16.9)
+	{ id = "rested", label = L["Rested"], field = "rested" },
 	-- (quests: the most experience for you first, the most money; each row saying it: B.NoteRows, 1.13.5)
 	{ id = "xp", label = L["Experience"], field = "xp", note = function(e)
 		local QT = ns.QuestTip

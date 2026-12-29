@@ -108,7 +108,10 @@ Scan.ANSWERS = {
 	Asks("Writs", { examples = { "craftsmans writs", "writs i can craft", "cheapest writs", "alchemy writs", "my writs" } }),
 	-- "how long to level", "xp per hour": this session's experience an hour (Suggest.lua)
 	Asks("XpRate", { over = { "Zones" }, examples = { "xp per hour", "how long to level", "how much xp do i need" }, custom = "this session's experience" }),
-	-- "quests for stormwind rep", "how do i get exalted with timbermaw": Rewards.lua's ns.RepQuests
+	-- "my alts", "which alt has the most rested xp", "my characters": @experience (Providers/Experience.lua, 1.16.9)
+	Asks("AltsXp", { examples = { "my alts", "which alt has the most rested xp", "my highest level alt", "my characters" } }),
+	-- "quests for stormwind rep", "how do i get exalted with timbermaw", "argent dawn reputation" (a faction you haven't
+	-- met: your standing isn't there to show): QuestFacts.lua's ns.RepQuests
 	Asks("RepQuests", { custom = "ranked by the reputation the faction asked for gives",
 		examples = { "quests for stormwind rep", "stormwind rep quests" } }),
 	-- "tailoring quests", "daily quests", "quests that need honored with stormwind": Rewards.lua's ns.QuestNeeds

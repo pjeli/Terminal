@@ -182,6 +182,33 @@ do
 	out = ns:FindCommand("forget").run("Nobody")
 	check(out[1]:find("No alt", 1, true), ".forget an unknown name says so")
 
+	-- (1.16.9) your alts asked for in plain words: "my alts", "which alt has the most rested xp", "my highest level alt"
+	do
+		ns.db.xpChars["Player-1-CCC"] = { name = "Old Mage", class = "MAGE", level = 12, xp = 10, max = 5000, rested = 7000, resting = false, t = now }
+		local function Whos(line)
+			local w = {}
+			for _, e in ipairs(UI:Search(line)) do w[#w + 1] = e.who or e.name end
+			return table.concat(w, ", ")
+		end
+		for _, easy in ipairs({ true, false }) do
+			ns.db.easyMode = easy
+			P._dirty = true
+			local mine, all = Whos("my alts"), Whos("my characters")
+			check(mine:find("Alt Pally", 1, true) and mine:find("Old Mage", 1, true) and not mine:find(X.ReadMe().name, 1, true), "my alts: them, not you: " .. mine)
+			check(all:find(X.ReadMe().name, 1, true) and all:find("Alt Pally", 1, true), "my characters: you too: " .. all)
+			local most = Whos("which alt has the most rested xp")
+			check(most:find("Old Mage", 1, true) == 1, "the most rested first (a share of its level, not a number): " .. most)
+			check(Whos("my highest level alt"):find("Maxed Rogue", 1, true) == 1 and Whos("lowest level alt"):find("Old Mage", 1, true) == 1,
+				"by level: " .. Whos("my highest level alt") .. " / " .. Whos("lowest level alt"))
+		end
+		for _, other in ipairs({ "what can my alts craft", "how many alts do i have", "linen on my alts", "character" }) do
+			check(ns.AltsXp.Question(other) == nil, other .. ": not theirs")
+		end
+		ns.db.xpChars["Player-1-CCC"] = nil
+		ns.db.easyMode = false
+		P._dirty = true
+	end
+
 	-- Simple mode: under Character
 	ns.db.easyMode = true
 	local cat

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.9 (in testing)
+
+**Your alts and new reputations, asked plainly**
+- "My alts", "my characters", "which alt has the most rested xp", "my highest level alt" list your characters' experience;
+  the most rested is by the share of a level, and `sort:rested` sorts by it.
+- "Argent dawn reputation" for a faction you haven't met lists the quests that give reputation with it. One you have met
+  still shows your standing.
+- The client's own "DND FLAG" quests are no longer among the quests giving reputation.
+
 ## 1.16.8 (in testing)
 
 **Craftsman's Writs**

@@ -4074,4 +4074,5 @@ L["what a clam, a lockbox or a chest holds (Questie)"] = "蚌壳、锁箱或箱�
 L["what's gathered for it: its mats' own mats, bars as ore, bolts as cloth"] = "制作它所需采集的原料：材料的材料，锭换算为矿石，布卷换算为布料"
 L["you can craft it yourself"] = "你自己就能制作"
 L["the best consumables (@supply, \"best consumables\"), by what they're for: healing, mana, bandage, food, bufffood, drink, flask, elixir, scroll, statpotion, otherbuff, weapon, poison, protection, lure; or what they give: purpose:agility. is:best: the set that counts together, one for each stat; sort:strongest. is:cheap: that set by the most for the money (TradeSkillMaster's or Auctionator's prices); sort:buycost, strong:you (at least half as strong as the best)"] = "最佳消耗品（@supply，\"best consumables\"），按用途：healing、mana、bandage、food、bufffood、drink、flask、elixir、scroll、statpotion、otherbuff、weapon、poison、protection、lure；或按所给属性：purpose:agility。is:best：可同时生效的一整套，每种属性一个；sort:strongest。is:cheap：同一套中性价比最高的（TradeSkillMaster 或 Auctionator 的价格）；sort:buycost、strong:you（强度至少为最佳的一半）"
+L["No other character noted yet: log in on each of them once"] = "还没有记录其他角色：请各登录一次"
 --@end-do-not-package@

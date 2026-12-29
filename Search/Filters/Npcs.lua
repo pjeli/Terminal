@@ -596,7 +596,7 @@ P.VOLATILE[KEYS.near] = true -- (where you are)
 -- sort:distance: not a filter (every row stays); SearchText reads it and puts Questie NPCs closest first, with how far.
 -- sort:plan: your recipes that still give skill, by how many times your materials make each (Search/Questions/Plan.lua)
 -- sort:best: with is:upgrade, the biggest upgrades first (F.GainOf; Simple mode's "upgrades" sorts so on its own)
-F.SORTS = { distance = "distance", dist = "distance", nearest = "distance", near = "distance", closest = "distance",
+F.SORTS = { rested = "rested", distance = "distance", dist = "distance", nearest = "distance", near = "distance", closest = "distance",
 	farthest = "-distance", furthest = "-distance", far = "-distance",
 	plan = "plan", leveling = "plan", levelling = "plan", best = "best", gain = "best",
 	name = "name", alpha = "name", az = "name", level = "level", lvl = "level", ilvl = "ilvl", itemlevel = "ilvl",

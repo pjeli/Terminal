@@ -174,6 +174,19 @@ do
 		local hx = ns.RepQuests.Question("how do i get exalted with stormwind")
 		local hrows2 = hx and ns.RepQuests.Answer(hx)
 		check(hx and hx.standing == 8 and hrows2 and hrows2[1] and hrows2[1].factionID == 72, "how do i get exalted with stormwind: your standing first")
+		-- (1.16.9) "stormwind reputation": your standing's own row; a faction you haven't met: the quests that begin it
+		check(ns.RepQuests.Question("stormwind reputation") == nil, "a faction you've met: its row, no question")
+		ns.providers.reputation = { id = "reputation", label = "Reputation", aliases = {}, _dirty = true, collect = function() return {} end }
+		QRr.ForgetQuestFactions()
+		local facWas = _G.C_Reputation
+		_G.C_Reputation = setmetatable({ GetFactionDataByID = function(id) return id == 72 and { name = "Stormwind", reaction = 4 } or nil end }, { __index = facWas })
+		local bare = ns.RepQuests.Question("stormwind reputation")
+		local brows = bare and ns.RepQuests.Answer(bare)
+		check(brows and brows[1] and brows[1].qid == 176 and ns.RepQuests.Question("my reputation") == nil, "one you haven't: the quests that give it")
+		_G.C_Reputation = facWas
+		QRr.ForgetQuestFactions()
+		ns.providers.reputation = { id = "reputation", label = "Reputation", aliases = {}, _dirty = true,
+			collect = function() return { { name = "Stormwind", factionID = 72, reaction = 5, key = 72 } } end }
 		-- (1.0.64) what a quest needs: requiredSkill, requiredMinRep, questFlags' daily; skill:, is:daily, the tooltip,
 		-- "tailoring quests", "daily quests", "quests that need honored with stormwind"; "quests here" leaves it out
 		local q176 = _G.LibQuestieDB.Quest.rows[176]

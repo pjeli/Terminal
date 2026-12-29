@@ -1545,6 +1545,7 @@ L["No mailbox known near you."] = true
 L["No manual entry for %s"] = true
 L["No mats for %s: it isn't crafted"] = true
 L["No minimap button to hide."] = true
+L["No other character noted yet: log in on each of them once"] = true
 L["No other character's keybinds kept yet: log in on it once."] = true
 L["No page for %s."] = true
 L["No professions found to scan."] = true
