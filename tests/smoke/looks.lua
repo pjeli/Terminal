@@ -50,7 +50,7 @@ local ok, err = pcall(function()
 		check(New(5) == false and New(7) == false and New(8) == false, "a ring, a potion, an item without a look" .. how)
 		F.loading = nil
 		local early = New(6)
-		check(bySource and early == true or early == nil and F.loading == true, "not loaded: shown when its look is some of yours, else waited for" .. how .. ": " .. tostring(early))
+		check((bySource and early == true or early == nil) and F.loading == true, "not loaded: shown when its look is some of yours, else waited for" .. how .. ": " .. tostring(early))
 		loaded[6] = true
 		check(New(6) == true, "...and once it's in" .. how)
 	end
@@ -62,6 +62,22 @@ local ok, err = pcall(function()
 	check(asks == 2, "the game asked once an item: " .. asks)
 	collected[2] = true
 	check(New(2) == true, "(kept)")
+	-- (not in yet: shown, and the collection not asked again on every key; an item it knew nothing of isn't kept as without a look)
+	LK.Forget(); loaded = {}; F.ResetAsks(); New(6); asks = 0
+	New(6); New(6)
+	check(asks == 0 and New(6) == true, "not in: asked once, not on every key: " .. asks)
+	loaded[6] = true
+	local hers = _G.C_TransmogCollection.PlayerCanCollectSource
+	_G.C_TransmogCollection.PlayerCanCollectSource = function() return true, false end
+	check(New(6) == false, "in, and not yours to collect: withdrawn")
+	_G.C_TransmogCollection.PlayerCanCollectSource = hers
+	LK.Forget(); loaded = {}
+	local look = VISUAL[6]
+	VISUAL[6] = nil
+	F.ResetAsks()
+	check(New(6) == nil, "not in, no look said: waited for")
+	VISUAL[6], loaded[6] = look, true
+	check(New(6) == true, "...not kept as one without a look")
 	local gen = ns.entriesGen
 	LK.watch.scripts.OnEvent(LK.watch, "TRANSMOG_COLLECTION_SOURCE_ADDED", 770002)
 	check(New(2) == false and ns.entriesGen > gen, "a look collected: asked again")
@@ -92,8 +108,12 @@ local ok, err = pcall(function()
 		["missing transmog"] = "@loot is:newlook | group by dungeon ", ["which raid has the most looks im missing"] = "@loot is:newlook | group by raid ",
 		["uncollected appearances in my bags"] = "@item in:bags is:newlook ", ["new looks in my bank"] = "@bank is:newlook ",
 		["new look"] = "@loot is:newlook | group by dungeon ",
+		["missing transmog by boss"] = "@loot is:newlook | group by boss ", ["which instance has the most looks im missing"] = "@loot is:newlook | group by instance ",
+		["transmogs left to collect"] = "@loot is:newlook | group by dungeon ", ["unowned transmog"] = "@loot is:newlook | group by dungeon ",
+		["i need to look at my quests"] = "none", ["look up new recipes"] = "none", ["what level do i need to skin devilsaurs"] = "none", ["do i need a knife to skin"] = "none",
 		["look for new mail"] = "none", ["new skin for terminal"] = "none", ["my looks"] = "none", ["missing buffs"] = "none", ["how do i look"] = "none",
 	}) do check(Line(text) == want, text .. ": " .. Line(text)) end
+	check(Line("which boss in scarlet monastery has the most looks im missing"):find("is:newlook | group by boss ", 1, true) ~= nil, "a place's, by boss: " .. Line("which boss in scarlet monastery has the most looks im missing"))
 	local step = ns.Questions.StepLine("which dungeon has the most looks im missing")
 	check(step ~= nil, "by dungeon: counted by the steps")
 	-- a client that can't say

@@ -14,7 +14,7 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.16.17", when = "in testing",
+		v = "1.16.18", when = "in testing",
 		items = {
 			"New: \"what should i cook for profit\" puts the best dish to cook from your recipes on top in gold, with what one and 20 of them bring. Your Legacy Tree's Master Chef and Bartering, the mats and the auction house's cut are counted; its tooltip has the whole sum and what more ranks would bring.",
 			"\"What can i craft for profit\" and \"mats for ...\" know what vendors ask for thread, vials, flux and spices, and one overpriced auction no longer makes a craft look rich.",
@@ -32,6 +32,7 @@ CL.LOG = {
 			"Loot lists are complete sooner: WoW Forevers new dungeon items were left out until the server sent their names. They now show by Questies name until then.",
 			"Damage rotations for every spec: \"my rotation\", \"fury warrior rotation\", \"frost mage aoe rotation\", \"combat rogue opener\". What to cast first and when, after Wowheads guides; Enter gives the guide. (New file: restart the game once.)",
 			"Rotations: more ways to ask (mage aoe, how to play fury warrior), my rotation follows your talents when your weights are your own, and clearer demon steps for warlocks.",
+			"Items by what they do: your side, your armor and your class only, your bank counted too, and more ways to ask. Missing looks: by boss, and lines like \"i need to look at my quests\" are left alone.",
 		},
 	},
 	{

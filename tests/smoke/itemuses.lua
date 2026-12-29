@@ -69,8 +69,8 @@ local ok, err = pcall(function()
 	check(Ids("@itemuse does:freestun insignia") == " 18834 ", "a Horde warrior's insignia only: " .. Ids("@itemuse does:freestun insignia"))
 	side, classID = "Alliance", 1
 	check(Ids("@itemuse does:freestun insignia") == " 18854 ", "an Alliance warrior's: " .. Ids("@itemuse does:freestun insignia"))
-	side = "Horde"
 	check(Ids("@itemuse does:run greaves") == " 20048 " or Ids("@itemuse does:run greaves") == " 20127 ", "one row for boots of one name: " .. Ids("@itemuse does:run greaves"))
+	side = "Horde"
 	-- Enter: where to get it
 	local walked
 	UI.WalkTo = function(_, line) walked = line end
@@ -90,7 +90,11 @@ local ok, err = pcall(function()
 	local function Line(text) local q = IU.Question(text) return q and IU.Line(q) or "none" end
 	for text, want in pairs({
 		["how can i breathe underwater"] = "@itemuse does:waterbreath sort:list ", ["what cures poison"] = "@itemuse does:curepoison sort:list ",
-		["trinkets that break fear"] = "@itemuse does:freefear slot:trinket sort:list ", ["do i have anything that teleports"] = "@itemuse does:teleport is:carried sort:list ",
+		["trinkets that break fear"] = "@itemuse does:freefear slot:trinket sort:list ", ["do i have anything that teleports"] = "@itemuse does:teleport is:owned sort:list ",
+		["anything in my bags that teleports"] = "@itemuse does:teleport is:carried sort:list ", ["what breaks fear"] = "@itemuse does:freefear sort:list ",
+		["how can i run faster"] = "@itemuse does:run sort:list ", ["which disguises do i have"] = "@itemuse does:disguise is:owned sort:list ",
+		["i need something to walk on water"] = "@itemuse does:waterwalk sort:list ", ["items that increase run speed"] = "@itemuse does:run sort:list ",
+		["items that track undeads"] = "@itemuse does:track undead sort:list ", ["what spell cures poison"] = "none", ["helm that increases run speed"] = "none", ["boots that increase run speed"] = "none", ["how do i sprint"] = "none", ["how do i unlock flight paths"] = "none",
 		["disguises"] = "@itemuse does:disguise sort:list ", ["items that revive people"] = "@itemuse does:revive sort:list ",
 		["something to get rid of a curse"] = "@itemuse does:curecurse sort:list ", ["items i can use to see stealthed players"] = "@itemuse does:seestealth is:usable sort:list ",
 		["items that make me immune to stuns"] = "@itemuse does:freestun sort:list ", ["what lets me fall slowly"] = "@itemuse does:slowfall sort:list ",
@@ -98,7 +102,25 @@ local ok, err = pcall(function()
 		["how do i stun"] = "none", ["invisibility potion"] = "none", ["water walking"] = "none", ["track quests"] = "none", ["fear"] = "none",
 		["items in my bags"] = "none", ["items that track my mail"] = "none", ["parachute cloak"] = "none", ["how do i teleport to dalaran"] = "none",
 	}) do check(Line(text) == want, text .. ": " .. Line(text)) end
-	check(IU.None({ mine = true })[1].name == L["Nothing you carry does that"], "none carried: said")
+	check(IU.None({ mine = "carried" })[1].name == L["Nothing you carry does that"] and IU.None({ mine = "owned" })[1].name == L["Nothing you have does that"], "none carried: said")
+	-- (1.16.18, the review) whose it is, what it can't do, and your bank
+	check(IU.Does(4381, "freepolymorph") and IU.Does(10720, "root") and not IU.Does(6635, "seeinvisible") and not IU.Does(276895, "disguise"), "a recombobulator, a net; no totem quest's drink, no cocoon")
+	side, classID, level = "Horde", 1, 60
+	sold[20159], sold[20208], sold[20048], sold[5634], sold[5232] = true, true, true, true, true
+	local row = Row(5634, "freestun")
+	check(row and row.ward and row.detail:find(L["Prevent stuns"], 1, true) == 1, "Free Action Potion prevents: " .. tostring(row and row.detail))
+	check(Row(20048, "run") == nil and Row(20208, "run") ~= nil, "the other side's boots aren't yours")
+	check(Row(5232, "revive") == nil, "a warrior makes no soulstone")
+	_G.UnitClass = function() return "Class", "MAGE", 8 end
+	C_Item.GetItemInfoInstant = function(id) if id == 20208 then return id, "Armor", "Plate", "INVTYPE_FEET", 1, 4, 4 end return was.instant(id) end
+	check(Row(20208, "run").usableNow == false, "a mage wears no plate")
+	_G.UnitClass = function() return "Class", "WARLOCK", 9 end
+	check(Row(5232, "revive") ~= nil, "a warlock does")
+	held[8827] = nil
+	local count = C_Item.GetItemCount
+	C_Item.GetItemCount = function(id, bank) return id == 8827 and (bank and 3 or 0) or count(id) end
+	check(Ids("@itemuse does:waterwalk is:carried"):find(" 8827 ", 1, true) == nil and Ids("do i have anything to walk on water"):find(" 8827 ", 1, true) ~= nil,
+		"in your bank: you have it: " .. Ids("do i have anything to walk on water"))
 	-- without Questie: what's made, and the footer says so
 	sure = false
 	check(Ids("@itemuse does:waterwalk"):find(" 8827 ", 1, true) and IU.Footer({ does = "waterwalk" }):find(L["without Questie, some may be impossible to get"], 1, true) ~= nil, "without Questie: said")

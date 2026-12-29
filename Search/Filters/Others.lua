@@ -509,7 +509,8 @@ IS.red = function(e)
 end
 -- a lockbox your Lockpicking opens now, one you carry (Lockboxes.lua, 1.10.1)
 IS.openable = function(e) return (e.kind == "lockbox" or e.kind == "footlocker") and rawget(e, "openable") == true end
-IS.carried = function(e) return (e.kind == "lockbox" or e.kind == "writ" or e.kind == "itemuse") and rawget(e, "carried") == true end -- (a Writ: Writs.lua, 1.16.8)
+IS.carried = function(e) return (e.kind == "lockbox" or e.kind == "writ" or e.kind == "itemuse" or e.kind == "supply") and rawget(e, "carried") == true end -- (a Writ: Writs.lua, 1.16.8)
+IS.owned = function(e) return (e.kind == "itemuse" or e.kind == "supply") and (rawget(e, "have") or 0) > 0 end -- (your bank's too, 1.16.18)
 IS.pickable, IS.canopen = IS.openable, IS.openable
 -- a Waylaid Crate one of whose bundles is in your bags and bank now (Crates.lua, 1.10.3)
 IS.fillable = function(e) return (e.kind == "crate" or e.kind == "writ") and rawget(e, "fillable") == true end
@@ -781,7 +782,7 @@ F.VALUES = {
 		"cod", "expiring", "unread", "returned", "auction", "money", "sent", "incoming", "dead", "tank", "healer", "dps", "far", "inrange", "unbuffed",
 		"shareable", "together", "raid", "dungeon", "key", "class", "broken", "damaged", "holiday", "invite", "today", "guild",
 		"sold", "listed", "mine", "death", "taken", "dealt", "ability", "reward", "canbuy", "tameable", "elite", "rare", "rareelite", "boss",
-		"daily", "repeatable", "openable", "carried", "fillable", "unneeded", "needed", "bis", "nokey", "free", "unbound", "changed" },
+		"daily", "repeatable", "openable", "carried", "owned", "fillable", "unneeded", "needed", "bis", "nokey", "free", "unbound", "changed" },
 	-- (and the consumables Group.lua's missing: takes: 0.49.2, review)
 	missing = { "fortitude", "intellect", "wild", "spirit", "shadow", "blessing", "consumables", "food", "elixir" },
 	when = { "today", "tomorrow", "week", "weekend", "nextweek", "month", "nextmonth" },
@@ -833,7 +834,7 @@ F.APPLIES = {
 		enchanted = HELD, unenchanted = HELD, petfood = ITEMS,
 		online = PEOPLE, offline = PEOPLE,
 		craftable = { "recipes", "professions", "writ" }, skillup = { "recipes", "professions", "lockbox", "footlocker" }, orange = RECIPE_QUEST, yellow = RECIPE_QUEST, green = RECIPE_QUEST,
-		red = { "quests", "lockbox", "footlocker" }, openable = { "lockbox", "footlocker" }, carried = { "lockbox", "writ", "itemuse" }, fillable = { "crate", "writ" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
+		red = { "quests", "lockbox", "footlocker" }, openable = { "lockbox", "footlocker" }, carried = { "lockbox", "writ", "itemuse", "supply" }, owned = { "itemuse", "supply" }, fillable = { "crate", "writ" }, unneeded = { "items", "gear", "consumables", "mats", "bank" },
 		needed = { "items", "gear", "consumables", "mats", "bank" }, bis = { "items", "gear", "loot", "lootlog", "stored", "bank", "shared", "bis", "itemset" },
 		tracked = { "quests" }, untracked = { "quests" }, here = { "quests" }, -- (unneeded, needed: QuestItems.lua's MINE)
 		elite = { "npc" }, rare = { "npc" }, rareelite = { "npc" }, boss = { "npc" }, worldboss = { "npc" },

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.18 (in testing)
+
+- **Items by what they do, reviewed.** The other side's battleground boots are no longer listed, armor you cannot wear is
+  not called usable, soulstones are a warlock's, and Free Action Potion says it prevents stuns: it frees you of none.
+  Recombobulators break polymorph, and the Net-o-Matic holds in place.
+- "Do i have anything to walk on water" looks in your bank too; "what breaks fear", "how can i run faster" and "which
+  disguises do i have" are understood; "what spell cures poison" is about spells again. New: `is:owned`.
+- **Looks you miss, reviewed.** "I need to look at my quests" and "look up new recipes" are no longer taken for it; "missing
+  transmog by boss" counts by boss. A piece the game has not loaded yet is corrected as soon as it is.
+
 ## 1.16.17 (in testing)
 
 - **Rotations, reviewed.** "Mage aoe", "how to play fury warrior", "affliction warlock dps", "what should i cast as a

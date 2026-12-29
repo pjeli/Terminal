@@ -1187,11 +1187,11 @@ USE_ORDER = ["waterwalk", "waterbreath", "swim", "slowfall", "run", "teleport", 
     "revive", "unlock", "stun", "root", "fear", "freestun", "freesnare", "freefear", "freecharm", "freepolymorph", "immune", "reflect",
     "curepoison", "curedisease", "curecurse", "curemagic", "curebleed"]
 USE_FOE, USE_SELF = ("stun", "root", "fear"), ("disguise", "invisible", "run", "swim", "immune")
-# (a towelette wipes slime off; the Mirage Mirror hides you in deserts only)
-USE_NOT = ("5951", "277844")
+# (a towelette wipes slime off; the Mirage Mirror hides you in deserts only; a cocoon holds you 8 seconds)
+USE_NOT = ("5951", "277844", "276895")
 # what a script does, no effect saying so: read off the item's own text (or, Noggenfogger's, the spells of its name)
 USE_MORE = {"8529": ["disguise", "slowfall"], "18986": ["teleport"], "260819": ["teleport"], "260821": ["teleport"], "260823": ["teleport"],
-    "17191": ["teleport"], "18645": ["seestealth", "seeinvisible"], "16892": ["revive"], "16893": ["revive"], "16895": ["revive"],
+    "17191": ["teleport"], "10720": ["root"], "18645": ["seestealth", "seeinvisible"], "16892": ["revive"], "16893": ["revive"], "16895": ["revive"],
     "16896": ["revive"], "5232": ["revive"]}
 # quest items you keep and use wherever you are
 USE_KEPT = ("18258", "5462", "17191")
@@ -1238,11 +1238,13 @@ def uses(check):
                     if x["Effect"] in ("6", "27", "35", "65", "119", "128", "143"):
                         k = USE_AURA.get(x["EffectAura"])
                         if k in ("run", "swim") and n <= 0 or k == "immune" and int(x["EffectMiscValue_0"]) & 127 not in (1, 126, 127): k = None
-                        if k in USE_FOE and on == "1" or k in USE_SELF and on not in ("1", "0", "57"): k = None # (57: a friend, Hallowed Wands)
+                        if k in USE_FOE and on == "1" or k in USE_SELF and on not in ("1", "0", "57") and (k, on) != ("run", "22"): k = None # (57: a friend, Hallowed Wands; 22: those near you)
+                        if k == "seeinvisible" and x["EffectMiscValue_0"] != "0": k = None # (another kind: a totem quest's spirits)
+                        if k == "disguise" and any(y["EffectAura"] == "12" and y["ImplicitTarget_0"] == "1" for y in by_spell[sid]): k = None # (a cocoon)
                         if k: keys = [k]
                         if x["EffectAura"] == "77": keys = [USE_FREE[x["EffectMiscValue_0"]]] if x["EffectMiscValue_0"] in USE_FREE else []
                     elif x["Effect"] == "38": keys = USE_DISPEL.get(x["EffectMiscValue_0"], [])
-                    elif x["Effect"] == "108" and x["EffectMiscValue_0"] == "15": keys = ["curebleed"]
+                    elif x["Effect"] == "108": keys = {"15": ["curebleed"], "17": ["freepolymorph"]}.get(x["EffectMiscValue_0"], [])
                     elif x["Effect"] in ("5", "252"): keys = ["teleport"]
                     elif x["Effect"] in ("18", "113"): keys = ["revive"]
                     elif x["Effect"] == "33" and x["EffectMiscValue_0"] in ("1", "16"): keys = ["unlock"]
@@ -1265,8 +1267,8 @@ def uses(check):
             if it["RequiredSkill"] != "0": extra.append(f"s{it['RequiredSkill']}.{it['RequiredSkillRank']}")
             if allow > 0 and allow & 0x5FF != 0x5FF: extra.append(f"k{allow}")
             # (the client marks no side on these: their names do)
-            if re.search(r"Alliance|Stormpike", name): extra.append("a")
-            elif re.search(r"Horde|Frostwolf", name): extra.append("h")
+            if re.search(r"Alliance|Stormpike|Highlander's|Marshal's|Knight-|Lieutenant Commander's", name): extra.append("a")
+            elif re.search(r"Horde|Frostwolf|Defiler's|Blood Guard's|^General's|Champion's|Warlord's", name): extra.append("h")
             rows[k].append((int(i), int(it["RequiredLevel"]), "/".join(extra), name))
             seen.add(i)
     if set(rows) != set(USE_ORDER):

@@ -4214,4 +4214,8 @@ L["your Imp"] = "ваш бес"
 L["your Succubus or Incubus"] = "ваш суккуб или инкуб"
 L["with your other demon out"] = "с другим призванным демоном"
 L["for level 60"] = "для 60-го уровня"
+L["Prevent stuns"] = "Защита от оглушения"
+L["Prevent snares"] = "Защита от замедления"
+L["Prevent fear"] = "Защита от страха"
+L["Nothing you have does that"] = "Ничто из вашего этого не делает"
 --@end-do-not-package@

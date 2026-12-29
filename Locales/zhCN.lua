@@ -4214,4 +4214,8 @@ L["your Imp"] = "你的小鬼"
 L["your Succubus or Incubus"] = "你的魅魔"
 L["with your other demon out"] = "召出另一个恶魔时"
 L["for level 60"] = "适用于60级"
+L["Prevent stuns"] = "防止昏迷"
+L["Prevent snares"] = "防止减速"
+L["Prevent fear"] = "防止恐惧"
+L["Nothing you have does that"] = "你拥有的物品都没有这个效果"
 --@end-do-not-package@

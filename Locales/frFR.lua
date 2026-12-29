@@ -4214,4 +4214,8 @@ L["your Imp"] = "votre diablotin"
 L["your Succubus or Incubus"] = "votre succube ou incube"
 L["with your other demon out"] = "avec votre autre démon présent"
 L["for level 60"] = "pour le niveau 60"
+L["Prevent stuns"] = "Empêche les étourdissements"
+L["Prevent snares"] = "Empêche les ralentissements"
+L["Prevent fear"] = "Empêche la peur"
+L["Nothing you have does that"] = "Rien de ce que vous avez ne fait cela"
 --@end-do-not-package@

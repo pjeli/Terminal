@@ -1742,6 +1742,7 @@ L["Nothing wears down"] = true
 L["Nothing worn there to compare with"] = true
 L["Nothing you can buy yet"] = true
 L["Nothing you carry does that"] = true
+L["Nothing you have does that"] = true
 L["Now"] = true
 L["Now repeat what failed, then send me the printed lines or Logs\\taint.log."] = true
 L["Now: %s"] = true
@@ -1867,6 +1868,9 @@ L["Press %s to open Terminal any time. F1 shows every key, .help what you can as
 L["Press Ctrl+C again to copy"] = true
 L["Press Ctrl+V again to paste"] = true
 L["Press Enter: %s"] = true
+L["Prevent fear"] = true
+L["Prevent snares"] = true
+L["Prevent stuns"] = true
 L["Price"] = true
 L["Price each"] = true
 L["Prices need TSM or Auctionator"] = true
