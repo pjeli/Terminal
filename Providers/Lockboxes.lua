@@ -375,6 +375,7 @@ local function ChestTip(e, t)
 	local at = {}
 	for i = 1, math.min(#e.spots, FL.SPOTS_SAID) do at[i] = ("%.1f, %.1f"):format(e.spots[i][1], e.spots[i][2]) end
 	t:AddLine(table.concat(at, "   ") .. (#e.spots > #at and " ..." or ""), 0.8, 0.8, 0.8, true)
+	ns.KeyHints(t, ns.Maps.KeysHint(), 0.6, 0.6, 0.6, true)
 end
 
 --- @footlocker's rows: one a kind of chest (its name and the skill it needs) and zone, at its spot nearest to you, else
@@ -436,12 +437,15 @@ if ns.QuestieData then ns.QuestieData.OnReady(function() ns:Changed("footlocker"
 
 local CHEST = { footlocker = true, footlockers = true, strongbox = true, strongboxes = true }
 local SKILL = { lockpicking = true, lockpick = true, lockpicks = true, locks = true, lock = true }
-local LEARN = { level = true, levelling = true, leveling = true, skill = true, skillup = true, skillups = true, raise = true, practice = true,
-	practise = true, grind = true, farm = true, up = true, increase = true, improve = true, pick = true }
+local LEARN = { level = true, levelling = true, leveling = true, skill = "skill", skillup = true, skillups = true, raise = true, practice = true,
+	practise = true, grind = true, farm = true, up = true, increase = true, improve = true }
+local OPEN = { open = true, pick = true, unlock = true, openable = true }
+-- (where: "how do i level lockpicking" is answered by the places; "lockpicking spots" says it alone)
+local WHERE = { where = true, how = true, way = true, ways = true, place = "place", places = "place", spot = "place", spots = "place", zone = "place", zones = "place", route = "place" }
 local NEAR = { nearest = true, closest = true, nearby = true, near = true }
 local FILL = {}
-for w in ([[where what which is are the a an my me i im can could do should to go at in on of for with now best place places spot spots
-	zone zones all list show find open there any good next chests chest need how much from]]):gmatch("%S+") do FILL[w] = true end
+for w in ([[where what which is are the a an my me i im can could do should to go at in on of for with now best fastest quickest
+	all list show find there any good next chests chest need needs much from that]]):gmatch("%S+") do FILL[w] = true end
 
 --- The question: { level (where to level), near, words (a chest's or a zone's name) }, or nil.
 function FL.Question(text)
@@ -450,16 +454,19 @@ function FL.Question(text)
 	if not t then return nil end
 	local q, about, skill, learn, where = { words = {} }, false, false, false, false
 	for w in t:gmatch("%S+") do
-		if w == "where" or w == "place" or w == "places" or w == "spots" or w == "zones" or w == "zone" then where = true end
-		if CHEST[w] then about = true
+		if WHERE[w] then where = where == "place" and where or WHERE[w]
+		elseif CHEST[w] then about = true
 		elseif SKILL[w] then skill = true
-		elseif LEARN[w] then learn = true
+		elseif LEARN[w] then learn = learn == true or LEARN[w]
+		elseif OPEN[w] then q.open = true
+		elseif w:find("^%d+$") then -- ("where to level lockpicking 80": your skill is known)
 		elseif NEAR[w] then q.near = true
 		elseif not FILL[w] then q.words[#q.words + 1] = w end
 	end
 	-- ("where can i level lockpicking"; "lockpicking skill ups" alone is the lockboxes', Lockboxes.lua)
-	if not about and not (skill and learn and where) then return nil end
-	q.level = learn or nil
+	if not about and not (skill and where and (learn or where == "place")) then return nil end
+	-- ("what skill do footlockers need": asked of the chests, not a place to level)
+	q.level = not q.open and (learn == true or (not about and (learn or where) and true)) or nil
 	if #q.words > 0 then
 		local any = false
 		for _, e in ipairs(ns:GetEntries(ns.providers.footlocker)) do
@@ -475,7 +482,7 @@ end
 function FL.Line(q)
 	q = q or {}
 	local parts = { "@footlocker" }
-	if q.level and LB.Skill() then parts[#parts + 1] = "is:skillup|green" end
+	if q.open then parts[#parts + 1] = "is:openable" elseif q.level and LB.Skill() then parts[#parts + 1] = "is:skillup|green" end
 	for _, w in ipairs(q.words or {}) do parts[#parts + 1] = w end
 	parts[#parts + 1] = q.near and "sort:distance" or q.level and LB.Skill() and "sort:-need" or "sort:need"
 	return table.concat(parts, " ") .. " "
@@ -485,8 +492,11 @@ FL.Footer = LB.Footer
 --- None giving a point now: the next one to come, else that there's none.
 function FL.None(q)
 	local rows = ns:GetEntries(ns.providers.footlocker)
+	local QD = ns.QuestieData
+	if #rows == 0 and QD and not QD.Ready() and (QD.HasQuestie() or QD.Lib()) then return { ns.NoteRow(L["Questie's data is still loading"]) } end
 	if #rows == 0 then return { ns.NoteRow(L["Needs Questie: it knows where the footlockers are"]) } end
 	local rank, total = LB.Skill()
+	if q and q.open and not rank then return { ns.NoteRow(L["You have no Lockpicking (rogues pick locks)"]) } end
 	if not (q and q.level and rank) then return { ns.NoteRow(L["Nothing has that. Check the spelling, or try other words."]) } end
 	local out = { ns.NoteRow(L["No footlocker gives a skill point at Lockpicking %d"]:format(rank)) }
 	local need

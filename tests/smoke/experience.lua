@@ -198,10 +198,13 @@ do
 			check(all:find(X.ReadMe().name, 1, true) and all:find("Alt Pally", 1, true), "my characters: you too: " .. all)
 			local most = Whos("which alt has the most rested xp")
 			check(most:find("Old Mage", 1, true) == 1, "the most rested first (a share of its level, not a number): " .. most)
+			local least = Whos("which alt has the lowest rested xp")
+			check(least:find("Old Mage", 1, true) ~= 1 and least:find("Old Mage", 1, true), "the least rested: not the most first: " .. least)
+			check(Whos("which character has the most rested xp"):find("Old Mage", 1, true) == 1, "a character: " .. Whos("which character has the most rested xp"))
 			check(Whos("my highest level alt"):find("Maxed Rogue", 1, true) == 1 and Whos("lowest level alt"):find("Old Mage", 1, true) == 1,
 				"by level: " .. Whos("my highest level alt") .. " / " .. Whos("lowest level alt"))
 		end
-		for _, other in ipairs({ "what can my alts craft", "how many alts do i have", "linen on my alts", "character" }) do
+		for _, other in ipairs({ "what can my alts craft", "how many alts do i have", "linen on my alts", "character", "my character", "what is on my alts", "what do my alts have" }) do
 			check(ns.AltsXp.Question(other) == nil, other .. ": not theirs")
 		end
 		ns.db.xpChars["Player-1-CCC"] = nil

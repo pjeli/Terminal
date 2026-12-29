@@ -295,7 +295,8 @@ ns:RegisterProvider("experience", {
 local XA = {}
 ns.AltsXp = XA
 local ALT = { alt = "alt", alts = "alt", twink = "alt", twinks = "alt", toon = "all", toons = "all", characters = "all", chars = "all" }
-local ASK = { rested = "rested", rest = "rested", level = "level", levels = "level", highest = "level", lowest = "lowest" }
+local ASK = { rested = "rested", rest = "rested", level = "level", levels = "level", highest = "level", lowest = "lowest", least = "lowest" }
+local ONE = { character = "all", char = "all" } -- (said with "rested" or a level only: "character" is the window)
 local FILL = {}
 for w in ([[my which what who is are the all list show me of have has got with most much how many do i any a an xp exp experience
 	on right now other each]]):gmatch("%S+") do FILL[w] = true end
@@ -305,16 +306,23 @@ function XA.Question(text)
 	if not t then return nil end
 	local q, who = {}, nil
 	for w in t:gmatch("%S+") do
-		if ALT[w] then who = ALT[w]
+		if ALT[w] or ONE[w] then who = ALT[w] or who or "one"
 		elseif ASK[w] then q[ASK[w]] = true
 		elseif not FILL[w] then return nil end
 	end
 	if not who or t:find("^how many ") then return nil end
+	local asked = q.rested or q.level or q.lowest
+	if who == "one" then
+		if not asked then return nil end
+		who = "all"
+	end
+	-- ("what is on my alts", "what do my alts have": their things)
+	if not asked and (t:find(" on ") or t:find("alts have") or t:find("alts got")) then return nil end
 	q.all = who == "all" or nil
 	return q
 end
 function XA.Line(q)
-	return "@experience " .. (q.all and "" or "alts ") .. (q.rested and "sort:rested " or q.lowest and "sort:level " or q.level and "sort:-level " or "")
+	return "@experience " .. (q.all and "" or "alts ") .. (q.rested and (q.lowest and "sort:-rested " or "sort:rested ") or q.lowest and "sort:level " or q.level and "sort:-level " or "")
 end
 function XA.Footer(q) return q.rested and L["Rested"] or nil end
 function XA.None() return { ns.NoteRow(L["No other character noted yet: log in on each of them once"]) } end

@@ -231,6 +231,13 @@ do
 		check(Names("footlockers in hillsbrad") == "Battered Hillsbrad, Battered Hillsbrad", "a zone's, by the skill: " .. Names("footlockers in hillsbrad"))
 		check(Names("nearest footlocker"):find("^Battered Wetlands"), "the nearest first: " .. Names("nearest footlocker"))
 	end
+	local function Line(s) local q = FL.Question(s) return q and FL.Line(q) or "none" end
+	for s, want in pairs({
+		["footlockers i can open"] = "@footlocker is:openable sort:need ", ["which footlockers can i pick"] = "@footlocker is:openable sort:need ",
+		["what skill do footlockers need"] = "@footlocker sort:need ", ["how do i level lockpicking"] = "@footlocker is:skillup|green sort:-need ",
+		["best way to level lockpicking"] = "@footlocker is:skillup|green sort:-need ", ["lockpicking spots"] = "@footlocker is:skillup|green sort:-need ",
+		["where to level lockpicking 80"] = "@footlocker is:skillup|green sort:-need ", ["how do i pick locks"] = "none", ["how does lockpicking work"] = "none",
+	}) do check(Line(s) == want, s .. ": " .. Line(s)) end
 	rank = nil
 	check(select(1, Names("where can i level lockpicking")):find("Scarlet", 1, true), "no rogue: every one listed")
 	check(FL.Question("lockpicking skill ups") == nil and FL.Question("where to train lockpicking") == nil and FL.Question("where should i level") == nil,
@@ -245,7 +252,15 @@ do
 		.. table.concat(tip.lines, " / "))
 	-- Questie not ready: nothing kept, said
 	ready = false
+	local has = QD.HasQuestie
+	QD.HasQuestie = function() return true end
 	local _, rows = Names("footlockers")
+	check(rows[1] and rows[1].name == L["Questie's data is still loading"], "Questie still starting: said: " .. tostring(rows[1] and rows[1].name))
+	QD.HasQuestie = function() return false end
+	local lib = QD.Lib
+	QD.Lib = function() return nil end
+	_, rows = Names("footlockers")
+	QD.HasQuestie, QD.Lib = has, lib
 	check(rows[1] and rows[1].name == L["Needs Questie: it knows where the footlockers are"], "without Questie: said")
 	QD.DB, QD.Ready, I._.EachSpot, I.Here, I.ZoneName, _G.C_SkillInfo, ns.db.easyMode = keep.db, keep.ready, keep.each, keep.here, keep.zone, keep.skill, keep.easy
 	ns:Changed("footlocker")

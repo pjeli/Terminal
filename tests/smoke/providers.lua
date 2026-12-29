@@ -634,7 +634,7 @@ do
 	list[#list] = nil
 	store[171] = nil
 	P.MarkDirty()
-	check(ns.Camp.IsCampName(ns.Lower("Mana Well")) and ns.Camp.IsCampName("mana well"), "camp names are looked up the same way")
+	check(ns.Camp.IsCamp({ name = "Mana Well" }) and ns.Camp.IsCamp({ name = "mana well" }), "camp names are looked up the same way")
 end
 
 io.write("[aliases]\n")

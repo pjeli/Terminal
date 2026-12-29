@@ -72,6 +72,12 @@ do -- Enter on one you don't know
 	ns.db.easyMode = true
 	r["Anvil"].activate(r["Anvil"])
 	check(walked == "where to get Blueprint: Anvil", "its blueprint's sources: " .. tostring(walked))
+	local show = ns.Bags.ShowItem
+	ns.Bags.ShowItem = function() return true end -- (one in your bags: they may be closed, and nothing opens them here)
+	walked = nil
+	r["Anvil"].activate(r["Anvil"])
+	ns.Bags.ShowItem = show
+	check(walked == "where to get Blueprint: Anvil" and r["Anvil"].secondarySecure and r["Anvil"].secondarySecure.macro(r["Anvil"]), "carried: the same; Shift+Enter the game's press")
 	r["Fish Bowl"].activate(r["Fish Bowl"])
 	check(walked == "where to learn " .. ns.Lower(r["Fish Bowl"].profSaid), "a first tier: who teaches the profession: " .. tostring(walked))
 	local a, b = ns.Easy.Verbs(r["Anvil"])
@@ -109,8 +115,17 @@ do -- the questions, in both modes
 		check(Names("what does the fish bowl do") == "Fish Bowl" and Names("camp chair") == "Camp Chair" and Names("what do trappers workbenches do") ~= "Fish Bowl", "by name: " .. Names("camp chair"))
 		check(Names("my camp features") == "Camp Chair" and Names("camp features i dont know"):find("Camp Chair", 1, true) == nil, "yours, and not yours: " .. Names("my camp features"))
 		check(Names("camp features"):find("Camp Chair, Basic Campfire", 1, true) == 1, "all of them: " .. Names("camp features"))
+		check(Names("@camp"):find("Camp Chair, Basic Campfire", 1, true) == 1, "@camp alone: the same order: " .. Names("@camp"))
+		check(Names("which camp feature gives strength"):find("Sharpening Wheel", 1, true) and Names("camp features that give mana"):find("Mana Well", 1, true), "a stat's own word: "
+			.. Names("which camp feature gives strength") .. " / " .. Names("camp features that give mana"))
+		check(Names("camp strength") == Names("which camp feature gives strength") and Names("camp crit") == Names("which camp feature gives crit"), "said short: " .. Names("camp strength"))
+		check(Names("who teaches fish bowl") == "Fish Bowl" and Names("how do i learn the fish bowl") == "Fish Bowl" and Names("where to learn camp chair") == "Camp Chair", "how one is learned: "
+			.. Names("who teaches fish bowl"))
+		local three = CF.Line(CF.Question("tier 3 camp features"))
+		check(three == '@camp "tier 3" sort:list ' and Names("tier 3 camp features") ~= "" and not Names("tier 3 camp features"):find("Camp Chair", 1, true), "by tier: " .. Names("tier 3 camp features"))
+		check(CF.Line(CF.Question("what camp features can i learn")) == "@camp is:unknown sort:list ", "still to learn")
 	end
-	check(CF.Question("anvil") == nil and CF.Question("nearest anvil") == nil and CF.Question("loom") == nil and CF.Question("camp taurajo") == nil
+	check(CF.Question("anvil") == nil and CF.Question("nearest anvil") == nil and CF.Question("loom") == nil and CF.Question("camp taurajo") == nil and CF.Question("camp narache") == nil and CF.Question("base camp") == nil
 		and CF.Question("camp features in winterspring") == nil, "an anvil, a loom and a place aren't theirs")
 	-- a search that isn't about camping: by their names as they are, not by what they give
 	ns.db.easyMode = false

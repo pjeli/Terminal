@@ -273,7 +273,20 @@ function WR.Taker(quest)
 	return id and I and I.NpcRow and I.NpcRow(id) or nil
 end
 
-local function ToTaker(e)
+-- Shift+Enter: who takes it on the map (the game opens it, as for any NPC's row), else what it asks for in the chat box
+local function OnMap(e)
+	local r = WR.Taker(e.questID)
+	return r and r.mapTarget and r or nil
+end
+local TAKER = { macro = function(e)
+	local r = OnMap(e)
+	if not r then return ns.ChatBoxMacro(LinkOf(e)) end
+	local s = ns.Maps.SecureFor(r)
+	return s.macro and s.macro(r) or nil
+end }
+local function TakerShown(e) local r = OnMap(e) return r ~= nil and ns.Maps.IsOpenFor(r) end
+local function TakerAfter(e) local r = OnMap(e) if r and r.after then r.after(r) end end
+local function ToTaker(e) -- (no press possible, in a fight)
 	local r = WR.Taker(e.questID)
 	if r and r.activate then return r.activate(r) end
 	ns.LinkInChat(LinkOf(e))
@@ -316,7 +329,9 @@ local function Detail(e, f)
 	elseif f.craft and f.craft == f.cost then how = L["mats %s"]:format(ns.Money(f.craft))
 	elseif f.buy then how = (f.vendor and L["vendor sells at %s"] or L["AH %s"]):format(ns.Money(f.buy))
 	elseif e.known then how = L["you can craft it yourself"] end
-	return ns.Join(SEP, (f.need or 1) > 1 and "x" .. f.need or nil, how, e.carried and not e.isDone and L["you have the Writ"] or nil,
+	-- (how many: "asks for 5"; "2/5" with some of them yours. "x5" says what you have, on every other row)
+	local need, some = f.need or 1, (f.need or 1) - f.miss
+	return ns.Join(SEP, need > 1 and (some > 0 and some < need and some .. "/" .. need or L["asks for %d"]:format(need)) or nil, how, e.carried and not e.isDone and L["you have the Writ"] or nil,
 		ns.Join(", ", WR.TIERS[e.writ[6]], e.profName))
 end
 
@@ -340,8 +355,10 @@ function WR.Rows()
 				icon = (getIcon and Safe(getIcon, item)) or "Interface\\Icons\\INV_Scroll_03", writ = w, questID = w[2],
 				profName = profs[line] or nil, isDone = done, carried = Count(w[1]) > 0, known = recipe ~= nil, recipe = recipe,
 				reagents = recipe and recipe.reagents or nil, fillable = f.miss == 0, fillCost = f.cost,
-				tipMore = Tooltip, activate = ns.Lockboxes.Show, staysOpen = true, secondary = ToTaker,
+				tipMore = Tooltip, secondary = ToTaker, secondarySecure = TAKER, secondaryIsOpen = TakerShown, secondaryAfter = TakerAfter,
 			}
+			-- (what it asks for in your bags: they're closed, the game's press opens them; else where to get it: Lockboxes.lua)
+			if Count(item) > 0 then ns.Bags.Pressed(e, ns.Lockboxes.Show) else e.activate, e.staysOpen = ns.Lockboxes.Show, true end
 			e.order = (done and 2000 or e.carried and 0 or 1000) + i
 			e.detail = Detail(e, f)
 			e.text = Lower(table.concat({ "craftsmans craftsman's writ writs", L["Craftsman's Writ"], WR.TIERS[w[6]] or "", profs[line] or "" }, " "))

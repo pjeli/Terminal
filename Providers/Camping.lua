@@ -107,8 +107,8 @@ for _, o in ipairs(OBJECTS) do
 		-- (engineering's: the bots sell things, neither gives the workbench its own)
 		local buff = (tier == 1 or not o.own) and o[3] or nil
 		Add({
-			name = name, prof = o[1], tier = tier, buff = buff, number = o.n, also = tier > 1 and o[3 + tier] or nil, first = o[2][1],
-			text = table.concat({ o[1], "camp camping campfire feature features buff buffs", buff or "", buff and o[4] or "", tier > 1 and o[3 + tier] or "" }, " "),
+			name = name, prof = o[1], tier = tier, buff = buff, number = o.n, also = tier > 1 and o[3 + tier] or nil, first = o[2][1], says = Lower((buff or "") .. " " .. (buff and o[4] or "") .. " " .. (tier > 1 and o[3 + tier] or "")),
+			text = table.concat({ o[1], "tier " .. tier, "camp camping campfire feature features buff buffs", buff or "", buff and o[4] or "", tier > 1 and o[3 + tier] or "" }, " "),
 		})
 	end
 end
@@ -119,7 +119,6 @@ end
 local CF = {}
 ns.CampFeatures = CF
 ns.Camp = {
-	IsCampName = function(lname) return BYNAME[lname] ~= nil end,
 	--- Is this recipe of the index a camp feature's? By its id, else its (English) name.
 	IsCamp = function(r) return BYRECIPE[r.id] or BYNAME[Lower(r.name)] ~= nil end,
 }
@@ -231,13 +230,15 @@ local function ProfName(line, english)
 end
 local function Learn(e)
 	if e.blueprint then
-		return ns.Lockboxes.Show({ itemID = e.blueprint, link = "item:" .. e.blueprint, name = BlueprintName(e.blueprint, e.def) })
+		local line = ns.Pipes.Phrase(BlueprintName(e.blueprint, e.def), "sources") -- (one in your bags is said in the tooltip)
+		if ns.UI and ns.UI.WalkTo then ns.UI:WalkTo(line, e) end
+		return
 	end
 	local UI = ns.UI
 	local line = P.Phrase and P.Phrase(e.profSaid, "learn") or ("where to learn " .. e.profSaid)
 	if UI and UI.WalkTo then UI:WalkTo(ns.Easy and ns.Easy.On() and "where to learn " .. Lower(e.profSaid) or line, e) end
 end
-local function LinkItem(e) ns.LinkInChat(ns.ItemLink and ns.ItemLink(e.featureItem) or e.name) end
+local CHATBOX, LinkItem = ns.ChatBoxPair(function(e) return ns.ItemLink and ns.ItemLink(e.featureItem) or e.name end)
 
 local function Tooltip(e, t)
 	local def = e.def
@@ -248,6 +249,9 @@ local function Tooltip(e, t)
 	if not e.known then
 		t:AddLine(e.blueprint and L["Not known yet: taught by %s"]:format(BlueprintName(e.blueprint, def))
 			or L["Not known yet: taught by %s trainers"]:format(e.profSaid), 1, 0.5, 0.25, true)
+		local have = e.blueprint and ns.Lockboxes.HaveLine(e.blueprint)
+		if have then t:AddLine(have, 0.4, 1, 0.4) end
+		ns.KeyHints(t, e.blueprint and L["Enter: where to get it    Shift+Enter: link it in chat"] or L["Enter: who teaches it    Shift+Enter: link it in chat"], 0.6, 0.6, 0.6, true)
 	end
 end
 
@@ -302,7 +306,8 @@ ns:RegisterProvider("camp", {
 				out[#out + 1] = e
 			else
 				e.namesOnly, e.wholeWords, e.blueprint = true, true, ids[5] > 0 and ids[5] or nil
-				e.activate, e.staysOpen, e.secondary = Learn, true, LinkItem
+				e.activate, e.staysOpen = Learn, true
+				e.secondary, e.secondarySecure, e.secondaryIsOpen, e.secondaryStaysOpen = LinkItem, CHATBOX, ns.ChatBoxNeverOpen, false
 				rest[#rest + 1] = e
 			end
 		end
@@ -315,6 +320,7 @@ ns:RegisterProvider("camp", {
 		end)
 		for _, e in ipairs(rest) do out[#out + 1] = e end
 		for i, e in ipairs(out) do e.order = i end
+		ns.RankInOrder(out) -- (this order among equal matches: plain @camp too)
 		-- (the game's texts still to come: made again once they're in)
 		local SP = ns.Spells
 		if waiting and not CF.watcher and SP and SP.WatchDescs then
@@ -331,10 +337,10 @@ ns:RegisterProvider("camp", {
 local CAMP = { camp = true, camping = true, campfire = true, campfires = true, campsite = true }
 local THING = { feature = true, features = true, buff = true, buffs = true, object = true, objects = true, item = true, items = true }
 local MINE = { my = true, know = true, make = true, craft = true, mine = true, build = true, learned = true, known = true }
-local CUE = { does = true, buff = true, buffs = true, give = true, gives = true }
+local CUE = { learn = true, teach = true, teaches = true, does = true, buff = true, buffs = true, give = true, gives = true }
 local FILL = {}
 for w in ([[what whats which is are the a an i im me can could do does all every list show of for in at on and or it there how from give gives
-	giving with have has get gets tell about use good best]]):gmatch("%S+") do FILL[w] = true end
+	giving that where who with have has get gets tell about use good best]]):gmatch("%S+") do FILL[w] = true end
 local WORD = { crit = "critical", int = "intellect", str = "strength", stam = "stamina", sta = "stamina", ap = "attack", spi = "spirit",
 	regen = "regeneration", mp5 = "mana", xp = "experience", exp = "experience", repairs = "repair", hp = "stamina", health = "stamina" }
 
@@ -357,12 +363,22 @@ function CF.Question(text)
 		end
 	end
 	local q, camp, thing = { words = {} }, false, false
+	t = t:gsub(" tier (%d) ", function(n) q.words[1] = "tier " .. n return " " end)
 	for w in t:gmatch("%S+") do
 		if CAMP[w] then camp = true
 		elseif THING[w] then thing = true
-		elseif w == "dont" or w == "missing" or w == "unknown" or w == "havent" then q.no = true
+		elseif w == "dont" or w == "missing" or w == "unknown" or w == "havent" or w == "learn" then q.no = true
 		elseif MINE[w] then q.mine = true
 		elseif not FILL[w] then q.words[#q.words + 1] = WORD[w] or w end
+	end
+	-- ("camp strength": a buff said with it, nothing else)
+	if camp and not thing and #q.words > 0 then
+		thing = true
+		for _, w in ipairs(q.words) do
+			local any = false
+			for _, def in ipairs(ALL) do if def.says and #w > 3 and (" " .. def.says):find(" " .. w, 1, true) then any = true break end end
+			thing = thing and any
+		end
 	end
 	if not (camp and thing) then return nil end
 	if q.no then q.mine = nil end
@@ -378,7 +394,7 @@ function CF.Line(q)
 	if q.name then parts[2] = '"' .. q.name .. '"'
 	else
 		if q.mine then parts[#parts + 1] = "is:known" elseif q.no then parts[#parts + 1] = "is:unknown" end
-		for _, w in ipairs(q.words) do parts[#parts + 1] = w end
+		for _, w in ipairs(q.words) do parts[#parts + 1] = '"' .. w .. '"' end -- (as written: "strength" alone is a stat to Simple mode)
 		parts[#parts + 1] = "sort:list"
 	end
 	return table.concat(parts, " ") .. " "

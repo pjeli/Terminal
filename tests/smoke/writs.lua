@@ -101,11 +101,13 @@ do -- how many it asks for: the game's own answer, each quest asked once a sessi
 	local r = Rows()
 	Run()
 	check(#asked == 150, "not again: " .. #asked)
-	check(r[CAT].fillCost == 600 and r[CAT].detail:find("x3", 1, true) == 1, "three asked for: three's mats, and the row says x3: " .. r[CAT].detail)
-	check(not r[TURBAN].detail:find("x1", 1, true), "one asked for: not said")
+	check(r[CAT].fillCost == 600 and r[CAT].detail:find(L["asks for %d"]:format(3), 1, true) == 1, "three asked for: three's mats, and the row says so: " .. r[CAT].detail)
+	check(not r[TURBAN].detail:find(L["asks for %d"]:format(1), 1, true), "one asked for: not said")
 	count[CAT] = 2
 	r = Rows()
 	check(r[CAT].fillCost == 200 and not r[CAT].fillable, "two of the three yours: what the last one costs: " .. tostring(r[CAT].fillCost))
+	check(r[CAT].detail:find("2/3", 1, true) == 1, "...and the row says 2/3: " .. r[CAT].detail)
+	check(r[CAT].secure == ns.Bags.SECURE and not r[CAT].staysOpen and r[TURBAN].secure == nil and r[TURBAN].staysOpen, "Enter: what's in your bags by the game's press, else where to get it")
 	count[CAT] = nil
 end
 
@@ -131,6 +133,12 @@ do -- the tooltip
 	WR.Taker = function() return { name = "x", activate = function() went = true end } end
 	r[CAT].secondary(r[CAT])
 	check(went, "Shift+Enter: who takes it")
+	local e, after = r[CAT], nil
+	WR.Taker = function() return { name = "x", mapTarget = 1417, after = function() after = true end } end
+	check(e.secondarySecure.macro(e) == ns.Maps.SECURE.macro({ mapTarget = 1417 }), "...the map opened by the game's press")
+	e.secondaryAfter(e)
+	WR.Taker = function() return nil end
+	check(after and e.secondarySecure.macro(e) == ns.ChatBoxMacro(ns.ItemLink and ns.ItemLink(CAT) or e.name) and e.secondaryIsOpen(e) == false, "nobody known: its link in the chat box")
 	WR.Taker = was.taker
 end
 

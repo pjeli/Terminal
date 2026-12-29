@@ -40,7 +40,7 @@ function AR.Rows()
 		for _, pd in pairs(store) do
 			local prof = type(pd) == "table" and Str(pd.name) or nil
 			for _, r in ipairs(prof and type(pd.list) == "table" and pd.list or {}) do
-				if type(r) == "table" and Str(r.name) and r.learned ~= false and not (ns.Camp and ns.Camp.IsCampName(Lower(r.name))) then
+				if type(r) == "table" and Str(r.name) and r.learned ~= false and not (ns.Camp and ns.Camp.IsCamp(r)) then
 					out[#out + 1] = {
 						key = guid .. ":" .. tostring(r.id), name = r.name, icon = r.icon,
 						detail = ns.Join(ns.DETAIL_SEP, who, prof), text = who .. " " .. prof .. " " .. (pd.parent or ""),

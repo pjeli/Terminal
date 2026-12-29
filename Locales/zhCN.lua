@@ -4218,4 +4218,7 @@ L["Prevent stuns"] = "防止昏迷"
 L["Prevent snares"] = "防止减速"
 L["Prevent fear"] = "防止恐惧"
 L["Nothing you have does that"] = "你拥有的物品都没有这个效果"
+L["asks for %d"] = "需要%d个"
+L["Enter: where to get it    Shift+Enter: link it in chat"] = "Enter: 哪里获得    Shift+Enter: 链接到聊天"
+L["Enter: who teaches it    Shift+Enter: link it in chat"] = "Enter: 谁教授    Shift+Enter: 链接到聊天"
 --@end-do-not-package@

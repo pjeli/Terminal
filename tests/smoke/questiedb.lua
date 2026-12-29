@@ -181,6 +181,7 @@ do
 		local facWas = _G.C_Reputation
 		_G.C_Reputation = setmetatable({ GetFactionDataByID = function(id) return id == 72 and { name = "Stormwind", reaction = 4 } or nil end }, { __index = facWas })
 		local bare = ns.RepQuests.Question("stormwind reputation")
+		check(ns.RepQuests.Question("rep with stormwind") ~= nil and ns.RepQuests.Question("my stormwind reputation") ~= nil, "...said otherwise too")
 		local brows = bare and ns.RepQuests.Answer(bare)
 		check(brows and brows[1] and brows[1].qid == 176 and ns.RepQuests.Question("my reputation") == nil, "one you haven't: the quests that give it")
 		_G.C_Reputation = facWas

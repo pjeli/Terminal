@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.19 (in testing)
+
+- **Craftsman's Writs, reviewed.** A row says how many the Writ asks for in words ("asks for 5", or "2/5" with some already
+  yours). Enter opens your bags when they are closed, and Shift+Enter opens the map on who takes it.
+- **Camp features, reviewed.** "Which camp feature gives strength" answered nothing in Simple mode. Also understood: "camp
+  crit", "tier 3 camp features", "who teaches fish bowl". Enter on one whose blueprint you carry did nothing.
+- **Lockpicking.** "How do i level lockpicking", "lockpicking spots" and "footlockers i can open" are understood, and the
+  list says when Questie is still loading.
+- "Which alt has the lowest rested xp" put the most rested first. "Rep with argent dawn" is understood.
+
 ## 1.16.18 (in testing)
 
 - **Items by what they do, reviewed.** The other side's battleground boots are no longer listed, armor you cannot wear is

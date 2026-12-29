@@ -382,7 +382,8 @@ function RQ.Question(text)
 	end
 	what = what or RepOf(t)
 	-- ("argent dawn reputation", 1.16.9: a faction you've met is the reputations' own row; one you haven't, how to begin)
-	local bare = not what and (t:match("^(.+) rep$") or t:match("^(.+) reputation$") or t:match("^reputation with (.+)$"))
+	local b = t:gsub("^my ", "")
+	local bare = not what and (b:match("^(.+) rep$") or b:match("^(.+) reputation$") or b:match("^reputation with (.+)$") or b:match("^rep with (.+)$"))
 	what = what or bare
 	if not what then return nil end
 	what = what:gsub("^the ", "")

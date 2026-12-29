@@ -4218,4 +4218,7 @@ L["Prevent stuns"] = "Защита от оглушения"
 L["Prevent snares"] = "Защита от замедления"
 L["Prevent fear"] = "Защита от страха"
 L["Nothing you have does that"] = "Ничто из вашего этого не делает"
+L["asks for %d"] = "нужно: %d"
+L["Enter: where to get it    Shift+Enter: link it in chat"] = "Enter: где достать    Shift+Enter: ссылка в чат"
+L["Enter: who teaches it    Shift+Enter: link it in chat"] = "Enter: кто учит    Shift+Enter: ссылка в чат"
 --@end-do-not-package@
