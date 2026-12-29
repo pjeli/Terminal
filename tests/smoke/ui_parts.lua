@@ -556,6 +556,19 @@ do
 	local lines1 = UI.busy.lines
 	UI:UpdateBusy()
 	check(UI.busy.lines == lines1 and #lines1 > 0, "the same lists loading: the spinner's lines kept, its tooltip not drawn again")
+	-- (1.16.22, the player's screenshot) two lists loading the same thing: said once, both still followed
+	do
+		local other = true
+		ns:RegisterProvider("zzrev4", { label = "Rev4", aliases = { "zzrev4" }, explicit = true, collect = function() return {} end,
+			busy = function() return other and "loading pebbles" or nil end })
+		local lines, who = UI:BusyLines()
+		local n = 0
+		for _, l in ipairs(lines) do if l == "loading pebbles" then n = n + 1 end end
+		check(n == 1 and who.zzrev3 and who.zzrev4, "two lists loading the same: one line, not " .. n)
+		other = false
+		lines, who = UI:BusyLines()
+		check(who.zzrev3 and not who.zzrev4 and lines[#lines] == "loading pebbles", "one of them done: the other's line stays")
+	end
 	UI:Move(4)
 	local before = UI.Results()[UI.sel]
 	loading = false

@@ -414,9 +414,10 @@ end
 -- indexed, item names on their way); a spinner at the end of the prompt shows it.
 ----------------------------------------------------------------------
 
---- What is still loading, one line per provider that says so.
+--- What is still loading, one line per thing said (two lists waiting for item names say it once: 1.16.22, the player's
+--- screenshot), and which providers say so.
 function UI:BusyLines()
-	local out, who = {}, {}
+	local out, who, said = {}, {}, {}
 	-- (a background search: the list shown is the whole last one, not a best-so-far)
 	if self.searchJob and not self.searchJob.quiet then out[1] = L["Searching... (the best matches so far are shown)"] end
 	for _, id in ipairs(ns.providerOrder) do
@@ -424,7 +425,7 @@ function UI:BusyLines()
 		if p.busy then
 			local ok, msg = pcall(p.busy, p)
 			if ok and type(msg) == "string" and msg ~= "" then
-				out[#out + 1] = msg
+				if not said[msg] then said[msg] = true; out[#out + 1] = msg end
 				who[id] = true
 			end
 		end

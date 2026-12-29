@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.22 (in testing)
+
+- **The loading wheel's tooltip** says each thing once: two lists waiting for item names showed "Loading item names..."
+  twice.
+
 ## 1.16.21 (in testing)
 
 - **Plain searches cost less again**: a line is no longer held against every phrase of "items by what they do" when none of
