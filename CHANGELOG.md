@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.17.1 (in testing)
+
+**Mats counted once**
+- Fixed: "mats for thorium shield spike" asked for twice the mats when you or an alt had one. The same went for
+  everything that is both an enchant and an item: armor kits, scopes, shield spikes, weapon chains, counterweights and spurs;
+  and for what the craft comes to.
+- Two recipes of one name (Dark Leather Boots, Elixir of Defense, Radiant Gloves) are no longer added together: yours is
+  counted, else the first one.
+
 ## 1.17.0
 
 Terminal 1.17: what to cast, what to cook, and what you are still missing. Damage rotations for every spec, the dish that earns

@@ -92,6 +92,37 @@ do
 			ns.providers.loot.collect = function() return {} end
 			ns.providers.loot._dirty, ns.providers.enchant._dirty = true, true
 		end
+		-- (1.17.1, the player: a shield spike's mats came twice over) an armor kit is an enchant and an item, here in a bag and
+		-- on an alt too: one craft; several names together still add up, each craft once; one name two recipes share: one
+		do
+			local ofaWas, craftWas, lines = EN.OFAData, _G.AtlasLoot.Data.Profession.GetCraftSpellForCreatedItem, ITEMS[2318]
+			local function Held(id, name) return function() return { { key = id, name = name, itemID = id, activate = function() end } } end end
+			local function Fresh() for _, id in ipairs({ "items", "stored", "loot", "enchant" }) do ns.providers[id]._dirty = true end P.ClearCrafts() end
+			ITEMS[2318], ITEMS[2319], ITEMS[2315], ITEMS[252425] = "Light Leather", "Medium Leather", "Dark Leather Boots", "Dark Leather Boots"
+			DATA[2152] = { 2304, 6, 1, 30, 60, { 2318 }, { 4 } }
+			DATA[2167] = { 2315, 6, 1, 30, 60, { 2319 }, { 4 } }
+			DATA[1255145] = { 252425, 6, 1, 30, 60, { 2318 }, { 24 } }
+			local MADE = { [2304] = 2152, [2315] = 2167, [252425] = 1255145 }
+			_G.AtlasLoot.Data.Profession.GetCraftSpellForCreatedItem = function(id) return MADE[id] end
+			EN.OFAData = function() return { { name = "Light Armor Kit", prof = "Leatherworking", spell = 2152, c = 4, t = 1952, m = 0, stats = {}, order = 1 } } end
+			ns.providers.items.collect, ns.providers.stored.collect = Held(2304, "Light Armor Kit"), Held(2304, "Light Armor Kit")
+			Fresh()
+			check(Mats("mats for light armor kit") == "Light Leather 4", "an enchant that's an item you hold: its mats once: " .. Mats("mats for light armor kit"))
+			check(Mats("mats for 5 light armor kit") == "Light Leather 20", "five of it: " .. Mats("mats for 5 light armor kit"))
+			ns.providers.loot.collect = function() return { { key = 2315, name = "Dark Leather Boots", itemID = 2315 }, { key = 252425, name = "Dark Leather Boots", itemID = 252425 } } end
+			Fresh()
+			check(Mats("mats for dark leather boots") == "Medium Leather 4", "two recipes of one name: not added together: " .. Mats("mats for dark leather boots"))
+			local kit, boots
+			for _, e in ipairs(ns:GetEntries(ns.providers.enchant)) do if e.spell == 2152 then kit = e end end
+			boots = ns:GetEntries(ns.providers.loot)[1]
+			local by = {}
+			for _, r in ipairs(P.Run("mats", { kit, ns:GetEntries(ns.providers.items)[1], boots })) do by[r.itemID] = r.need end
+			check(kit and by[2318] == 4 and by[2319] == 4, "several names: each craft's mats, once: " .. tostring(by[2318]) .. " " .. tostring(by[2319]))
+			for _, id in ipairs({ "items", "stored", "loot" }) do ns.providers[id].collect = function() return {} end end
+			EN.OFAData, _G.AtlasLoot.Data.Profession.GetCraftSpellForCreatedItem = ofaWas, craftWas
+			ITEMS[2318], ITEMS[2319], ITEMS[2315], ITEMS[252425] = lines, nil, nil, nil
+			Fresh()
+		end
 		-- the game's own first
 		P.ClearCrafts()
 		GAME[13935] = { 11175, 1 }

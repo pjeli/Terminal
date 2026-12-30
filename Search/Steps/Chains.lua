@@ -548,28 +548,41 @@ local function Apart(id)
 end
 P.RAW_STEPS = 200 -- (crafts taken apart for one answer: a bound, never reached by a real one)
 
+-- (rows all by one name: "mats for thorium shield spike" asks for one craft, whatever lists have it)
+local function OneName(rows)
+	local first
+	for _, e in ipairs(rows) do
+		local n = type(e.name) == "string" and ns.Lower(ns.Plain(e.name)):gsub("%s+x%d+$", "") or ""
+		if first and n ~= first then return false end
+		first = n
+	end
+	return true
+end
+
 --- What some rows' crafts need together: { [item] = count }, the items in order. `count`: that many of each made
---- ("mats for 5 thorium belt"); `raw`: down to what's gathered.
+--- ("mats for 5 thorium belt"); `raw`: down to what's gathered. Each craft once, however many rows stand for it: an
+--- enchant you know is a recipe's row and @enchant's, a shield spike or an armor kit @enchant's and the item in a bag
+--- or on an alt (1.17.1, the player: "why the discrepancy here?", its mats twice over). Rows of one name are one craft
+--- even where two recipes share it (two Dark Leather Boots): yours, else the first listed.
 local function Needs(rows, count, raw)
 	local need, order, counted = {}, {}, {}
 	local function Add(id, n)
 		if not need[id] then order[#order + 1] = id end
 		need[id] = (need[id] or 0) + n
 	end
+	local one = OneName(rows)
 	for _, e in ipairs(rows) do
-		-- (an enchant you know is a recipe's row and @enchant's: one craft, its mats once)
 		local spell = CraftSpell(e)
-		local again = spell and counted[spell]
-		if spell then counted[spell] = true end
-		local rgs = not again and P.Reagents(e)
-		local casts = 1
-		if rgs and count then
+		if not spell then local id = ItemOf(e) if id then spell = select(2, CraftOf(id)) end end
+		local rgs = not (spell and counted[spell]) and P.Reagents(e)
+		if rgs then
+			if spell then counted[spell] = true end
 			-- (a craft that makes several at once, 200 shells: as many casts as it takes)
-			if not spell then local id = ItemOf(e) if id then spell = select(2, CraftOf(id)) end end
-			casts = math.ceil(count / P.MadeCount(spell))
-		end
-		for _, rg in ipairs(rgs or {}) do
-			if type(rg[1]) == "number" then Add(rg[1], (tonumber(rg[2]) or 1) * casts) end
+			local casts = count and math.ceil(count / P.MadeCount(spell)) or 1
+			for _, rg in ipairs(rgs) do
+				if type(rg[1]) == "number" then Add(rg[1], (tonumber(rg[2]) or 1) * casts) end
+			end
+			if one then break end
 		end
 	end
 	local i, steps = 1, 0

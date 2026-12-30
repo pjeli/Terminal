@@ -14,6 +14,12 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
+		v = "1.17.1", when = "in testing",
+		items = {
+			"Fixed: \"mats for thorium shield spike\" said twice the mats when you or an alt had one. Armor kits, scopes, shield spikes and weapon chains too.",
+		},
+	},
+	{
 		v = "1.17.0", when = "released December 2026",
 		items = {
 			"New: damage rotations for every spec. \"My rotation\", \"fury warrior rotation\", \"frost mage aoe rotation\" or \"combat rogue opener\" list what to cast first and when, after Wowhead's guides; Enter gives the guide.",
@@ -65,18 +71,6 @@ CL.LOG = {
 			"New: .selftest checks that the game gives Terminal everything it needs, for when something seems broken. \".report\" holds the errors Terminal caught, and never another player's name.",
 			"Fixed: \".forget\" with your own character's name dropped its mail and auctions; \".theme reset\" reset every setting, not just the look; \".bind\" took a key without saying what it did already; type:bow listed crossbows.",
 			"New players: Enter on the first hint starts the tour. \".help advanced\" and \".filters\" open in a window you can scroll.",
-		},
-	},
-	{
-		v = "1.14.0", when = "released December 2026",
-		items = {
-			"Your statistics, as the Statistics tab of your character window counts them (@stat): \"how many times have i died\", \"how much gold have i looted\"; Enter points at the tab. And what moved since you logged in: \"today's stats\", \"what have i done today\" (\"Creatures killed: +212 since login\").",
-			"A keybinding helper: \"free keys\" lists the keys nothing is bound to, Enter starts Quick Keybind Mode; \"what's on f\" says what F, Ctrl-F, Shift-F and Alt-F do; \"spells on my bars without a key\"; @keybind fireball finds the key Fireball's button is on.",
-			"Copy keybinds from another character: \"copy keybinds from <name>\" lists what differs, Enter copies one, the top row all of them; \"undo keybind copy\" puts yours back.",
-			"Broken macros: \"broken macros\" (@macro is:broken) lists the macros that cast or use something you don't know or don't have, each saying which line.",
-			"Quests by the experience they give you: \"best xp quests\", \"my best xp quests\", \"quests that pay the most\" (sort:xp, sort:pays); \"will my quests level me\" adds up what your quest log gives against your next level.",
-			"\".minimap hide always\" (or the setting \"Hide minimap buttons at login\") hides every minimap button after every login too; Questie's data is asked of QuestieDB by name, as its author asks.",
-			"Fixed: the fixes of a review of everything new: statistics, copying keybinds without losing keys, \"best xp quests for my level\", broken macros with commas or pet spells, the minimap setting; the empty prompt's \"try:\" hints know the new features.",
 		},
 	},
 }
