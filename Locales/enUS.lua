@@ -1916,6 +1916,7 @@ L["Quest items still needed"] = true
 L["Quest log"] = true
 L["Quest money"] = true
 L["Quest reward"] = true
+L["Quest reward (not for you)"] = true
 L["Questie has no known location for %s."] = true
 L["Questie knows no quest like that here"] = true
 L["Questie's NPCs"] = true

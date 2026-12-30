@@ -136,10 +136,7 @@ end
 -- of a list of quests, those your race, class and side can take (all of them when none is)
 local function Yours(ids)
 	local QR = ns.QuestRewards
-	if not (QR and QR.ForYou) then return ids end
-	local out = {}
-	for _, x in ipairs(ids) do if QR.ForYou(x) then out[#out + 1] = x end end
-	return #out > 0 and out or ids
+	return QR and QR.Yours and (QR.Yours(ids)) or ids
 end
 
 --- The fields' test: true when nothing in them stops you. `out`: a list each reason is added to ({ what, ids, n }),

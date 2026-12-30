@@ -372,6 +372,56 @@ do
 		UI:Hide(); FlushAll()
 		check(not m:IsShown(), "closed with the terminal")
 		C_Item.GetItemInfoInstant = inst
+		-- (1.17.2) the plans a reward of your side's quest and of the other's of the same name: yours alone; only of theirs:
+		-- listed, said so, on the chain's row, the list's row and in its tooltip
+		do
+			local QR, QD = ns.QuestRewards, ns.QuestieData
+			local db, ready = QD.DB, QD.Ready
+			local races = { [601] = 1, [602] = 2 } -- (601 a human's, 602 an orc's)
+			local quests = { 602, 601 }
+			local function None() end
+			local fake = { QueryItemSingle = None, QueryQuestSingle = function(id, f) if f == "requiredRaces" then return races[id] end end }
+			QD.DB, QD.Ready = function() return fake end, function() return true end
+			local race = _G.UnitRace
+			_G.UnitRace = function() return "Human", "Human", 1 end
+			QR.ForgetFaction()
+			I.ItemField = function(id, f) if id == 92700 and f == "questRewards" then return quests end return nil end
+			I.QuestRow = function(id) return { kind = "questie", key = id, name = "Supplying the Front", detail = "Lv 12" } end
+			local function Learn()
+				Pp.ClearSteps()
+				local said = {}
+				for _, e in ipairs(Pp.Search("Thorium Belt > learn")) do if e.kind == "questie" then said[#said + 1] = e.key .. " " .. e.detail end end
+				ns.providers.missing._dirty = true
+				local row
+				for _, e in ipairs(ns:GetEntries(ns.providers.missing)) do if e.name == "Thorium Belt" then row = e end end
+				local tip = {}
+				local function Put(_, a) tip[#tip + 1] = tostring(a) end
+				row.tooltip(row, { SetText = Put, AddLine = Put, AddDoubleLine = Put })
+				return table.concat(said, " / "), row.detail, table.concat(tip, " / ")
+			end
+			local not4 = ns.L["Not for your race, class or faction"]
+			local said, how, tip = Learn()
+			check(said == "601 " .. ns.L["The recipe is a quest's reward"] .. ns.DETAIL_SEP .. "Lv 12", "two quests of one name: only yours: " .. said)
+			check(how:find(ns.L["Quest reward"] .. "$") and not tip:find(not4, 1, true), "the list's row: a quest's reward: " .. how)
+			quests = { 602 }
+			fake = { QueryItemSingle = None, QueryQuestSingle = fake.QueryQuestSingle }
+			said, how, tip = Learn()
+			check(said:find("^602 ") and said:find(not4, 1, true), "only the other side's: listed, said so: " .. said)
+			check(how:find(ns.L["Quest reward (not for you)"], 1, true) and tip:find(not4, 1, true), "and on the list's row and in its tooltip: " .. how .. " | " .. tip)
+			-- (someone's !t question: a quest of another class than yours counts, the other side's doesn't)
+			local class = _G.UnitClass
+			_G.UnitClass = function() return "Mage", "MAGE", 8 end
+			QR.ForgetFaction()
+			fake = { QueryItemSingle = None, QueryQuestSingle = function(id, f) if f == "requiredClasses" then return 1 end return f == "requiredRaces" and races[id] or nil end }
+			check(not QR.ForYou(601), "a warriors' quest isn't a mage's")
+			local asker = ns.Asker
+			ns.Asker = { here = false }
+			check(QR.ForYou(601) and not QR.ForYou(602), "asked by someone else: their class isn't yours")
+			ns.Asker = asker
+			_G.UnitRace, _G.UnitClass, QD.DB, QD.Ready = race, class, db, ready
+			QR.ForgetFaction()
+			ns.providers.missing._dirty = true
+		end
 		I.ItemField, I.QuestRow, I.ObjectName, I.NearestSpawn = field, qrow, oname, spawn
 		Pp.ClearSteps()
 	end

@@ -4293,4 +4293,5 @@ L["tokens"] = "代币"
 L["you have %s"] = "你有%s"
 L["you have the Writ"] = "你持有该文书"
 L["yours is enough"] = "你的已足够"
+L["Quest reward (not for you)"] = "任务奖励（不适合你）"
 --@end-do-not-package@

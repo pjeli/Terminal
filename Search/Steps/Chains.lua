@@ -1112,9 +1112,15 @@ local function AddQuestie(out, I, id, w)
 	AddNpcs(out, I, id, "vendors", w.sells, 15, w.sold, true, w.theirs) -- (only those who'd sell to you)
 	local quests = I.ItemField(id, "questRewards")
 	if type(quests) == "table" and I.QuestRow then
+		-- (as the sellers: those you can take; none is: every one, said so)
+		local QR, yours = ns.QuestRewards, true
+		if QR and QR.Yours then quests, yours = QR.Yours(quests) end
 		for _, qid in ipairs(quests) do
 			local q = type(qid) == "number" and I.QuestRow(qid)
-			if q then out[#out + 1] = View(q, w.quest .. ns.DETAIL_SEP .. tostring(q.detail or ""), nil, w.reward) end
+			if q then
+				out[#out + 1] = View(q, w.quest .. ns.DETAIL_SEP .. (yours and "" or L["Not for your race, class or faction"] .. ns.DETAIL_SEP)
+					.. tostring(q.detail or ""), nil, w.reward)
+			end
 		end
 	end
 	AddNpcs(out, I, id, "npcDrops", w.drops, 15, w.dropped)

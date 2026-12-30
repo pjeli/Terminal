@@ -4293,4 +4293,5 @@ L["tokens"] = "жетонов"
 L["you have %s"] = "у вас %s"
 L["you have the Writ"] = "заказ у вас"
 L["yours is enough"] = "вашего хватает"
+L["Quest reward (not for you)"] = "Награда за задание (не для вас)"
 --@end-do-not-package@

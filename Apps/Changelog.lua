@@ -14,9 +14,10 @@ ns.Changelog = CL
 
 CL.LOG = {
 	{
-		v = "1.17.1", when = "in testing",
+		v = "1.17.2", when = "in testing",
 		items = {
 			"Fixed: \"mats for thorium shield spike\" said twice the mats when you or an alt had one. Armor kits, scopes, shield spikes and weapon chains too.",
+			"\"Where to learn wild leather vest\" and \"where to get ...\" no longer list the other faction's quests beside yours, and say when a reward is only from quests you cannot take.",
 		},
 	},
 	{

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.2 (in testing)
+
+**Quests you can take**
+- Fixed: "where to learn wild leather vest" and "where to get ..." listed the other faction's quest beside yours, two rows
+  alike. Only the quests for your race, class and faction are listed now.
+- When none is, they are still listed and say "Not for your race, class or faction", and the recipes you are missing say
+  "Quest reward (not for you)".
+
 ## 1.17.1 (in testing)
 
 **Mats counted once**

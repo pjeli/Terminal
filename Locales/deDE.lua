@@ -4293,4 +4293,5 @@ L["tokens"] = "Marken"
 L["you have %s"] = "du hast %s"
 L["you have the Writ"] = "du hast den Auftrag"
 L["yours is enough"] = "deine reicht"
+L["Quest reward (not for you)"] = "Questbelohnung (nicht für dich)"
 --@end-do-not-package@

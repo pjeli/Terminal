@@ -75,6 +75,7 @@ local function ForYou(db, id)
 	if not myRace then myRace = UnitRace and tonumber((select(3, Safe(UnitRace, "player")))) end
 	if not myClass then myClass = UnitClass and tonumber((select(3, Safe(UnitClass, "player")))) end
 	local race, class = myRace, myClass
+	if ns.Asker then class = nil end -- (someone's !t question: their class isn't yours; your side's quests are)
 	return Has(Safe(db.QueryQuestSingle, id, "requiredRaces"), race) and Has(Safe(db.QueryQuestSingle, id, "requiredClasses"), class)
 		and YourSide(db, id)
 end
@@ -84,6 +85,15 @@ QR.ForYouIn = ForYou -- (Rewards.lua and QuestUpgrades.lua ask it with the datab
 function QR.ForYou(id)
 	local db = DB()
 	return not db or ForYou(db, id)
+end
+
+--- Of a list of quests, those you can take, and true; every one of them, and false, when none is for your race, class
+--- and side. (1.17.2: "where to learn wild leather vest" listed the Horde's quest of that name beside the Alliance's)
+function QR.Yours(ids)
+	local out = {}
+	for _, id in ipairs(ids) do if QR.ForYou(id) then out[#out + 1] = id end end
+	if #out > 0 or #ids == 0 then return out, true end
+	return ids, false
 end
 
 --- The quests that lead up to this one, first to last, ending with it: { quest ids }. Every one of preQuestGroup; of

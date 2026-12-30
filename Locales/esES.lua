@@ -4293,4 +4293,5 @@ L["tokens"] = "fichas"
 L["you have %s"] = "tienes %s"
 L["you have the Writ"] = "tienes el encargo"
 L["yours is enough"] = "la tuya basta"
+L["Quest reward (not for you)"] = "Recompensa de misión (no es para ti)"
 --@end-do-not-package@

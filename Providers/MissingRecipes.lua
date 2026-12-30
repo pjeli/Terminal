@@ -203,6 +203,13 @@ function MR.ItemSources(rid)
 		end
 		got.vendors, got.theirs = mine, theirs
 	end
+	-- (its quests: those you can take, else every one, `notYours`; as the learn chain lists them, 1.17.2)
+	local QR = ns.QuestRewards
+	if QR and QR.Yours then
+		local yours
+		got.quests, yours = QR.Yours(got.quests)
+		got.notYours = not yours
+	end
 	-- (kept only from a database: without one every lookup said nothing, and Questie may be ready next time)
 	if db then itemSources[rid] = got end
 	return got
@@ -217,7 +224,7 @@ local function Sources(id, name, data, rid, favor)
 	s.trainerSeen = MR.TrainerFor(name, id)
 	if rid then
 		local got = MR.ItemSources(rid)
-		if got then s.vendors, s.drops, s.quests, s.objects, s.theirs = got.vendors, got.drops, got.quests, got.objects, got.theirs end
+		if got then s.vendors, s.drops, s.quests, s.objects, s.theirs, s.notYours = got.vendors, got.drops, got.quests, got.objects, got.theirs, got.notYours end
 		local P = ns.Pipes
 		s.bosses = P and P.LootRowsOf and P.LootRowsOf(rid) or {}
 		for _, v in ipairs(s.vendors or {}) do if MR.Limited(rid, v) then s.limited = true break end end
@@ -266,7 +273,7 @@ local function HowText(s)
 	if s.vendors and #s.vendors > 0 then parts[#parts + 1] = s.limited and L["Vendor (limited supply)"] or L["Vendor"]
 	elseif (s.theirs or 0) > 0 then parts[#parts + 1] = L["Vendor (the other faction only)"] end
 	if (s.drops and #s.drops > 0) or (s.bosses and #s.bosses > 0) then parts[#parts + 1] = L["Drop"] end
-	if s.quests and #s.quests > 0 then parts[#parts + 1] = L["Quest reward"] end
+	if s.quests and #s.quests > 0 then parts[#parts + 1] = s.notYours and L["Quest reward (not for you)"] or L["Quest reward"] end
 	if s.objects and #s.objects > 0 then parts[#parts + 1] = L["Found"] end
 	if s.favor then parts[#parts + 1] = s.favor.cost and L["%d Merchant's Favor"]:format(s.favor.cost) or L["Merchant's Favor"] end
 	if #parts == 0 then return s.rid and L["Its recipe item: where to get it isn't known"] or L["How it's learned isn't known"] end
@@ -384,7 +391,8 @@ function MR.Tooltip(e, t)
 		for k, q in ipairs(s.quests or {}) do
 			if k > 2 then break end
 			local row = I and I.QuestRow and I.QuestRow(q)
-			t:AddLine("  " .. L["A reward from %s"]:format(row and row.name or L["quest %s"]:format(q)), 1, 1, 1)
+			t:AddLine("  " .. L["A reward from %s"]:format(row and row.name or L["quest %s"]:format(q))
+				.. (s.notYours and (ns.DETAIL_SEP .. L["Not for your race, class or faction"]) or ""), 1, 1, 1, true)
 		end
 		if s.objects and #s.objects > 0 then t:AddLine("  " .. L["Found in an object (a chest, a crate)"], 1, 1, 1) end
 		if s.vendors and #s.vendors > 0 and s.limited == nil and not MR.AnySeen(s) then
