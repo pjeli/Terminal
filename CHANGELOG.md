@@ -1,208 +1,54 @@
 # Changelog
 
-## 1.16.23 (in testing)
+## 1.17.0
 
-- **Rotations in sections.** "Fury warrior rotation" lists its steps under headings: Before the pull, Opener, One target,
-  Cooldowns, Several targets. Each heading says how to read what's under it, the steps no longer repeat the spec and the
-  part on every row, and several targets count from 1 again. With several specs listed, each heading says whose it is.
+Terminal 1.17: what to cast, what to cook, and what you are still missing. Damage rotations for every spec, the dish that earns
+the most, Craftsman's Writs, items by what they do, looks you do not have, camp features, and where to level Lockpicking.
 
-## 1.16.22 (in testing)
+**Rotations and raid bosses**
+- New: "my rotation", "fury warrior rotation", "frost mage aoe rotation", "combat rogue opener": what each of the 20 damage
+  specs casts first, in sections (before the pull, opener, one target, cooldowns, several targets), with when each step is due
+  and what you do not know yet marked. Follows Wowhead's guides, written in Terminal's own words; Enter gives the guide. Six
+  specs have a second way to play ("frostfire mage rotation"). In Advanced mode: `@rotation`, `spec:`, `part:`, `build:`.
+- New: "onyxia abilities", "hyjal boss abilities", "who casts flame breath": what the raid bosses cast (with OneForAll).
+  `@bossability`.
 
-- **The loading wheel's tooltip** says each thing once: two lists waiting for item names showed "Loading item names..."
-  twice.
+**Crafting for gold**
+- New: "what should i cook for profit": the best dish from the recipes you know on top in gold, with what one and 20 of them
+  bring after the mats and the auction house's cut. The Legacy Tree's Master Chef and Bartering are counted, and what more ranks
+  would bring is said. The whole sum is in the tooltip. `sort:daily`.
+- New: "craftsman's writs", "writs i can craft", "cheapest writs": what each Writ asks for and the cheapest way to fill it,
+  crafting or buying. Enter shows where to get the item, Shift+Enter who takes the Writ. `@writ`.
+- Craft costs count thread, vials, dyes, flux and spices at the vendor's price, and one overpriced auction no longer makes a
+  craft look rich.
+- "what can i buy with undermine reals", "what do prize tickets buy", "what can i buy with 100 reals": the cheapest first (with
+  AtlasLoot). The cost is on the row in every search, and Sort has "What it costs". `buywith:`.
 
-## 1.16.21 (in testing)
+**Items and looks**
+- New: "items that let me walk on water", "what cures poison", "trinkets that break fear", "items that teleport", "disguises":
+  28 things an item can do, with where each comes from; yours first. `@itemuse`, `does:`.
+- New: "looks im missing from scarlet monastery", "missing transmog", "uncollected appearances in my bags": gear your class can
+  wear whose look you have not collected. `is:newlook`.
+- `@loot` lists WoW Forever's own dungeon items at once, by Questie's name until the server sends the game's.
 
-- **Plain searches cost less again**: a line is no longer held against every phrase of "items by what they do" when none of
-  its words begins one. A search that falls back to close spellings no longer runs over its share of a frame.
+**Places, skills and camps**
+- New: "where can i level lockpicking", "nearest footlocker": the locked chests that give you a skill point and where they
+  stand (with Questie). `@footlocker`.
+- "camp features", "which camp feature gives crit", "what does the fish bowl do": every camp feature and what it gives at your
+  level, known or not. Enter on one you do not know shows where to learn it.
+- "where to learn swords", "who teaches staves": the weapon masters who teach it, the nearest first.
+- "fishing skill for feralas", "what can i fish here", "where to fish stonescale eel".
+- "my alts", "which alt has the most rested xp", "argent dawn reputation" for a faction you have not met.
 
-## 1.16.20 (in testing)
+**Fixed**
+- "boat -darkshore" still listed Darkshore's boats.
+- Lists stop saying "Loading item names" once they have them, and the loading wheel no longer says it twice.
+- Plain searches cost a little less, and misspelled ones are less likely to stutter.
 
-- **Item names.** Gear from OneForAll's planner and faction rewards take the game's own name once it arrives, and go when the
-  server has no such item. `@loot` says when it leaves rows out because their names are still loading. Lists stop saying
-  "Loading item names" as soon as Questie names the rest.
-- **"-word" on boats, camp features, footlockers and Writs** leaves out what it should: "boat -darkshore" still listed
-  Darkshore's.
-- **Filters and `.explain`.** The new lists' filters are suggested where they work, and `.explain` says `does:`, `spec:`,
-  `part:`, `build:`, `boss:`, `fish:`, `buycost:` and `is:newlook` in words.
-
-## 1.16.19 (in testing)
-
-- **Craftsman's Writs, reviewed.** A row says how many the Writ asks for in words ("asks for 5", or "2/5" with some already
-  yours). Enter opens your bags when they are closed, and Shift+Enter opens the map on who takes it.
-- **Camp features, reviewed.** "Which camp feature gives strength" answered nothing in Simple mode. Also understood: "camp
-  crit", "tier 3 camp features", "who teaches fish bowl". Enter on one whose blueprint you carry did nothing.
-- **Lockpicking.** "How do i level lockpicking", "lockpicking spots" and "footlockers i can open" are understood, and the
-  list says when Questie is still loading.
-- "Which alt has the lowest rested xp" put the most rested first. "Rep with argent dawn" is understood.
-
-## 1.16.18 (in testing)
-
-- **Items by what they do, reviewed.** The other side's battleground boots are no longer listed, armor you cannot wear is
-  not called usable, soulstones are a warlock's, and Free Action Potion says it prevents stuns: it frees you of none.
-  Recombobulators break polymorph, and the Net-o-Matic holds in place.
-- "Do i have anything to walk on water" looks in your bank too; "what breaks fear", "how can i run faster" and "which
-  disguises do i have" are understood; "what spell cures poison" is about spells again. New: `is:owned`.
-- **Looks you miss, reviewed.** "I need to look at my quests" and "look up new recipes" are no longer taken for it; "missing
-  transmog by boss" counts by boss. A piece the game has not loaded yet is corrected as soon as it is.
-
-## 1.16.17 (in testing)
-
-- **Rotations, reviewed.** "Mage aoe", "how to play fury warrior", "affliction warlock dps", "what should i cast as a
-  frost mage" and "rogue rotation on 3 targets" are understood; "fire mage opener" shows what to cast before the pull;
-  "tank rotation" says only damage specs have one; "fire warlock" is Destruction.
-- "My rotation" follows your talents again when `.weights` holds weights of your own.
-- Warlocks: the demon steps say which demon to sacrifice and which to keep out. Arcane's Fireball is Rank 1 in its tooltip
-  and link too. Below level 60, the line under the results says the guide is for level 60.
-
-## 1.16.16 (in testing)
-
-- **Damage rotations for every spec.** "My rotation", "fury warrior rotation", "frost mage aoe rotation", "combat rogue
-  opener": what each of the 20 damage specs casts first, on one target and on several, with when each step is due and what
-  you do not know yet marked. Enter gives the Wowhead guide it follows. Some specs have a second way to play, which the
-  line under the results names ("frostfire mage rotation"). In Advanced mode: `@rotation` with `spec:`, `class:`, `part:`
-  and `build:`. (A new file: restart the game once.)
-
-## 1.16.15 (in testing)
-
-**Loot that was missing until the game named it**
-- The names of WoW Forever's own dungeon loot come only from the server, slowly, and `@loot` left those items out until then
-  without saying so: a player's list had 4,686 rows of about 8,200. They are listed by Questie's (or QuestieDB's) name at once,
-  and by the game's own as soon as it is in. The looks you are missing in a dungeon are counted over more of its loot, too.
-- An item the server says it does not have is not listed, whatever Questie calls it.
-- `.selftest` says how many loot items still wait for the game's name.
-
-## 1.16.14 (in testing)
-
-**Craftsman's Writs and lockboxes were empty at first**
-- `@writ` and `@lockbox` showed nothing until the game had sent the name of every item in them, up to ten seconds, and did not
-  say so. Their names now come from Questie (or QuestieDB) until the game sends its own.
-- Without Questie, these lists and `@crate` say "Loading item names..." while they wait, and `.selftest` waits for them instead
-  of counting 0 rows.
-
-## 1.16.13 (in testing)
-
-**Looks you do not have yet**
-- "Looks im missing from scarlet monastery", "missing transmog", "which dungeon has the most looks im missing", "uncollected
-  appearances in my bags": gear whose appearance you have not collected and your class can. The game's own Appearances window
-  shows only the ones you have.
-- Another item with the same look counts as having it.
-- Advanced: is:newlook on `@loot` and your own lists of items, `@loot is:newlook | group by dungeon`.
-- `.selftest` checks it: nothing you wear may be said to be a new look.
-- A new file: restart the game once after updating, a reload is not enough.
-
-## 1.16.12 (in testing)
-
-**Items by what they do**
-- "Items that let me walk on water", "how can i breathe underwater", "what cures poison", "items that break stuns", "items that
-  teleport", "how to turn invisible", "disguises": 28 things an item can do, from the game's own data, not from its name.
-- Each row says how long it lasts, what it needs and where it comes from. What you carry is first, then what you can use now.
-  Only what can be had is listed (with Questie), and only your class's and your side's trinkets.
-- "Do i have anything that teleports", "trinkets that break fear", "items i can use to see stealthed players".
-- Advanced: `@itemuse`, and the filter does: on your own lists too (`@item does:teleport`).
-- A new file: restart the game once after updating, a reload is not enough.
-
-## 1.16.11 (in testing)
-
-**What every camp feature does**
-- `@camp` and "camp features" list all of them, not only the ones you know: yours first, then what gives each buff, with the
-  amount at your level ("+27 Spirit"), the profession, tier and skill. The tooltip has the game's own text.
-- Enter on one you do not know shows where its blueprint drops, or who teaches it.
-- "Which camp feature gives crit", "campfire buffs", "what does the fish bowl do", "camp chair", "my camp features".
-- Advanced: `@camp` with is:known and is:unknown. In other languages your own camp recipes are found too.
-
-## 1.16.10 (in testing)
-
-**Where to level Lockpicking**
-- "Where can i level lockpicking" lists the footlockers and other locked chests that give a skill point at your Lockpicking,
-  the surest first: the skill each needs, its zone and how many spots there are. None yet: the next ones, and how much more
-  you need.
-- "Footlockers", "footlockers in wetlands", "nearest footlocker". Enter shows the spot nearest to you on the map, Shift+Enter
-  pins it; the tooltip lists the others.
-- Advanced: `@footlocker` with is:skillup, is:openable, sort:need, sort:distance. Needs Questie, which knows where they stand.
-
-## 1.16.9 (in testing)
-
-**Your alts and new reputations, asked plainly**
-- "My alts", "my characters", "which alt has the most rested xp", "my highest level alt" list your characters' experience;
-  the most rested is by the share of a level, and `sort:rested` sorts by it.
-- "Argent dawn reputation" for a faction you haven't met lists the quests that give reputation with it. One you have met
-  still shows your standing.
-- The client's own "DND FLAG" quests are no longer among the quests giving reputation.
-
-## 1.16.8 (in testing)
-
-**Craftsman's Writs**
-- "Craftsman's writs" lists the ones you haven't handed in, the cheapest to fill first: "in your bags", what the mats cost when
-  you know the recipe, or what one costs at the auction house, whichever is less.
-- "Writs i can craft", "cheapest writs", "alchemy writs", "expert writs", "my writs", "which writs can i turn in" narrow it.
-- The tooltip says how many the customer wants (the game's own number), both costs, what the Writ itself sells for, the
-  reputation and who takes it (with Questie). Enter shows where to get the item, Shift+Enter who takes it, on the map.
-- Advanced: `@writ` with is:todo, is:done, is:carried, is:fillable, is:learned, is:craftable, prof:alchemy, sort:buycost.
-
-## 1.16.7 (in testing)
-
-**What it costs, on the row**
-- An item bought with undermine reals, Merchant's Favor or prize tickets shows its cost in every search, "undermine reals" too,
-  where the page's name stood twice.
-- Sort has "What it costs" for them (it was "Price in tokens"): the cheapest first, picked again the dearest first.
-  "Cheapest undermine reals" and "undermine reals by cost" do it in words.
-
-## 1.16.6 (in testing)
-
-**Raid boss abilities** (with OneForAll)
-- "Onyxia abilities", "what does bandalar do", "hyjal boss abilities" and "raid boss abilities" list what the bosses of Barrow
-  Deeps, Hyjal Summit and Onyxia's Lair cast, each with the game's own text. "Who casts flame breath" finds the boss.
-- Enter shows an ability's Wowhead page, Shift+Enter links it in chat.
-- A boss OneForAll has no abilities of is said so.
-- Advanced: `@bossability`, `boss:onyxia`, `boss:hyjal`.
-
-## 1.16.5 (in testing)
-
-**What a currency buys**
-- "What can i buy with undermine reals", "what do prize tickets buy" and "what can i buy with merchant's favor" list what
-  AtlasLoot says each buys, the cheapest first, with the price on the row and how many you have at the bottom. They found nothing.
-- "What can i buy with 100 reals" lists what that many are enough for.
-- An item bought with one of them says its price in its tooltip.
-- Advanced: `buywith:undermine_reals`, `buywith:reals:100`, `sort:buywith`.
-- AtlasLoot's loot is indexed again once, at your next login.
-
-## 1.16.4 (in testing)
-
-**Fishing in a zone**
-- "Fishing skill for feralas", "what can i fish in tanaris" and "fishing here" answer with that zone's fishing skill beside
-  yours, then the fish OneForAll knows are caught there. They found nothing.
-- "Where to fish stonescale eel" and "where do i catch stonescale eel" list the zones it's caught in, with the skill each needs.
-
-## 1.16.3 (in testing)
-
-**Where to learn a weapon skill**
-- "Where to learn swords", "who teaches staves", "where do i learn two-handed maces" and "teach me daggers" list the weapon
-  masters who teach it, the nearest first. They offered things called so: Swordsmith Mitts, a scale, a loot page.
-- One-handed and two-handed are told apart. "Weapon trainer", "weapon master" and "swords trainer" work in Advanced mode too.
-
-## 1.16.2 (in testing)
-
-**What to cook for profit**
-- The answer is easy to see: the best dish is on top in gold, "Best: Barbecued Buzzard Wing", and listed once.
-- Rows are short enough not to be cut off: what one craft brings and what 20 of them do, and "to a vendor" where that pays
-  more. "What can i craft for profit" too, which marks its best as well.
-- The sum behind a row is in its tooltip, line by line: the price, the auction house's cut, the mats, the profit and how many
-  sell in a day. The best dish's also has your Master Chef and Bartering ranks and what more ranks would bring.
-
-## 1.16.1 (in testing)
-
-**What to cook for profit**
-- New: "what should i cook for profit" (also "chef profit", "most profitable food") names the best dish to cook from the
-  recipes you know, with what one brings and what a day of it does, then lists the others in that order: after the mats
-  and the auction house's 5% cut, which each row shows.
-- The Legacy Tree is counted: Master Chef's chance of one more dish at the rank you have, and Bartering's cheaper spices. A
-  line says what the ranks you haven't taken would bring, and how many Legacy Points you have to spend.
-- A day is 20 crafts, or as many as sell in one, by TradeSkillMaster's region average: a dish that hardly sells doesn't come
-  first for a high price. Auctionator has no sales numbers: with it alone, 20 of each. In Advanced mode: `sort:daily`.
-- "What can i craft for profit" and what a craft costs are closer to the truth for every profession: thread, vials, dyes,
-  flux and spices count at the vendor's price; one auction far above the usual price no longer makes a craft look rich; and
-  what a vendor pays counts when it's more than the auction house.
+**For this repository**
+- Translations: German, French, Spanish, Russian and Chinese for every new text.
+- `.selftest` checks the rotations' spells, the Writs, the looks and the loot still waiting for a name.
+- New files since 1.16.0: restart the game after updating (a /reload isn't enough).
 
 ## 1.16.0
 

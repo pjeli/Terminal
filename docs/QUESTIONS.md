@@ -469,3 +469,19 @@ What can't be moved without losing something the player sees stays an own answer
 - The chains' "what quest needs wool cloth", "what quests does marshal dughan give", "what is in big-mouth clam" are phrases
   (Chains.lua, QuestItems.lua), taken only when the words name such an item, NPC or container whole.
 - Tests: craftprofit, chefprofit, altrecipes, questsof, rawmats and the consumables files in tests/smoke.
+
+### Rotations, Writs, item uses, looks and camps (after 1.16.0)
+
+- Rotations ("my rotation", "mage aoe", "how to play fury warrior"): `@rotation class: spec: build: part: sort:list`. Unsaid, the
+  spec is `.weights`' tree, else your talents', else the class's usual one. A tank or a healer is said to have none. The
+  headings over the parts are the list's own (`arrange`, run by `Scan.Finish` in both modes), only in the list's order.
+- Writs ("craftsman's writs", "cheapest writs"): `@writ` with `is:todo`, `is:craftable`, `prof:`, `sort:buycost`.
+- ItemUses ("what cures poison", "items that teleport"): `@itemuse does:`. A slot or a stat word beside it is the bonus
+  search's; "what spell cures poison" is about spells. A line is held against the phrases only when a word begins one.
+- Looks ("missing transmog", "looks im missing from deadmines"): `is:newlook` on `@loot` or your own lists; "look at" and "look
+  up" aren't it.
+- CampFeatures ("which camp feature gives crit"): `@camp`; Footlockers ("nearest footlocker", "where can i level lockpicking"):
+  `@footlocker`; AltsXp ("my alts", "which alt has the most rested xp"): `@experience`.
+- BuyWith ("what can i buy with undermine reals"): `@loot buywith: sort:buywith`. BossAbilities ("onyxia abilities"):
+  `@bossability boss:`. Zones also takes "fishing skill for feralas"; TrainersOf the weapon masters ("where to learn swords").
+- Tests: rotations, writs, itemuses, looks, camp, buywith, oneforall_bossabilities, chefprofit in tests/smoke.
