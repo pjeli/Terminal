@@ -347,6 +347,17 @@ local function ItemName(id)
 	if ns.Filters then ns.Filters.loading = true end
 	P.loading = true
 end
+--- An item's name for a row of its own, and true while it isn't the game's yet: `named`, as the list asking has it, else
+--- QuestieDB's; nil when nobody names it. (1.17.3, the player: "it will give just 1 or 2 of the material items": a mat
+--- the game hadn't sent was left out, and the whole list then waited behind F5. The row is there from the start; the
+--- game's name comes into it in place: `unnamed`, UI.SameRow.)
+local function RowName(id, named)
+	local name = ItemName(id)
+	if name then return name, nil end
+	local I = ns.Integrations
+	name = ns.Str(named) or (I and I.ItemField and ns.Str(I.ItemField(id, "name")))
+	return name, true
+end
 local function Icon(id)
 	local get = C_Item and C_Item.GetItemIconByID or _G.GetItemIcon
 	return get and Safe(get, id) or nil
@@ -629,25 +640,24 @@ function MatRows(need, order)
 	local stored = #order > 0 and StoredByID() or {}
 	local out = {}
 	for i, id in ipairs(order) do
-		local name = ItemName(id)
-		if name then
-			local bags, all = ItemCount(id), ItemCount(id, true)
-			local st = stored[id]
-			local elsewhere = st and math.max(0, (st.total or 0) - all) or 0
-			local n = need[id]
-			local parts = { L["need %d"]:format(n), L["have %d"]:format(bags) }
-			if all > bags then parts[#parts] = parts[#parts] .. " " .. L["(+%d bank)"]:format(all - bags) end
-			if elsewhere > 0 then parts[#parts + 1] = L["%d on alts"]:format(elsewhere) end
-			local q = C_Item and C_Item.GetItemQualityByID and Safe(C_Item.GetItemQualityByID, id)
-			out[#out + 1] = Pressed({
-				key = id, kind = "reagent", kindLabel = REAGENT_LABEL, freqKey = "reagent:" .. id,
-				name = name, itemID = id, link = "item:" .. id, icon = Icon(id),
-				color = ns.QualityHex and ns.QualityHex(q) or nil,
-				detail = table.concat(parts, ns.DETAIL_SEP), need = n, count = bags, held = all, total = all + elsewhere,
-				-- short on this character first (what to go and get), then in the recipe's order
-				_order = ((all >= n) and 1000 or 0) + i,
-			}, ShowItem)
-		end
+		-- (never left out: a mat nobody names yet by its number; what's shopped for, and the craft's cost, need them all)
+		local name, unnamed = RowName(id)
+		local bags, all = ItemCount(id), ItemCount(id, true)
+		local st = stored[id]
+		local elsewhere = st and math.max(0, (st.total or 0) - all) or 0
+		local n = need[id]
+		local parts = { L["need %d"]:format(n), L["have %d"]:format(bags) }
+		if all > bags then parts[#parts] = parts[#parts] .. " " .. L["(+%d bank)"]:format(all - bags) end
+		if elsewhere > 0 then parts[#parts + 1] = L["%d on alts"]:format(elsewhere) end
+		local q = C_Item and C_Item.GetItemQualityByID and Safe(C_Item.GetItemQualityByID, id)
+		out[#out + 1] = Pressed({
+			key = id, kind = "reagent", kindLabel = REAGENT_LABEL, freqKey = "reagent:" .. id,
+			name = name or L["item %d"]:format(id), unnamed = unnamed, itemID = id, link = "item:" .. id, icon = Icon(id),
+			color = ns.QualityHex and ns.QualityHex(q) or nil,
+			detail = table.concat(parts, ns.DETAIL_SEP), need = n, count = bags, held = all, total = all + elsewhere,
+			-- short on this character first (what to go and get), then in the recipe's order
+			_order = ((all >= n) and 1000 or 0) + i,
+		}, ShowItem)
 	end
 	table.sort(out, function(a, b) return a._order < b._order end)
 	return out
@@ -839,15 +849,14 @@ function P.NotAThing(what)
 	end
 	return false
 end
---- An item's row in a chain's answer (what an NPC drops or sells, what a quest rewards), or nil while its name loads.
---- `named`: its name as the list asking has it, for an item the client hasn't named yet (the game's comes with the
---- search made again: ItemName asked for it).
+--- An item's row in a chain's answer (what an NPC drops or sells, what a quest rewards), or nil while nobody names it
+--- (RowName; `named`: its name as the list asking has it).
 local function NpcItemRow(id, detail, how, named)
-	local name = ItemName(id) or named
+	local name, unnamed = RowName(id, named)
 	if not name then return nil end
 	local q = C_Item and C_Item.GetItemQualityByID and Safe(C_Item.GetItemQualityByID, id)
-	return Pressed({ key = id, kind = "reagent", kindLabel = SOURCE_LABEL, freqKey = "reagent:" .. id, name = name, itemID = id,
-		link = "item:" .. id, icon = Icon(id), color = ns.QualityHex and ns.QualityHex(q) or nil, detail = detail,
+	return Pressed({ key = id, kind = "reagent", kindLabel = SOURCE_LABEL, freqKey = "reagent:" .. id, name = name, unnamed = unnamed,
+		itemID = id, link = "item:" .. id, icon = Icon(id), color = ns.QualityHex and ns.QualityHex(q) or nil, detail = detail,
 		pipeHow = how }, ShowItem)
 end
 P.ItemRow = NpcItemRow
@@ -947,7 +956,7 @@ ns:RegisterRelation("contents", {
 		if reading then StillReading() end
 		if #items + #chests == 0 then return nil end
 		local out = {}
-		for _, id in ipairs(items) do out[#out + 1] = NpcItemRow(id, "", nil, ns.Integrations.ItemField(id, "name")) end
+		for _, id in ipairs(items) do out[#out + 1] = NpcItemRow(id, "") end
 		if #chests > 0 then
 			out[#out + 1] = { key = "chest:" .. name, kind = "source", kindLabel = SOURCE_LABEL, name = ns.Integrations.ObjectName(chests[1]) or name, chestIds = chests }
 		end
@@ -981,7 +990,7 @@ ns:RegisterRelation("contents", {
 		local out = {}
 		for _, f in ipairs(found) do
 			if #out >= P.MAX_OUT then break end
-			local r = NpcItemRow(f.id, L["In %s"]:format(f.name), nil, I.ItemField(f.id, "name"))
+			local r = NpcItemRow(f.id, L["In %s"]:format(f.name))
 			if r then out[#out + 1] = r end
 		end
 		return out

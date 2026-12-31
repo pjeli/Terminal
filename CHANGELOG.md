@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.3 (in testing)
+
+**Every mat, at once**
+- Fixed: "mats for thorium shield spike" could list only one or two of the mats the first time you asked: one the game had
+  not loaded yet was left out, and the whole list waited for F5. Every mat is there from the start, under QuestieDB's name
+  or its number until the game's own comes in, in its place. What the craft costs counts them all too.
+- The same for raw mats, what an NPC drops or sells, what quests reward and what containers hold.
+
 ## 1.17.2 (in testing)
 
 **Quests you can take**

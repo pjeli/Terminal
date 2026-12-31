@@ -265,10 +265,11 @@ do
 	NAMES[7077] = nil
 	P.ClearSteps()
 	rows = P.Search("thorium belt > mats")
-	check(#rows == 1 and ns.Filters.loading == true, "a reagent not loaded yet: searched again in a moment")
+	check(#rows == 2 and rows[2].name == "item 7077" and rows[2].unnamed and ns.Filters.loading == true,
+		"a reagent not loaded yet: there by its number, searched again in a moment: " .. #rows)
 	NAMES[7077] = "Heart of Fire"
 	rows = P.Search("thorium belt > mats")
-	check(#rows == 2, "loaded: both reagents (nothing kept from the incomplete answer)")
+	check(#rows == 2 and rows[2].name == "Heart of Fire" and not rows[2].unnamed, "loaded: by its name (nothing kept from before)")
 	ns.Filters.loading = nil
 	-- sent to chat with what the chain says (0.43.19): "Mats for Thorium Belt: 12x [Thorium Bar]"
 	local SH = ns.Share

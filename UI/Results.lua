@@ -154,8 +154,11 @@ end
 --- The same row, or the same row made again (kind, key and name).
 -- (a worn piece and the same item in your bags share their kind, name and key, as the history wants: the slot tells
 -- them apart, or Enter found the worn one again after a bag update and opened the character window)
+-- (`unnamed`: an item's row by another name till the game sends its own; Chains.lua's RowName. The same item's row, so
+-- the game's name goes up in place, not held for F5)
 local function SameRow(e, keep)
-	return e == keep or (e.kind == keep.kind and e.name == keep.name and e.key == keep.key
+	return e == keep or (e.kind == keep.kind and e.key == keep.key
+		and (e.name == keep.name or (e.key ~= nil and (e.unnamed or keep.unnamed)))
 		and rawget(e, "slotId") == rawget(keep, "slotId"))
 end
 UI.SameRow = SameRow -- (one test of it: the menu, Enter's armed press, the row a chain goes back to, the catcher's click)
